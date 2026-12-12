@@ -814,7 +814,7 @@ export interface ModSwitch {
   enabled: boolean;
 }
 
-export const api = isTauri()
+export const api = !import.meta.env.DEV || isTauri()
   ? {
       getSettings: () => invoke<Settings>("get_settings"),
       saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),

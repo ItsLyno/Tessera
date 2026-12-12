@@ -1,26 +1,26 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useAccentTheme } from "./accent";
 import { api } from "./api";
 import { BackgroundLayer } from "./background";
 import { DragGhost } from "./components/DragGhost";
-import { FomodWizard } from "./components/FomodWizard";
 import { GameRunning } from "./components/GameRunning";
 import { InstallDialog } from "./components/InstallDialog";
-import { Onboarding } from "./components/onboarding/Onboarding";
-import { RootPicker } from "./components/RootPicker";
 import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
 import { Topbar } from "./components/Topbar";
 import { highlightDropLine, resolveDropSpot } from "./dropZone";
-import { Catalog } from "./pages/Catalog";
 import { Mods } from "./pages/Mods";
-import { Release } from "./pages/Release";
-import { Settings } from "./pages/Settings";
 import { checkDue, primaryAction, useApp, type Page } from "./store";
 
+const Onboarding = lazy(() => import("./components/onboarding/Onboarding").then((m) => ({ default: m.Onboarding })));
+const FomodWizard = lazy(() => import("./components/FomodWizard").then((m) => ({ default: m.FomodWizard })));
+const RootPicker = lazy(() => import("./components/RootPicker").then((m) => ({ default: m.RootPicker })));
+const Catalog = lazy(() => import("./pages/Catalog").then((m) => ({ default: m.Catalog })));
+const Release = lazy(() => import("./pages/Release").then((m) => ({ default: m.Release })));
+const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
+
 const STATUS_POLL_MS = 3000;
-// How often the launcher asks itself whether a timed update check is due; the interval itself is a setting.
 const CHECK_TICK_MS = 10 * 60_000;
 
 function checkIfDue() {
@@ -28,7 +28,7 @@ function checkIfDue() {
   if (settings && checkDue(settings.updateCheckHours, lastCheck)) void checkUpdates();
 }
 
-const pages: Record<Page, () => React.JSX.Element | null> = {
+const pages: Record<Page, ComponentType> = {
   mods: Mods,
   catalog: Catalog,
   release: Release,
@@ -166,15 +166,17 @@ export default function App() {
 
   if (showOnboarding) {
     return (
-      <Onboarding
-        canClose={onboardingOpen && !firstRun && tourSeen}
-        onClose={closeOnboarding}
-        onFinish={(startBuildInstall) => {
-          closeOnboarding();
-          setPage("mods");
-          if (startBuildInstall) void startUpdate();
-        }}
-      />
+      <Suspense fallback={null}>
+        <Onboarding
+          canClose={onboardingOpen && !firstRun && tourSeen}
+          onClose={closeOnboarding}
+          onFinish={(startBuildInstall) => {
+            closeOnboarding();
+            setPage("mods");
+            if (startBuildInstall) void startUpdate();
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -186,12 +188,16 @@ export default function App() {
           <BackgroundLayer fade className="absolute inset-x-0 top-0 -z-10 h-34 [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]" />
           <Topbar />
           <main className={`relative min-h-0 flex-1 overflow-y-auto ${page === "mods" ? "" : "px-6 pt-5 pb-6"}`}>
-            <PageView />
+            <Suspense fallback={null}>
+              <PageView />
+            </Suspense>
           </main>
         </div>
-        {fomodJob !== null && <FomodWizard key={fomodJob} jobId={fomodJob} onClose={() => setFomodJob(null)} />}
-        {rootJob !== null && <RootPicker key={rootJob} jobId={rootJob} onClose={() => setRootJob(null)} />}
-        {settingsOpen && <Settings />}
+        <Suspense fallback={null}>
+          {fomodJob !== null && <FomodWizard key={fomodJob} jobId={fomodJob} onClose={() => setFomodJob(null)} />}
+          {rootJob !== null && <RootPicker key={rootJob} jobId={rootJob} onClose={() => setRootJob(null)} />}
+          {settingsOpen && <Settings />}
+        </Suspense>
         <InstallDialog />
         <GameRunning />
         <DragGhost />

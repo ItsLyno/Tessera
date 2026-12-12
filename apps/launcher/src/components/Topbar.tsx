@@ -11,17 +11,16 @@ import { Inbox } from "./Inbox";
 import { Launch } from "./Launch";
 import { slotRef } from "./Slot";
 
-// The window is frameless: this bar is the title bar and holds the window controls.
 export function Topbar() {
   return (
     <header data-tauri-drag-region className="relative z-30 flex h-12 shrink-0 items-center gap-2 px-6">
       <div
         ref={slotRef("title")}
         data-tauri-drag-region
-        className="flex h-9 min-w-0 shrink items-center gap-3 rounded-lg border border-line bg-surface/80 px-3.5 backdrop-blur-md empty:hidden"
+        className="flex h-9 min-w-0 shrink items-center gap-3 rounded-lg border border-line bg-surface/95 px-3.5 empty:hidden"
       />
       <div data-tauri-drag-region className="h-full flex-1" />
-      <div className="relative flex h-9 shrink-0 items-center gap-1 rounded-lg border border-line bg-surface/80 px-1 backdrop-blur-md">
+      <div className="relative flex h-9 shrink-0 items-center gap-1 rounded-lg border border-line bg-surface/95 px-1">
         <Inbox />
         <BuildUpdate />
         <Launch />
@@ -34,7 +33,7 @@ export function Topbar() {
 export function WindowControls() {
   const win = isTauri() ? getCurrentWindow() : null;
   return (
-    <div className="flex h-9 items-center gap-0.5 rounded-lg border border-line bg-surface/80 px-1 backdrop-blur-md">
+    <div className="flex h-9 items-center gap-0.5 rounded-lg border border-line bg-surface/95 px-1">
       <WinButton label="Свернуть" onClick={() => win?.minimize()}>
         <Minus size={16} strokeWidth={1.5} />
       </WinButton>

@@ -1,4 +1,4 @@
-import city from "../../assets/background.gif";
+import city from "../../assets/background.webp";
 import type { StepId } from "./flow";
 
 const ARRIVAL = "waves";

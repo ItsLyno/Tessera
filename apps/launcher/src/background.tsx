@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { accentRgb, useAccent, type Rgb } from "./accent";
 import { api } from "./api";
-import defaultImage from "./assets/background.gif";
+import defaultImage from "./assets/background.webp";
 
 export interface Background {
   source: "waves" | "default" | "custom" | "none";
