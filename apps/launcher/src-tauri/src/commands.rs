@@ -3,6 +3,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use lyno_core::bisect;
 use lyno_core::conflicts;
 use lyno_core::coop;
 use lyno_core::diagnose;
@@ -1292,6 +1293,110 @@ pub fn modlist_restore(state: TauriState<'_, AppState>, id: u64) -> CmdResult<()
     list.save(&inst.modlist_path(&profile)).map_err(err)?;
     log::info!("modlist of {profile:?} restored to snapshot {id} ({:?})", snap.label);
     Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BisectView {
+    total: usize,
+    suspects: usize,
+    enabled: Vec<String>,
+    step: usize,
+    steps_left: u32,
+    culprit: Option<String>,
+    can_back: bool,
+}
+
+fn bisect_view(s: &bisect::Session) -> BisectView {
+    let enabled = s.enabled();
+    BisectView {
+        total: s.pool.len(),
+        suspects: s.suspects.len(),
+        enabled: s.pool.iter().filter(|m| enabled.contains(m.as_str())).cloned().collect(),
+        step: s.past.len() + 1,
+        steps_left: s.steps_left(),
+        culprit: s.culprit().map(str::to_owned),
+        can_back: !s.past.is_empty(),
+    }
+}
+
+fn bisect_session(inst: &Instance) -> CmdResult<bisect::Session> {
+    bisect::load(inst).ok_or_else(|| "Поиск сломанного мода не идёт".to_owned())
+}
+
+fn bisect_apply(inst: &Instance, s: &bisect::Session) -> CmdResult<()> {
+    if s.culprit().is_none() {
+        let path = inst.modlist_path(&s.profile);
+        let mut list = ModList::load(&path).map_err(err)?;
+        s.apply(&mut list);
+        list.save(&path).map_err(err)?;
+    }
+    bisect::save(inst, s).map_err(err)
+}
+
+#[tauri::command]
+pub fn bisect_status(state: TauriState<'_, AppState>) -> Option<BisectView> {
+    let inst = Instance::new(&state.settings.lock().unwrap().instance_dir);
+    bisect::load(&inst).as_ref().map(bisect_view)
+}
+
+#[tauri::command]
+pub fn bisect_start(state: TauriState<'_, AppState>) -> CmdResult<BisectView> {
+    let inst = editable(&state)?;
+    if bisect::load(&inst).is_some() {
+        return Err("Поиск сломанного мода уже идёт".into());
+    }
+    let profile = profile(&inst);
+    let path = inst.modlist_path(&profile);
+    let original = std::fs::read_to_string(&path).map_err(err)?;
+    let installed = State::load(&install::state_path(&inst)).map_err(err)?;
+    let (graph, protected) = match installed_manifest(&inst) {
+        Some(m) => {
+            let graph = bisect::graph(&m, &installed);
+            let protected = bisect::protected(&m, &installed, &graph);
+            (graph, protected)
+        }
+        None => Default::default(),
+    };
+    let session = bisect::Session::start(&profile, &original, &protected, &graph).map_err(err)?;
+    snapshot(&inst, &profile, "Перед поиском сломанного мода", false);
+    bisect_apply(&inst, &session)?;
+    log::info!("bisect started in {profile:?}: {} suspect(s), {} protected", session.pool.len(), protected.len());
+    Ok(bisect_view(&session))
+}
+
+#[tauri::command]
+pub fn bisect_answer(state: TauriState<'_, AppState>, bug: bool) -> CmdResult<BisectView> {
+    let inst = editable(&state)?;
+    let mut session = bisect_session(&inst)?;
+    session.answer(bug);
+    bisect_apply(&inst, &session)?;
+    log::info!("bisect: bug {}, {} suspect(s) left", if bug { "stayed" } else { "gone" }, session.suspects.len());
+    Ok(bisect_view(&session))
+}
+
+#[tauri::command]
+pub fn bisect_back(state: TauriState<'_, AppState>) -> CmdResult<BisectView> {
+    let inst = editable(&state)?;
+    let mut session = bisect_session(&inst)?;
+    session.back();
+    bisect_apply(&inst, &session)?;
+    Ok(bisect_view(&session))
+}
+
+#[tauri::command]
+pub fn bisect_finish(state: TauriState<'_, AppState>, disable_culprit: bool) -> CmdResult<Vec<String>> {
+    let inst = editable(&state)?;
+    let session = bisect_session(&inst)?;
+    let author = state.settings.lock().unwrap().author_mode;
+    let installed = State::load(&install::state_path(&inst)).map_err(err)?;
+    let manifest = (install::has_build(&inst) && !author).then(|| installed_manifest(&inst)).flatten();
+    let mut list = history::fit(&inst, &session.profile, &session.original, manifest.as_ref().map(|m| (m, &installed))).map_err(err)?;
+    let off = if disable_culprit { session.disable_culprit(&mut list) } else { vec![] };
+    list.save(&inst.modlist_path(&session.profile)).map_err(err)?;
+    bisect::clear(&inst).map_err(err)?;
+    log::info!("bisect finished in {:?}, switched off {off:?}", session.profile);
+    Ok(off)
 }
 
 #[tauri::command]
