@@ -44,6 +44,35 @@ export function nexusModIdFromUrl(url: string | null): number | null {
 
 export type InstalledState = "build" | "installed" | "disabled";
 
+export function buildInstalledIndex(
+  buildMods: ModRow[] | null,
+  userMods: UserRow[] | null,
+  updates: UpdatesView | null,
+): Map<number, InstalledState> {
+  const map = new Map<number, InstalledState>();
+  for (const row of buildMods ?? []) {
+    if (row.kind !== "mod" || !row.installed) continue;
+    const id = nexusModIdFromUrl(row.nexusUrl);
+    if (id === null) continue;
+    if (row.enabled) map.set(id, "build");
+    else if (!map.has(id)) map.set(id, "disabled");
+  }
+  for (const row of userMods ?? []) {
+    if (row.kind !== "mod") continue;
+    const id = nexusModIdFromUrl(row.nexusUrl);
+    if (id === null) continue;
+    const prev = map.get(id);
+    if (prev === "build") continue;
+    if (row.enabled) map.set(id, "installed");
+    else if (!prev) map.set(id, "disabled");
+  }
+  for (const row of updates?.mods ?? []) {
+    if (map.has(row.modId)) continue;
+    map.set(row.modId, row.managed ? "build" : "installed");
+  }
+  return map;
+}
+
 export function installedModState(
   modId: number,
   buildMods: ModRow[] | null,

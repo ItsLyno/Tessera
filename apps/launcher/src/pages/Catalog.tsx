@@ -12,7 +12,8 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   api,
   autoInstallMode,
@@ -40,6 +41,7 @@ import { Skeleton } from "../components/Skeleton";
 import { Slot } from "../components/Slot";
 import {
   activePreset,
+  buildInstalledIndex,
   CATALOG_PRESETS,
   compactCount,
   DEFAULT_PRESET,
@@ -98,7 +100,20 @@ const CATEGORIES: Record<string, string> = {
   MISCELLANEOUS: "Прочее",
 };
 
-const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString("ru-RU") : "");
+const dayFormat = new Intl.DateTimeFormat("ru-RU");
+const day = (iso: string) => (iso ? dayFormat.format(new Date(iso)) : "");
+
+const MAX_DETAILS_CACHE = 50;
+const MAX_TRANSLATION_CACHE = 40;
+
+function setBounded<K, V>(map: Map<K, V>, key: K, value: V, limit: number) {
+  if (map.has(key)) map.delete(key);
+  else if (map.size >= limit) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+}
 
 interface SavedCatalog {
   game: string;
@@ -122,7 +137,17 @@ interface CardEntry {
 }
 
 export function Catalog() {
-  const { settings, build, userMods, nexusUpdates, downloads, nexusJobs, nexusWebQueue } = useApp();
+  const { settings, build, userMods, nexusUpdates, downloads, nexusJobs, nexusWebQueue } = useApp(
+    useShallow((s) => ({
+      settings: s.settings,
+      build: s.build,
+      userMods: s.userMods,
+      nexusUpdates: s.nexusUpdates,
+      downloads: s.downloads,
+      nexusJobs: s.nexusJobs,
+      nexusWebQueue: s.nexusWebQueue,
+    })),
+  );
   const activeGame = settings?.activeGame ?? "";
   const initial = savedCatalog && savedCatalog.game === activeGame ? savedCatalog : null;
   const defaultPreset = presetById(DEFAULT_PRESET);
@@ -164,8 +189,33 @@ export function Catalog() {
     return () => clearTimeout(timer);
   }, [input, text, directModId]);
 
-  const isVisible = (m: CatalogMod) =>
-    !filters.hideInstalled || installedModState(m.modId, build?.mods ?? null, userMods, nexusUpdates) === null;
+  const installedIndex = useMemo(
+    () => buildInstalledIndex(build?.mods ?? null, userMods, nexusUpdates),
+    [build?.mods, userMods, nexusUpdates],
+  );
+  const downloadByMod = useMemo(() => {
+    const map = new Map<number, DownloadItem>();
+    for (const d of downloads ?? []) {
+      const prev = map.get(d.modId);
+      if (!prev || (prev.installed && !d.installed)) map.set(d.modId, d);
+    }
+    return map;
+  }, [downloads]);
+  const activeJobByMod = useMemo(() => {
+    const map = new Map<number, NexusJob>();
+    for (const j of nexusJobs) {
+      if (!["done", "failed", "cancelled"].includes(j.state.kind) && !map.has(j.modId)) {
+        map.set(j.modId, j);
+      }
+    }
+    return map;
+  }, [nexusJobs]);
+  const webQueueIds = useMemo(() => new Set(nexusWebQueue.map((w) => w.modId)), [nexusWebQueue]);
+
+  const isVisible = useCallback(
+    (m: CatalogMod) => !filters.hideInstalled || !installedIndex.has(m.modId),
+    [filters.hideInstalled, installedIndex],
+  );
 
   const load = async (offset: number) => {
     if (offset > 0 && loadingRef.current) return;
@@ -235,9 +285,10 @@ export function Catalog() {
     api.nexusCatalogFacets(filters.adult).then(setFacets, () => setFacets(null));
   }, [activeGame, filters.adult]);
 
-  const visibleMods = (page?.mods ?? []).filter(isVisible);
+  const visibleMods = useMemo(() => (page?.mods ?? []).filter(isVisible), [page?.mods, isVisible]);
   const hiddenCount = (page?.mods.length ?? 0) - visibleMods.length;
   const currentPreset = activePreset(sort, filters.period);
+  const openTile = useCallback((m: CatalogMod) => setStack([{ modId: m.modId, mod: m, fallbackName: m.name }]), []);
 
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
@@ -390,11 +441,11 @@ export function Catalog() {
             key={m.modId}
             mod={m}
             sort={sort}
-            installed={installedModState(m.modId, build?.mods ?? null, userMods, nexusUpdates)}
-            downloaded={findDownloadedFile(downloads, m.modId)}
-            job={findActiveJob(nexusJobs, m.modId)}
-            inWebQueue={nexusWebQueue.some((w) => w.modId === m.modId)}
-            onOpen={() => setStack([{ modId: m.modId, mod: m, fallbackName: m.name }])}
+            installed={installedIndex.get(m.modId) ?? null}
+            downloaded={downloadByMod.get(m.modId) ?? null}
+            job={activeJobByMod.get(m.modId) ?? null}
+            inWebQueue={webQueueIds.has(m.modId)}
+            onOpen={openTile}
           />
         ))}
         {loading && Array.from({ length: page ? 4 : 12 }, (_, i) => <TileSkeleton key={`s${i}`} />)}
@@ -605,7 +656,14 @@ function FacetSkeleton() {
 }
 
 function WayHint() {
-  const { nexus, settings, openSettings, run } = useApp();
+  const { nexus, settings, openSettings, run } = useApp(
+    useShallow((s) => ({
+      nexus: s.nexus,
+      settings: s.settings,
+      openSettings: s.openSettings,
+      run: s.run,
+    })),
+  );
   const [dismissed, setDismissed] = useState(() => readFlag(HINT_DISMISSED_KEY));
   const way = downloadWay(nexus?.account ?? null);
   const auto = settings ? autoInstallMode(settings) : "off";
@@ -708,19 +766,19 @@ function ModStatusBadge(props: { installed: InstalledState | null; downloaded: D
   return null;
 }
 
-function ModTile(props: {
+const ModTile = memo(function ModTile(props: {
   mod: CatalogMod;
   sort: CatalogSort;
   installed: InstalledState | null;
   downloaded: DownloadItem | null;
   job: NexusJob | null;
   inWebQueue: boolean;
-  onOpen: () => void;
+  onOpen: (mod: CatalogMod) => void;
 }) {
   const { mod, sort, installed, downloaded, job, inWebQueue, onOpen } = props;
   const metaLine = [mod.author, mod.category].filter(Boolean).join(" · ");
   return (
-    <button onClick={onOpen} className="panel flex flex-col overflow-hidden text-left transition-colors hover:border-accent/40">
+    <button onClick={() => onOpen(mod)} className="panel flex flex-col overflow-hidden text-left transition-colors hover:border-accent/40">
       <div className="relative">
         <Thumbnail src={mod.thumbnail} className="aspect-video w-full" />
         {(job || inWebQueue || installed || (downloaded && !downloaded.installed)) && (
@@ -737,7 +795,7 @@ function ModTile(props: {
       </div>
     </button>
   );
-}
+});
 
 function Stats({ mod, sort }: { mod: CatalogMod; sort: CatalogSort }) {
   const shown = modDisplayDate(mod, sort);
@@ -766,7 +824,7 @@ function Stats({ mod, sort }: { mod: CatalogMod; sort: CatalogSort }) {
 
 function Thumbnail({ src, className }: { src: string | null; className: string }) {
   return src ? (
-    <img src={src} alt="" loading="lazy" className={`${className} bg-raised object-cover`} />
+    <img src={src} alt="" loading="lazy" decoding="async" className={`${className} bg-raised object-cover`} />
   ) : (
     <div className={`${className} bg-raised`} />
   );
@@ -811,7 +869,24 @@ function ModCard(props: {
     refreshBuild,
     refreshUserMods,
     run,
-  } = useApp();
+  } = useApp(
+    useShallow((s) => ({
+      nexus: s.nexus,
+      build: s.build,
+      userMods: s.userMods,
+      nexusUpdates: s.nexusUpdates,
+      downloads: s.downloads,
+      nexusJobs: s.nexusJobs,
+      nexusWebQueue: s.nexusWebQueue,
+      installArchive: s.installArchive,
+      setModEnabled: s.setModEnabled,
+      setFomodJob: s.setFomodJob,
+      setRootJob: s.setRootJob,
+      refreshBuild: s.refreshBuild,
+      refreshUserMods: s.refreshUserMods,
+      run: s.run,
+    })),
+  );
   const cacheKey = `${game}:${entry.modId}`;
   const [details, setDetails] = useState<CatalogDetails | null>(() => detailsCache.get(cacheKey) ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -834,7 +909,7 @@ function ModCard(props: {
     }
     api.nexusCatalogMod(entry.modId).then(
       (next) => {
-        detailsCache.set(cacheKey, next);
+        setBounded(detailsCache, cacheKey, next, MAX_DETAILS_CACHE);
         setDetails(next);
       },
       (e) => setError(String(e)),
@@ -870,7 +945,7 @@ function ModCard(props: {
     api.translateText(rawDescription, lang).then(
       (next) => {
         if (cancelled) return;
-        translationCache.set(trKey, next);
+        setBounded(translationCache, trKey, next, MAX_TRANSLATION_CACHE);
         setTranslated(next === rawDescription ? null : next);
         setTranslating(false);
       },

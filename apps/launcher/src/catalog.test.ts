@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CatalogMod, CatalogPage } from "./api";
 import {
   activePreset,
+  buildInstalledIndex,
   CATALOG_PRESETS,
   compactCount,
   DEFAULT_PRESET,
@@ -83,6 +84,11 @@ describe("installedModState", () => {
     expect(installedModState(200, buildMods, userMods, null)).toBe("installed");
     expect(installedModState(300, buildMods, userMods, null)).toBe("disabled");
     expect(installedModState(999, buildMods, userMods, null)).toBeNull();
+    const index = buildInstalledIndex(buildMods, userMods, null);
+    expect(index.get(107)).toBe("build");
+    expect(index.get(200)).toBe("installed");
+    expect(index.get(300)).toBe("disabled");
+    expect(index.get(999)).toBeUndefined();
   });
 
   it("keeps disabled state even when the mod is listed in Nexus updates", () => {
