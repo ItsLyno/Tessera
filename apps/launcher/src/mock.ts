@@ -26,6 +26,7 @@ import type {
   UpdatesView,
   Pending,
   Versions,
+  BisectView,
   HistoryRow,
   Conflicts,
   RunReport,
@@ -229,6 +230,16 @@ const secrets = { github: false, nexus: false };
 const publishedBuilds = ["1.4.0", "1.3.9", "1.3.8"].map((version, i) => ({ version, commit: `c${i}`, beta: false }));
 let revertedFrom: string | null = null;
 let built: BuiltRelease | null = null;
+let bisect: { suspects: string[]; past: string[][] } | null = null;
+const bisectView = (b: { suspects: string[]; past: string[][] }): BisectView => ({
+  total: 23,
+  suspects: b.suspects.length,
+  enabled: b.suspects.slice(0, Math.floor(b.suspects.length / 2)),
+  step: b.past.length + 1,
+  stepsLeft: Math.ceil(Math.log2(b.suspects.length)),
+  culprit: b.suspects.length === 1 ? b.suspects[0] : null,
+  canBack: b.past.length > 0,
+});
 let author: ((e: AuthorEvent) => void) | null = null;
 let authorCancelled = false;
 
@@ -862,6 +873,29 @@ export const mock = {
   modlistRestore: async (_id: number) => {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
     await delay(300);
+  },
+  bisectStatus: async (): Promise<BisectView | null> => bisect && bisectView(bisect),
+  bisectStart: async (): Promise<BisectView> => {
+    if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
+    bisect = { suspects: Array.from({ length: 23 }, (_, i) => `Mod ${i + 1}`), past: [] };
+    return bisectView(bisect);
+  },
+  bisectAnswer: async (bug: boolean): Promise<BisectView> => {
+    if (!bisect) throw new Error("Поиск сломанного мода не идёт");
+    const half = Math.floor(bisect.suspects.length / 2);
+    bisect.past.push(bisect.suspects);
+    bisect.suspects = bug ? bisect.suspects.slice(0, half) : bisect.suspects.slice(half);
+    return bisectView(bisect);
+  },
+  bisectBack: async (): Promise<BisectView> => {
+    if (!bisect) throw new Error("Поиск сломанного мода не идёт");
+    bisect.suspects = bisect.past.pop() ?? bisect.suspects;
+    return bisectView(bisect);
+  },
+  bisectFinish: async (disableCulprit: boolean): Promise<string[]> => {
+    const culprit = bisect?.suspects.length === 1 ? bisect.suspects[0] : null;
+    bisect = null;
+    return disableCulprit && culprit ? [culprit] : [];
   },
   modConflicts: async (): Promise<Conflicts> => {
     await delay(400);

@@ -15,6 +15,7 @@ import {
   PackagePlus,
   Palette,
   Pencil,
+  SearchCheck,
   Plus,
   Power,
   PowerOff,
@@ -78,6 +79,7 @@ import { InstanceSetup } from "../components/InstanceSetup";
 import { LogViewer } from "../components/LogViewer";
 import { ModMetadataEditor } from "../components/ModMetadataEditor";
 import { ModlistHistory } from "../components/ModlistHistory";
+import { Bisect } from "../components/Bisect";
 import { Notices } from "../components/Notices";
 import { PageTitle } from "../components/PageTitle";
 import { segmentedGroupClassName } from "../components/SegmentedControl";
@@ -227,6 +229,7 @@ export function Mods() {
   const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [history, setHistory] = useState(false);
+  const [bisecting, setBisecting] = useState(false);
   const [allConflicts, setAllConflicts] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -913,6 +916,7 @@ export function Mods() {
               items={[
                 { label: "Перечитать с диска", hint: "F5", icon: RotateCw, disabled: reloading, onClick: () => void reload() },
                 { label: "История списка", icon: History, title: "Вернуть порядок и включённость модов, как было раньше", onClick: () => setHistory(true) },
+                { label: "Найти сломанный мод", icon: SearchCheck, title: "Найти мод, из-за которого вылетает или ломается игра, выключая половину модов за шаг", onClick: () => setBisecting(true) },
                 { label: "Конфликты модов", icon: Layers, title: "Какие моды заменяют файлы и ресурсы друг друга и что попадает в игру", onClick: () => setAllConflicts(true) },
                 {
                   label: "Проверить обновления на Nexus",
@@ -936,6 +940,7 @@ export function Mods() {
         </div>
 
         <Notices />
+        <Bisect starting={bisecting} onStartClose={() => setBisecting(false)} locked={locked} lockReason={lockReason} onChanged={reload} />
         {filter === "off" && (
           <p className="mt-3 text-[13px] text-muted">
             Выбор сохраняется при обновлениях сборки. Выключенный мод остаётся установленным, удалённый обновления не

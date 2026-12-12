@@ -181,6 +181,16 @@ export interface HistoryRow {
   blocked: string | null;
 }
 
+export interface BisectView {
+  total: number;
+  suspects: number;
+  enabled: string[];
+  step: number;
+  stepsLeft: number;
+  culprit: string | null;
+  canBack: boolean;
+}
+
 export interface ChangelogEntry {
   version: string;
   date?: string;
@@ -893,6 +903,11 @@ export const api = !import.meta.env.DEV || isTauri()
       modlistHistory: () => invoke<HistoryRow[]>("modlist_history"),
       /** Order and on/off of the snapshot back into the profile's list; needs MO2 closed. */
       modlistRestore: (id: number) => invoke<void>("modlist_restore", { id }),
+      bisectStatus: () => invoke<BisectView | null>("bisect_status"),
+      bisectStart: () => invoke<BisectView>("bisect_start"),
+      bisectAnswer: (bug: boolean) => invoke<BisectView>("bisect_answer", { bug }),
+      bisectBack: () => invoke<BisectView>("bisect_back"),
+      bisectFinish: (disableCulprit: boolean) => invoke<string[]>("bisect_finish", { disableCulprit }),
       /** Another of MO2's executables, by title. */
       launchExecutable: (executable: string) => invoke<void>("launch_game", { executable }),
       /** MO2's executables besides the game the play button starts. */
