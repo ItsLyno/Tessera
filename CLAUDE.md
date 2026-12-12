@@ -34,7 +34,7 @@ Core modules: `publish.rs` (author side: build manifest, reuse unchanged package
 `prefetch.rs` (parallel part downloads running ahead of `install`), `download.rs` (one part: resume, retries),
 `verify.rs` (integrity check; repair = flags in `state.json` that `plan` turns into `Repair` actions),
 `files.rs` (per-file hashes recorded at unpack, `.lyno/files/`; launcher-local, not in the manifest), `report.rs` (diagnostic zip),
-`diagnose.rs` (errors in the frameworks' logs of the last run, mapped to the mod they point at), `history.rs` (snapshots of
+`diagnose.rs` (errors in the frameworks' logs of the last run, mapped to the mod they point at), `bisect.rs` (the "find the broken mod" wizard: halves the enabled mods minus core and their requirements per step, dependencies-first so a tested mod has what it needs; session in `.lyno/bisect.json`, the end puts the list back via `history::fit`), `history.rs` (snapshots of
 `modlist.txt` before the launcher changes it, `.lyno/history/`; restore puts back order and on/off, build section by the build),
 `games/` (`Game`: a game definition, `crates/core/games/<id>/game.toml` — detection, MO2 game plugin, archive checker, file rules, Nexus domain, its modpack's channel; `Catalog`: built-ins + `plugins/`; plan and plugin format in [Multi-game](docs/multigame.md), how to add a game in [Adding a game](docs/adding-a-game.md)),
 `game.rs` (finding the game by its `[detect]`; `exe_version`: the patch from the exe's version resource, checked against `Manifest.game_exe`),
