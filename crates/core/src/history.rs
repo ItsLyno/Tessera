@@ -152,9 +152,13 @@ pub fn restored(inst: &Instance, profile: &str, id: u64, build: Option<(&Manifes
         .into_iter()
         .find(|s| s.id == id)
         .ok_or_else(|| Error::Manifest(format!("no snapshot {id} of profile {profile:?}")))?;
+    fit(inst, profile, &snapshot.text, build)
+}
+
+pub fn fit(inst: &Instance, profile: &str, text: &str, build: Option<(&Manifest, &State)>) -> Result<ModList> {
     let path = inst.modlist_path(profile);
     let current = ModList::load(&path)?;
-    let mut list = ModList::parse(&snapshot.text, &path)?;
+    let mut list = ModList::parse(text, &path)?;
     let mods = inst.mods_dir();
     list.entries.retain(|e| e.state == EntryState::Unmanaged || mods.join(&e.name).is_dir());
     let known: HashSet<String> = list.entries.iter().map(|e| e.name.clone()).collect();
