@@ -1,5 +1,5 @@
 import { Download, Layers, LayoutGrid, Loader2, PanelLeftClose, PanelLeftOpen, Rocket, Settings, type LucideIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import SymbolMark from "../assets/tessera-symbol.svg?react";
 import { activeInstance, isJobActive, useApp, type Page } from "../store";
@@ -27,10 +27,26 @@ export function Sidebar() {
     })),
   );
   const [width, setWidth] = useState(() => clampWidth(Number(localStorage.getItem(WIDTH_KEY)) || WIDTH_DEFAULT));
+  const widthRef = useRef(width);
+  widthRef.current = width;
+  const resizeRaf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(resizeRaf.current), []);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === "1");
   const [downloads, setDownloads] = useState(false);
-  const resize = (to: number) => {
+  const previewResize = (to: number) => {
     const next = clampWidth(to);
+    widthRef.current = next;
+    if (resizeRaf.current) return;
+    resizeRaf.current = requestAnimationFrame(() => {
+      resizeRaf.current = 0;
+      setWidth(widthRef.current);
+    });
+  };
+  const commitResize = (to: number) => {
+    cancelAnimationFrame(resizeRaf.current);
+    resizeRaf.current = 0;
+    const next = clampWidth(to);
+    widthRef.current = next;
     setWidth(next);
     localStorage.setItem(WIDTH_KEY, String(next));
   };
@@ -101,8 +117,9 @@ export function Sidebar() {
           aria-orientation="vertical"
           aria-label="Ширина боковой панели"
           onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-          onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(e.clientX); }}
-          onDoubleClick={() => resize(WIDTH_DEFAULT)}
+          onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) previewResize(e.clientX); }}
+          onPointerUp={() => commitResize(widthRef.current)}
+          onDoubleClick={() => commitResize(WIDTH_DEFAULT)}
           className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:transition-colors hover:after:bg-accent/60 active:after:bg-accent"
         />
       )}

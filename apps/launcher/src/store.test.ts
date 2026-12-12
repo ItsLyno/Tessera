@@ -57,4 +57,40 @@ describe("refreshLocalMods", () => {
     expect(useApp.getState().userMods).toHaveLength(1);
     expect(useApp.getState().overwrite).toEqual({ files: 3, size: 512 });
   });
+
+  it("skips store updates when refreshStatus receives unchanged payloads", async () => {
+    const settings = { activeGame: "cyberpunk2077", instanceDir: "/inst", instances: [], authorMode: false } as never;
+    const status = {
+      mo2Installed: true,
+      gameDir: "/game",
+      gameFound: true,
+      installedVersion: "2.0",
+      modsTotal: 100,
+      modsEnabled: 95,
+      gameRunning: false,
+      gameStarted: null,
+      mo2Running: false,
+      updating: false,
+      gamePatch: "2.2",
+      gameMismatch: null,
+      coopAvailable: false,
+      coopActive: false,
+    };
+    const profileTree = [{ name: "LYNO", dir: "/inst", build: true, active: true, profiles: [{ name: "LYNO", kind: "build" as const, active: true }] }];
+
+    vi.spyOn(api, "getSettings").mockImplementation(async () => structuredClone(settings));
+    vi.spyOn(api, "getStatus").mockImplementation(async () => structuredClone(status));
+    vi.spyOn(api, "profiles").mockImplementation(async () => structuredClone(profileTree));
+
+    await useApp.getState().refreshStatus();
+
+    let updates = 0;
+    const unsub = useApp.subscribe(() => {
+      updates += 1;
+    });
+    await useApp.getState().refreshStatus();
+    unsub();
+
+    expect(updates).toBe(0);
+  });
 });

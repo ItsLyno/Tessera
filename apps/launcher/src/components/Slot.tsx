@@ -5,11 +5,17 @@ import { create } from "zustand";
 type SlotName = "title" | "categories" | "catalogFilters";
 
 const useSlots = create<Partial<Record<SlotName, HTMLElement | null>>>(() => ({}));
+const refCache = new Map<SlotName, (el: HTMLElement | null) => void>();
 
 export function slotRef(name: SlotName) {
-  return (el: HTMLElement | null) => {
-    if (useSlots.getState()[name] !== el) useSlots.setState({ [name]: el });
-  };
+  let cb = refCache.get(name);
+  if (!cb) {
+    cb = (el: HTMLElement | null) => {
+      if (useSlots.getState()[name] !== el) useSlots.setState({ [name]: el });
+    };
+    refCache.set(name, cb);
+  }
+  return cb;
 }
 
 export function Slot({ name, children }: { name: SlotName; children: ReactNode }) {

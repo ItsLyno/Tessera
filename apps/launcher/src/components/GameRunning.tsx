@@ -1,5 +1,6 @@
 import { Gamepad2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { api } from "../api";
 import { useApp } from "../store";
 import { Button } from "./Button";
@@ -11,22 +12,22 @@ function elapsed(startedSecs: number, now: number): string {
   return h > 0 ? `${h}:${m}:${String(s % 60).padStart(2, "0")}` : `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** Over the pages while the game runs: MO2's own "locked" window is hidden, this is what stands in for it.
- *  It can be put aside: the pages that change mods lock themselves, the rest stays usable. */
 export function GameRunning() {
-  const { status, run } = useApp();
+  const { status, run } = useApp(useShallow((s) => ({ status: s.status, run: s.run })));
   const [aside, setAside] = useState(false);
   const [now, setNow] = useState(Date.now());
   const running = !!status?.gameRunning;
 
   useEffect(() => {
-    if (!running) {
-      setAside(false);
-      return;
-    }
+    if (!running) setAside(false);
+  }, [running]);
+
+  useEffect(() => {
+    if (!running || aside) return;
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [running]);
+  }, [running, aside]);
 
   if (!status || !running || aside) return null;
   const rows: [string, string][] = [
@@ -36,7 +37,7 @@ export function GameRunning() {
     ["Модов включено", `${status.modsEnabled} из ${status.modsTotal}`],
   ];
   return (
-    <div className="fixed inset-x-0 top-14 bottom-12 z-50 flex items-center justify-center bg-bg/80 backdrop-blur-sm">
+    <div className="fixed inset-x-0 top-14 bottom-12 z-50 flex items-center justify-center bg-bg/92">
       <div className="panel flex w-96 flex-col items-center gap-4 p-8 text-center">
         <Gamepad2 size={40} className="text-accent" />
         <div>

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use lyno_core::conflicts;
 use lyno_core::coop;
@@ -156,43 +156,57 @@ fn exe_version(game: &Game, game_dir: &Path) -> Option<game::ExeVersion> {
 }
 
 #[tauri::command]
-pub fn get_status(state: TauriState<'_, AppState>) -> Status {
+pub async fn get_status(app: AppHandle) -> CmdResult<Status> {
+    let state = app.state::<AppState>();
     let settings = state.settings.lock().unwrap().clone();
-    let inst = Instance::new(&settings.instance_dir);
-    let cache = crate::cache::disk();
-    let installed = cache.state(&inst).unwrap_or_else(|_| Arc::new(State::default()));
-    let built_for = installed.build_version.is_some().then(|| cache.installed_manifest(&inst)).flatten();
-    let prof = built_for
-        .as_ref()
-        .map(|m| if m.has_coop() && coop::is_active(&inst) { COOP_PROFILE.to_owned() } else { m.profile.clone() })
-        .or_else(|| inst.selected_profile())
-        .unwrap_or_else(|| DEFAULT_PROFILE.to_owned());
-    let list = cache.modlist(&inst.modlist_path(&prof)).ok();
-    let (game_running, mo2_running) = running_processes(&state);
+    let game = state.game();
+    let updating = state.update.lock().unwrap().is_some();
+    let (status, game_running) = tauri::async_runtime::spawn_blocking(move || {
+        let inst = Instance::new(&settings.instance_dir);
+        let cache = crate::cache::disk();
+        let installed = cache.state(&inst).unwrap_or_else(|_| Arc::new(State::default()));
+        let built_for = installed.build_version.is_some().then(|| cache.installed_manifest(&inst)).flatten();
+        let prof = built_for
+            .as_ref()
+            .map(|m| if m.has_coop() && coop::is_active(&inst) { COOP_PROFILE.to_owned() } else { m.profile.clone() })
+            .or_else(|| inst.selected_profile())
+            .unwrap_or_else(|| DEFAULT_PROFILE.to_owned());
+        let list = cache.modlist(&inst.modlist_path(&prof)).ok();
+        let (game_running, mo2_running, game_started) = process_snapshot(game.detect.process_name());
+        let exe = settings
+            .game_dir()
+            .filter(|d| game.id == CYBERPUNK && game.detect.is_game_dir(d))
+            .and_then(|d| exe_version(game, d));
+        let game_mismatch = exe
+            .as_ref()
+            .zip(built_for.as_ref())
+            .and_then(|(exe, m)| game::check(&m.game_version, m.game_exe.as_deref(), exe));
+        let coop_available = built_for.as_ref().is_some_and(|m| m.has_coop());
+        let status = Status {
+            coop_available,
+            coop_active: coop_available && coop::is_active(&inst),
+            game_patch: exe.map(|v| v.patch()),
+            game_mismatch,
+            mo2_installed: inst.is_installed(),
+            game_found: settings.game_dir().is_some_and(|d| game.detect.is_game_dir(d)),
+            game_dir: settings.game_dir().map(Path::to_owned),
+            installed_version: installed.build_version.clone(),
+            mods_total: list.as_ref().map_or(0, |l| l.mods().count()),
+            mods_enabled: list.as_ref().map_or(0, |l| l.mods().filter(|e| e.state == EntryState::Enabled).count()),
+            game_started,
+            game_running,
+            mo2_running,
+            updating,
+        };
+        (status, game_running)
+    })
+    .await
+    .map_err(err)?;
     if game_running {
         let mut launch = state.last_launch.lock().unwrap();
         launch.get_or_insert_with(|| std::time::SystemTime::now() - std::time::Duration::from_secs(15));
     }
-    let game = state.game();
-    let exe = settings.game_dir().filter(|d| game.id == CYBERPUNK && game.detect.is_game_dir(d)).and_then(|d| exe_version(game, d));
-    let game_mismatch = exe.as_ref().zip(built_for.as_ref()).and_then(|(exe, m)| game::check(&m.game_version, m.game_exe.as_deref(), exe));
-    let coop_available = built_for.as_ref().is_some_and(|m| m.has_coop());
-    Status {
-        coop_available,
-        coop_active: coop_available && coop::is_active(&inst),
-        game_patch: exe.map(|v| v.patch()),
-        game_mismatch,
-        mo2_installed: inst.is_installed(),
-        game_found: settings.game_dir().is_some_and(|d| game.detect.is_game_dir(d)),
-        game_dir: settings.game_dir().map(Path::to_owned),
-        installed_version: installed.build_version.clone(),
-        mods_total: list.as_ref().map_or(0, |l| l.mods().count()),
-        mods_enabled: list.as_ref().map_or(0, |l| l.mods().filter(|e| e.state == EntryState::Enabled).count()),
-        game_started: game_running.then(|| game_started(game)).flatten(),
-        game_running,
-        mo2_running,
-        updating: state.update.lock().unwrap().is_some(),
-    }
+    Ok(status)
 }
 
 #[derive(Serialize)]
@@ -1992,41 +2006,46 @@ pub struct InstanceProfiles {
 /// The active game's instances with their MO2 profiles. The build's are its own list and Coop,
 /// which the launcher writes; a player's MO2 has whatever profiles it has.
 #[tauri::command]
-pub fn profiles(state: TauriState<'_, AppState>) -> Vec<InstanceProfiles> {
+pub async fn profiles(app: AppHandle) -> CmdResult<Vec<InstanceProfiles>> {
+    let state = app.state::<AppState>();
     let settings = state.settings.lock().unwrap().clone();
     let game = state.game();
-    let cache = crate::cache::disk();
-    settings
-        .instances
-        .iter()
-        .filter(|i| i.game == game.id)
-        .map(|i| {
-            let inst = Instance::new(&i.dir);
-            let here = i.dir == settings.instance_dir;
-            let manifest = cache.installed_manifest(&inst);
-            let current = manifest
-                .as_ref()
-                .map(|m| if m.has_coop() && coop::is_active(&inst) { COOP_PROFILE.to_owned() } else { m.profile.clone() })
-                .or_else(|| inst.selected_profile())
-                .unwrap_or_else(|| DEFAULT_PROFILE.to_owned());
-            let profiles = match manifest.filter(|_| i.build) {
-                Some(m) => {
-                    let mut rows = vec![ProfileRow { name: m.profile.clone(), kind: "build", active: here && current == m.profile }];
-                    if m.has_coop() {
-                        rows.push(ProfileRow { name: COOP_PROFILE.into(), kind: "coop", active: here && current == COOP_PROFILE });
+    tauri::async_runtime::spawn_blocking(move || {
+        let cache = crate::cache::disk();
+        settings
+            .instances
+            .iter()
+            .filter(|i| i.game == game.id)
+            .map(|i| {
+                let inst = Instance::new(&i.dir);
+                let here = i.dir == settings.instance_dir;
+                let manifest = cache.installed_manifest(&inst);
+                let current = manifest
+                    .as_ref()
+                    .map(|m| if m.has_coop() && coop::is_active(&inst) { COOP_PROFILE.to_owned() } else { m.profile.clone() })
+                    .or_else(|| inst.selected_profile())
+                    .unwrap_or_else(|| DEFAULT_PROFILE.to_owned());
+                let profiles = match manifest.filter(|_| i.build) {
+                    Some(m) => {
+                        let mut rows = vec![ProfileRow { name: m.profile.clone(), kind: "build", active: here && current == m.profile }];
+                        if m.has_coop() {
+                            rows.push(ProfileRow { name: COOP_PROFILE.into(), kind: "coop", active: here && current == COOP_PROFILE });
+                        }
+                        rows
                     }
-                    rows
-                }
-                None if i.build => Vec::new(),
-                None => lyno_core::profiles::list(&inst)
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|name| ProfileRow { active: here && name == current, name, kind: "own" })
-                    .collect(),
-            };
-            InstanceProfiles { name: i.name.clone(), dir: i.dir.clone(), build: i.build, active: here, profiles }
-        })
-        .collect()
+                    None if i.build => Vec::new(),
+                    None => lyno_core::profiles::list(&inst)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|name| ProfileRow { active: here && name == current, name, kind: "own" })
+                        .collect(),
+                };
+                InstanceProfiles { name: i.name.clone(), dir: i.dir.clone(), build: i.build, active: here, profiles }
+            })
+            .collect()
+    })
+    .await
+    .map_err(err)
 }
 
 /// Opens profile `name` of instance `dir`, switching to the instance first.
@@ -2251,26 +2270,30 @@ pub(crate) fn fetch_with_progress(app: &AppHandle, downloader: &Downloader, url:
     })
 }
 
-fn game_started(game: &Game) -> Option<u64> {
-    let process = game.detect.process_name();
-    let mut sys = System::new();
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
-    sys.processes().values().find(|p| p.name().to_string_lossy().eq_ignore_ascii_case(process)).map(|p| p.start_time())
-}
-
-fn process_running_pair(game_process: &str) -> (bool, bool) {
-    let mut sys = System::new();
+fn process_snapshot(game_process: &str) -> (bool, bool, Option<u64>) {
+    static SYS: OnceLock<Mutex<System>> = OnceLock::new();
+    let mut sys = SYS.get_or_init(|| Mutex::new(System::new())).lock().unwrap();
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     let mut game = false;
     let mut mo2 = false;
+    let mut started = None;
     for p in sys.processes().values() {
         let name = p.name().to_string_lossy();
-        game |= name.eq_ignore_ascii_case(game_process);
-        mo2 |= name.eq_ignore_ascii_case(MO2_PROCESS);
+        if !game && name.eq_ignore_ascii_case(game_process) {
+            game = true;
+            started = Some(p.start_time());
+        } else if !mo2 && name.eq_ignore_ascii_case(MO2_PROCESS) {
+            mo2 = true;
+        }
         if game && mo2 {
             break;
         }
     }
+    (game, mo2, started)
+}
+
+fn process_running_pair(game_process: &str) -> (bool, bool) {
+    let (game, mo2, _) = process_snapshot(game_process);
     (game, mo2)
 }
 

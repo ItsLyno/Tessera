@@ -254,10 +254,14 @@ export const useApp = create<AppStore>((set, get) => ({
   closeSettings: () => set({ settingsOpen: false }),
   refreshStatus: async () => {
     try {
-      const before = get().status;
+      const prev = get();
+      const before = prev.status;
       const [settings, status, profileTree] = await Promise.all([api.getSettings(), api.getStatus(), api.profiles()]);
-      set({ settings, status, profileTree });
-      // The game closed, or never showed up after the play button (it died at start): what its logs say.
+      const patch: Partial<AppStore> = {};
+      if (JSON.stringify(prev.settings) !== JSON.stringify(settings)) patch.settings = settings;
+      if (JSON.stringify(prev.status) !== JSON.stringify(status)) patch.status = status;
+      if (JSON.stringify(prev.profileTree) !== JSON.stringify(profileTree)) patch.profileTree = profileTree;
+      if (Object.keys(patch).length > 0) set(patch);
       const { launchedAt } = get();
       const closed = !!before?.gameRunning && !status.gameRunning;
       const gaveUp = launchedAt !== null && Date.now() - launchedAt > LAUNCH_GIVE_UP_MS && !status.gameRunning && !status.mo2Running;
@@ -265,7 +269,6 @@ export const useApp = create<AppStore>((set, get) => ({
         set({ launchedAt: null });
         const report = await api.lastRun();
         const seen = new Set(seenProblems());
-        // Errors the player chose not to see again stay hidden, unless scripts failed altogether.
         const fresh = report && (report.scriptsFailed || report.problems.some((p) => !seen.has(p.key)));
         if (fresh) set({ runReport: report });
       }

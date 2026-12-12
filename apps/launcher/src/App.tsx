@@ -94,10 +94,27 @@ export default function App() {
     void refreshBuild();
     void checkLauncherUpdate();
     void refreshNexus();
-    void refreshStatus().then(checkIfDue);
+    void refreshStatus().then(() => {
+      const { settings, lastCheck, refreshRequires } = useApp.getState();
+      if (settings && checkDue(settings.updateCheckHours, lastCheck)) {
+        void refreshRequires();
+        const at = Date.now();
+        useApp.setState({ lastCheck: at });
+        try {
+          localStorage.setItem("lyno.lastUpdateCheck", String(at));
+        } catch {
+        }
+      }
+    });
     void refreshDownloads();
     void api.nexusLimits().then((l) => l && useApp.setState({ nexusLimits: l }));
-    const poll = setInterval(refreshStatus, STATUS_POLL_MS);
+    const poll = setInterval(() => {
+      if (!document.hidden) void refreshStatus();
+    }, STATUS_POLL_MS);
+    const onVisibility = () => {
+      if (!document.hidden) void refreshStatus();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     const checks = setInterval(checkIfDue, CHECK_TICK_MS);
     const unlisten = api.onUpdate(onUpdateEvent, (f) => onUpdateFinished(f.ok, f.error));
     const unlistenVerify = api.onVerifyProgress(onVerifyEvent);
@@ -137,6 +154,7 @@ export default function App() {
     return () => {
       clearInterval(poll);
       clearInterval(checks);
+      document.removeEventListener("visibilitychange", onVisibility);
       void unlisten.then((f) => f());
       void unlistenVerify.then((f) => f());
       void unlistenAuthor.then((f) => f());
