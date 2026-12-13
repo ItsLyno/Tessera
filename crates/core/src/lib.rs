@@ -6,6 +6,7 @@
 
 pub mod archive;
 pub mod author;
+pub mod backup;
 pub mod bisect;
 pub mod conflicts;
 pub mod coop;
