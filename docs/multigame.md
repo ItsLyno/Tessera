@@ -86,6 +86,7 @@ launcher's data folder (`%LOCALAPPDATA%\dev.lyno.hardwired\plugins`). The built-
 | `[archive]` `data_dirs`, `drop`, `moves`, `folder_with` | MO2's mod data checker: valid top folders, extensions to drop, loose files to move, a file that makes a folder a mod |
 | `[archive]` `folder_moves` | `[{ name, holding, to }]`: top folders the checker moves into a data folder, by name (a glob) when they hold `holding` at their top (Witcher 3: `modX/content/` → `mods/modX/`); a data folder never moves |
 | `[rules]` `runtime`, `settings`, `private_profile_files` | Globs: generated files never shipped, settings kept for the player, profile files not shipped |
+| `[benchmark]` `args`, `results`, `summary`, `fps` | Optional: the game's built-in benchmark for the broken mod search's FPS mode: arguments added to the executable's in MO2 (`run -a`), the results folder (a known folder as `saves`) with a subfolder per run, the run's results file and the JSON key of its average FPS (any depth, any case) |
 | `[modpack]` `name`, `manifest` | Optional: a modpack the launcher installs and updates for the game |
 | `[[requires]]` `name`, `github`, `asset` | Optional: what the game needs in a player's own MO2, from the latest GitHub release of `owner/repo`, the asset whose name matches `asset`; installed as a mod of that name (`requires::install`), version kept in `.lyno/requires.json` |
 | `[[requires]]` `game_file` | Optional: a file in the game folder that means the player installed it by hand (SMAPI: `StardewModdingAPI.exe`); then the launcher leaves it alone |
