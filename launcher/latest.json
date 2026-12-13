@@ -1,11 +1,11 @@
 {
-  "version": "2.4.0",
-  "notes": "Новый мастер «Найти сломанный мод» (Моды → «…»): находит мод, из-за которого игра вылетает, ломается или теряет FPS, выключая половину модов за шаг. Есть режим «Низкий FPS»: лаунчер сам гоняет встроенный бенчмарк и сравнивает FPS. Плюс ускорение интерфейса.",
-  "pub_date": "2026-12-13T08:51:12Z",
+  "version": "2.5.0",
+  "notes": "• Обновление модов с Nexus в один клик: кнопка «Обновить все» и клик по значку версии. Страницы скачивания открываются по очереди, новая версия сама встаёт на место старой\n• Резервные копии игры: отдельная вкладка в настройках, автоматическая копия перед обновлением сборки\n• Очистка Overwrite разделена на кэш/логи и настройки; настройки можно перенести в мод\n• Поиск сломанного мода в режиме FPS: игру можно запускать вручную\n• Каталог: поиск сначала по категориям, окно мода больше не подтормаживает\n• Исправлены аргументы запуска через MO2 и прокрутка списка модов при поиске",
+  "pub_date": "2026-12-13T16:13:01Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/ItsLyno/Tessera/releases/download/launcher-v2.4.0/Tessera_2.4.0_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUejR0VmZ4WmllZkZ4eS9uSjhsRU9vMXY3V01qT0sxc1VYT3hHcXJzMVFGYmZIY29XMGxpdXcyMjZBR1pFSC9rVEQrN1cwRlNxSEQwTUdmZElUOWRWMVZ1NU5LUjhxbHdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTUxODcxCWZpbGU6VGVzc2VyYV8yLjQuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi40LjAKaFpLVlQ3TEoyWXAyWEpoUG8ya21kNCtPbzQ3ajBKalNYdTl5R1dVVTVvYzNuUS9RNlhjWEVDLzJXS3gzS3lhczhPQnFvbUZCb3FyY0NOZFUyN1hFRHc9PQo="
+      "url": "https://github.com/ItsLyno/Tessera/releases/download/launcher-v2.5.0/Tessera_2.5.0_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUejR0VmZ4WmllZkphTVM1aGEwamVIZzlXcjkxa3B1b2l4dHhvNnFuNko1azhFNmRpWFlwbDl4WG5nMmMxcWo1VnVNZ2tmR01kT3V5MlRHTTZ0RDNmVFFPTUdsSTVxZUFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTc4MzgxCWZpbGU6VGVzc2VyYV8yLjUuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi41LjAKd2crSWFGclJJTTdoYkw0MkE4aWZBbTJmanA0L2d5WVAvL1pFaG5leWJ3bTE2WTlPaTYvcTNvS1FlN210Rk15dGdzRXYxYS9TZkJsV1lzQ1JQa2JzQ0E9PQo="
     }
   }
 }
