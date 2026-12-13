@@ -1,5 +1,5 @@
 import { Play } from "lucide-react";
-import type { ReactNode } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 
 const RAW = ["img", "youtube", "code"] as const;
 const INLINE = ["b", "i", "u", "s", "size", "url"] as const;
@@ -37,7 +37,13 @@ function parse(src: string): Element {
   const root: Element = { tag: "root", arg: "", children: [] };
   const stack = [root];
   const top = () => stack[stack.length - 1];
-  const openIndex = (tag: Tag) => stack.map((el) => el.tag).lastIndexOf(tag);
+  const openIndex = (tag: Tag) => {
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      if (stack[i].tag === tag) return i;
+    }
+    return -1;
+  };
+  let lower: string | null = null;
   let at = 0;
   let afterBlock = false;
   const text = (s: string) => {
@@ -65,7 +71,8 @@ function parse(src: string): Element {
     }
     if (isBlock(name)) trimTrailingBreak(top());
     if (isRaw(name)) {
-      const end = src.toLowerCase().indexOf(`[/${name}]`, at);
+      lower ??= src.toLowerCase();
+      const end = lower.indexOf(`[/${name}]`, at);
       const content = src.slice(at, end < 0 ? src.length : end);
       at = end < 0 ? src.length : end + name.length + 3;
       append(top(), { tag: name, arg, children: [content] });
@@ -176,7 +183,7 @@ function Tagged({ el, onLink }: { el: Element; onLink: (url: string) => void }) 
       return <pre className="overflow-x-auto rounded-lg bg-raised px-3 py-2 font-mono text-[12px]">{textOf(el.children)}</pre>;
     case "img": {
       const src = webUrl(textOf(el.children));
-      return src ? <img src={src} alt="" loading="lazy" className="inline-block max-w-full rounded-md" /> : null;
+      return src ? <img src={src} alt="" loading="lazy" decoding="async" className="inline-block max-w-full rounded-md" /> : null;
     }
     case "youtube": {
       const id = youtubeId(textOf(el.children));
@@ -184,7 +191,7 @@ function Tagged({ el, onLink }: { el: Element; onLink: (url: string) => void }) 
       return link(
         `https://www.youtube.com/watch?v=${id}`,
         <>
-          <img src={`https://img.youtube.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" className="aspect-video w-full object-cover" />
+          <img src={`https://img.youtube.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" className="aspect-video w-full object-cover" />
           <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
             <Play size={40} fill="currentColor" />
           </span>
@@ -197,6 +204,7 @@ function Tagged({ el, onLink }: { el: Element; onLink: (url: string) => void }) 
   }
 }
 
-export function BBCode({ text, onLink }: { text: string; onLink: (url: string) => void }) {
-  return <div className="text-[14px] leading-relaxed break-words whitespace-pre-wrap text-muted">{render(parse(text).children, onLink)}</div>;
-}
+export const BBCode = memo(function BBCode({ text, onLink }: { text: string; onLink: (url: string) => void }) {
+  const tree = useMemo(() => parse(text), [text]);
+  return <div className="text-[14px] leading-relaxed break-words whitespace-pre-wrap text-muted">{render(tree.children, onLink)}</div>;
+});

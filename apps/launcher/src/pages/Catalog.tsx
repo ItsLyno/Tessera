@@ -1009,6 +1009,8 @@ function ModCard(props: {
       loadDetails(true);
     });
 
+  const openExternal = useCallback((url: string) => void run(() => api.openUrl(url)), [run]);
+
   return (
     <Dialog onClose={onClose} label={title} className="max-h-[90vh] max-w-5xl">
       <div className="flex items-start gap-3 border-b border-line px-5 py-4">
@@ -1085,7 +1087,7 @@ function ModCard(props: {
         <DialogClose onClick={onClose} />
       </div>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
-        {mod?.picture && <img src={mod.picture} alt="" className="max-h-[28rem] w-full rounded-lg bg-raised object-cover" />}
+        {mod?.picture && <img src={mod.picture} alt="" decoding="async" className="max-h-[28rem] w-full rounded-lg bg-raised object-cover" />}
         {error && <p className="text-[13px] text-bad">{error}</p>}
         {!details && !error && <Skeleton shape="pill" className="h-3 w-2/3" />}
         {details && details.requirements.length > 0 && (
@@ -1095,7 +1097,7 @@ function ModCard(props: {
             batchBusy={batchBusy}
             hasMain={!!main}
             onOpenMod={onOpenMod}
-            onOpenUrl={(url) => void run(() => api.openUrl(url))}
+            onOpenUrl={openExternal}
             onEnable={enableDisabledMod}
             onBatch={(missing) => void downloadWithRequirements(missing)}
           />
@@ -1144,7 +1146,7 @@ function ModCard(props: {
             )}
             <BBCode
               text={translated && !showOriginal ? translated : rawDescription}
-              onLink={(url) => void run(() => api.openUrl(url))}
+              onLink={openExternal}
             />
           </div>
         )}

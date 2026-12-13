@@ -26,9 +26,11 @@ describe("BBCode description", () => {
   });
 
   it("shows images and YouTube videos", () => {
-    expect(html("[img]https://x/y.png[/img]")).toMatch(/<img[^>]*src="https:\/\/x\/y.png"/);
+    expect(html("[img]https://x/y.png[/img]")).toMatch(/<img[^>]*src="https:\/\/x\/y.png"[^>]*decoding="async"/);
+    expect(html("[IMG]https://x/z.png[/IMG]")).toMatch(/<img[^>]*src="https:\/\/x\/z.png"[^>]*decoding="async"/);
     expect(html("[img]javascript:x[/img]")).not.toContain("<img");
     expect(html("[youtube]dQw4w9WgXcQ[/youtube]")).toContain('href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"');
+    expect(html("[youtube]dQw4w9WgXcQ[/youtube]")).toContain('decoding="async"');
   });
 
   it("hides spoilers and sets off quotes and code", () => {
