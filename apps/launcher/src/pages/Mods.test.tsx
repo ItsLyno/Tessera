@@ -107,4 +107,39 @@ describe("Mods page virtualization", () => {
     expect(html).toContain('data-row="Mod 0"');
     expect(html).not.toContain('data-row="Mod 399"');
   });
+
+  it("shows overwrite breakdown badge when overwrite row is visible", () => {
+    const prevMods = state.build.mods;
+    const prevOverwrite = state.overwrite;
+    try {
+      state.build.mods = [{ kind: "separator", title: "00 - Core - All", color: "#3cf2a0" }, makeMod(0)];
+      state.overwrite = {
+        files: 5,
+        size: 4096,
+        runtimeFiles: 3,
+        runtimeSize: 3072,
+        keepFiles: 2,
+        keepSize: 1024,
+        keepSample: ["red4ext/plugins/mod_settings/user.ini"],
+      } as never;
+      const withSettings = renderToStaticMarkup(<Mods />);
+      expect(withSettings).toContain("Overwrite");
+      expect(withSettings).toContain("2 настройки");
+
+      state.overwrite = {
+        files: 3,
+        size: 3072,
+        runtimeFiles: 3,
+        runtimeSize: 3072,
+        keepFiles: 0,
+        keepSize: 0,
+        keepSample: [],
+      } as never;
+      const runtimeOnly = renderToStaticMarkup(<Mods />);
+      expect(runtimeOnly).toContain("только кэш и логи");
+    } finally {
+      state.build.mods = prevMods;
+      state.overwrite = prevOverwrite;
+    }
+  });
 });

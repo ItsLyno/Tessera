@@ -556,7 +556,19 @@ let userMods: UserRow[] = [
   { kind: "separator", title: "Мои текстуры", color: "#3cf2a0" },
   { kind: "mod", name: "Photo Mode Unlocker", enabled: false, version: "1.0", nexusUrl: "https://www.nexusmods.com/cyberpunk2077/mods/2711", after: null, buildId: null },
 ];
-let overwrite: OverwriteInfo = { files: 14, size: 182_000 };
+let overwrite: OverwriteInfo = {
+  files: 14,
+  size: 182_000,
+  runtimeFiles: 11,
+  runtimeSize: 150_000,
+  keepFiles: 3,
+  keepSize: 32_000,
+  keepSample: [
+    "red4ext/plugins/mod_settings/user.ini",
+    "bin/x64/plugins/cyber_engine_tweaks/bindings.json",
+    "r6/storages/VehicleMileage/vm_settings.json",
+  ],
+};
 const mockLogs: Record<string, string> = {
   "red4ext/logs/red4ext-2026-10-05-12-00-01.log": [
     "[2026-10-05 12:00:01.120] [RED4ext] [info] RED4ext (v1.27.0) is initializing...",
@@ -1426,10 +1438,36 @@ export const mock = {
   overwriteInfo: async (): Promise<OverwriteInfo> => overwrite,
   overwriteToMod: async (name: string) => {
     userMods = [...userMods, { kind: "mod", name, enabled: true, version: null, nexusUrl: null, after: null, buildId: null }];
-    overwrite = { files: 0, size: 0 };
+    overwrite = { files: 0, size: 0, runtimeFiles: 0, runtimeSize: 0, keepFiles: 0, keepSize: 0, keepSample: [] };
+  },
+  moveOverwriteToMod: async (_folder: string) => {
+    const moved = overwrite.keepFiles;
+    overwrite = {
+      files: overwrite.runtimeFiles,
+      size: overwrite.runtimeSize,
+      runtimeFiles: overwrite.runtimeFiles,
+      runtimeSize: overwrite.runtimeSize,
+      keepFiles: 0,
+      keepSize: 0,
+      keepSample: [],
+    };
+    return moved;
+  },
+  clearOverwriteRuntime: async () => {
+    const removed = overwrite.runtimeFiles;
+    overwrite = {
+      files: overwrite.keepFiles,
+      size: overwrite.keepSize,
+      runtimeFiles: 0,
+      runtimeSize: 0,
+      keepFiles: overwrite.keepFiles,
+      keepSize: overwrite.keepSize,
+      keepSample: overwrite.keepSample,
+    };
+    return removed;
   },
   clearOverwrite: async () => {
-    overwrite = { files: 0, size: 0 };
+    overwrite = { files: 0, size: 0, runtimeFiles: 0, runtimeSize: 0, keepFiles: 0, keepSize: 0, keepSample: [] };
   },
   overwriteLogs: async (): Promise<LogFile[]> => (overwrite.files ? Object.keys(mockLogs).map((path, i) => ({ path, size: mockLogs[path].length, modified: Date.now() - i * 60_000 })) : []),
   readOverwriteLog: async (path: string) => mockLogs[path] ?? "",

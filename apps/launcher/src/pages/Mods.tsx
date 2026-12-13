@@ -6,6 +6,7 @@ import {
   CircleArrowUp,
   Eraser,
   ExternalLink,
+  FolderInput,
   FolderOpen,
   History,
   Info,
@@ -59,6 +60,7 @@ import {
   indexBuildMods,
   isBuildModChange,
   isBuildModOff,
+  overwriteTargetMods,
   rowKey,
   visibleRange,
   type BuildMod,
@@ -115,6 +117,8 @@ type DialogRequest = {
     | "color"
     | "separator"
     | "toMod"
+    | "moveToMod"
+    | "clearRuntime"
     | "clear"
     | "logs"
     | "conflicts";
@@ -860,6 +864,14 @@ export function Mods() {
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate text-muted">Overwrite</span>
             <ModBadge tone="outline">{`${overwrite!.files} ${plural(overwrite!.files, "файл", "файла", "файлов")} · ${formatBytes(overwrite!.size)}`}</ModBadge>
+            {overwrite!.keepFiles > 0 ? (
+              <ModBadge
+                tone="warning"
+                title={overwrite!.keepSample.join("\n")}
+              >{`${overwrite!.keepFiles} ${plural(overwrite!.keepFiles, "настройка", "настройки", "настроек")}`}</ModBadge>
+            ) : overwrite!.runtimeFiles > 0 ? (
+              <ModBadge tone="secondary">только кэш и логи</ModBadge>
+            ) : null}
           </div>
         </div>
         <div />
@@ -1208,11 +1220,13 @@ function ModMenu(props: {
   onDialog: (d: DialogRequest) => void;
   onClose: () => void;
 }) {
-  const { run, settings, userMods, refreshLocalMods, openSettings, verify } = useApp(
+  const { run, build, settings, userMods, overwrite, refreshLocalMods, openSettings, verify } = useApp(
     useShallow((s) => ({
       run: s.run,
+      build: s.build,
       settings: s.settings,
       userMods: s.userMods,
+      overwrite: s.overwrite,
       refreshLocalMods: s.refreshLocalMods,
       openSettings: s.openSettings,
       verify: s.verify,
@@ -1229,6 +1243,7 @@ function ModMenu(props: {
   const dialog = (kind: DialogRequest["kind"], after?: string | null) => () => props.onDialog({ kind, target: t, after });
   const repair = !!t.id && !author;
   const lock = props.locked ? props.lockReason : undefined;
+  const moveTargets = t.kind === "overwrite" ? overwriteTargetMods(build?.mods ?? [], userMods ?? [], author) : [];
   const section = (userMods ?? []).filter((r) => r.kind === "separator" || r.after === null);
   const at = section.findIndex((r) => rowKey(r) === t.folder);
   const above = at > 0 ? rowKey(section[at - 1]) : USER_SEPARATOR;
@@ -1276,8 +1291,29 @@ function ModMenu(props: {
             { label: "Конфликты", icon: Layers, onClick: dialog("conflicts") },
             { label: "Открыть в проводнике", icon: FolderOpen, onClick: () => run(() => api.openFolder("overwrite")) },
             null,
+            {
+              label: "Перенести настройки в мод…",
+              icon: FolderInput,
+              disabled: props.locked || !overwrite?.keepFiles || moveTargets.length === 0,
+              title:
+                lock ??
+                (!overwrite?.keepFiles
+                  ? "В overwrite нет настроек — только кэш и логи"
+                  : moveTargets.length === 0
+                    ? "Нет подходящего мода для переноса"
+                    : undefined),
+              onClick: dialog("moveToMod"),
+            },
             { label: "Сделать модом", icon: PackagePlus, disabled: props.locked, title: lock, onClick: dialog("toMod") },
-            { label: "Очистить", icon: Eraser, danger: true, disabled: props.locked, title: lock, onClick: dialog("clear") },
+            null,
+            {
+              label: "Очистить кэш и логи",
+              icon: Eraser,
+              disabled: props.locked || !overwrite?.runtimeFiles,
+              title: lock ?? (!overwrite?.runtimeFiles ? "В overwrite нет кэша и логов" : undefined),
+              onClick: dialog("clearRuntime"),
+            },
+            { label: "Очистить всё", icon: Trash2, danger: true, disabled: props.locked, title: lock, onClick: dialog("clear") },
           ]
         : [
             {
@@ -1456,11 +1492,14 @@ function ModMenu(props: {
 }
 
 function ModDialog({ dialog, onClose }: { dialog: DialogRequest; onClose: () => void }) {
-  const { run, settings, status, refreshUserMods, refreshLocalMods, startRepair, startRollback } = useApp(
+  const { run, build, settings, status, userMods, overwrite, refreshUserMods, refreshLocalMods, startRepair, startRollback } = useApp(
     useShallow((s) => ({
       run: s.run,
+      build: s.build,
       settings: s.settings,
       status: s.status,
+      userMods: s.userMods,
+      overwrite: s.overwrite,
       refreshUserMods: s.refreshUserMods,
       refreshLocalMods: s.refreshLocalMods,
       startRepair: s.startRepair,
@@ -1469,10 +1508,16 @@ function ModDialog({ dialog, onClose }: { dialog: DialogRequest; onClose: () => 
   );
   const t = dialog.target;
   const initial = { rename: t.kind === "separator" ? t.label : t.folder, separator: "", toMod: "Overwrite" }[dialog.kind as string] ?? "";
+  const moveTargets = useMemo(
+    () => (dialog.kind === "moveToMod" ? overwriteTargetMods(build?.mods ?? [], userMods ?? [], !!settings?.authorMode) : []),
+    [dialog.kind, build?.mods, userMods, settings?.authorMode],
+  );
   const [name, setName] = useState(initial);
+  const [targetMod, setTargetMod] = useState(() => moveTargets[0]?.folder ?? "");
   const [color, setColor] = useState(t.color ?? "#3cf2a0");
   const [keepSettings, setKeepSettings] = useState(false);
   const repair = !!t.id && !settings?.authorMode;
+  const selectedTarget = targetMod || moveTargets[0]?.folder || "";
 
   const act = (action: () => Promise<unknown>) => {
     onClose();
@@ -1581,15 +1626,85 @@ function ModDialog({ dialog, onClose }: { dialog: DialogRequest; onClose: () => 
       confirm: "Создать мод",
       ok: submit,
     },
-    clear: {
-      title: "Очистить overwrite?",
+    moveToMod: {
+      title: "Перенести настройки в мод",
+      body: (
+        <>
+          <p>
+            Перенесутся только настройки и пользовательские файлы (
+            {overwrite?.keepFiles ?? 0} {plural(overwrite?.keepFiles ?? 0, "файл", "файла", "файлов")} ·{" "}
+            {formatBytes(overwrite?.keepSize ?? 0)}). Кэш и логи останутся в overwrite, существующие файлы в выбранном моде обновятся.
+          </p>
+          <select
+            autoFocus
+            value={selectedTarget}
+            onChange={(e) => setTargetMod(e.target.value)}
+            className="h-9 w-full rounded-control border border-input bg-input/32 px-3 text-sm text-fg outline-none focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
+          >
+            {moveTargets.map((m) => (
+              <option key={m.folder} value={m.folder} className="bg-surface text-fg">
+                {m.label}
+              </option>
+            ))}
+          </select>
+          {overwrite && overwrite.keepSample.length > 0 && (
+            <div className="space-y-1">
+              <p className="max-h-40 overflow-y-auto break-all font-mono text-xs text-faint whitespace-pre-line">
+                {overwrite.keepSample.join("\n")}
+              </p>
+              {overwrite.keepFiles > overwrite.keepSample.length && (
+                <p className="text-xs text-faint">И ещё {overwrite.keepFiles - overwrite.keepSample.length}</p>
+              )}
+            </div>
+          )}
+        </>
+      ),
+      confirm: "Перенести",
+      ok: () => {
+        if (!selectedTarget) return;
+        onClose();
+        void run(async () => {
+          await api.moveOverwriteToMod(selectedTarget);
+          await refreshLocalMods();
+        });
+      },
+    },
+    clearRuntime: {
+      title: "Очистить кэш и логи?",
       body: (
         <p>
-          Удалятся все файлы, которые игра и моды создали через Mod Organizer 2: настройки CET и других модов, логи, кэш.
-          Моды создадут их заново с настройками по умолчанию. Отменить это нельзя.
+          Удалятся только временные файлы игры и фреймворков ({overwrite?.runtimeFiles ?? 0}{" "}
+          {plural(overwrite?.runtimeFiles ?? 0, "файл", "файла", "файлов")} · {formatBytes(overwrite?.runtimeSize ?? 0)}):
+          кэши, логи и modlist.txt. Настройки модов в overwrite останутся на месте.
         </p>
       ),
-      confirm: "Очистить",
+      confirm: "Очистить кэш",
+      ok: () => act(() => api.clearOverwriteRuntime()),
+    },
+    clear: {
+      title: "Очистить весь overwrite?",
+      body: (
+        <>
+          <p>
+            Удалятся все файлы из overwrite, включая кэш, логи и настройки модов. Отменить это нельзя.
+          </p>
+          {overwrite && overwrite.keepFiles > 0 && (
+            <div className="space-y-1.5 rounded-lg border border-warn/30 bg-warn/10 p-3 text-xs text-warn">
+              <p>
+                Будет удалено {overwrite.keepFiles} {plural(overwrite.keepFiles, "файл", "файла", "файлов")} настроек (
+                {formatBytes(overwrite.keepSize)}). Если они нужны, сначала перенесите их в мод или очистите только кэш и логи.
+              </p>
+              <p className="max-h-32 overflow-y-auto break-all font-mono text-[11px] opacity-90 whitespace-pre-line">
+                {overwrite.keepSample.join("\n")}
+              </p>
+              {overwrite.keepFiles > overwrite.keepSample.length && (
+                <p className="opacity-80">И ещё {overwrite.keepFiles - overwrite.keepSample.length}</p>
+              )}
+            </div>
+          )}
+        </>
+      ),
+      confirm: "Очистить всё",
       danger: true,
       ok: () => act(() => api.clearOverwrite()),
     },
@@ -1653,8 +1768,11 @@ function ModDialog({ dialog, onClose }: { dialog: DialogRequest; onClose: () => 
         </Button>
         <Button
           variant={v.danger ? "danger" : "primary"}
-          autoFocus={!named}
-          disabled={named && (!newName || newName === initial)}
+          autoFocus={!named && dialog.kind !== "moveToMod"}
+          disabled={
+            (named && (!newName || newName === initial)) ||
+            (dialog.kind === "moveToMod" && (!selectedTarget || !overwrite?.keepFiles))
+          }
           onClick={v.ok}
         >
           {v.confirm}

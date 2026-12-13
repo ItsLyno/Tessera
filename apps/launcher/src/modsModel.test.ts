@@ -6,6 +6,7 @@ import {
   computePriority,
   findDropSpot,
   indexBuildMods,
+  overwriteTargetMods,
   ROW_HEIGHT,
   SEPARATOR_HEIGHT,
   visibleRange,
@@ -212,5 +213,27 @@ describe("modsModel", () => {
     expect(findDropSpot(list.items, 150)).toEqual({ after: "U1", lineY: 144 });
     expect(findDropSpot(list.items, 175)).toEqual({ after: "U2", lineY: 184 });
     expect(findDropSpot(list.items, 300)).toEqual({ after: null, lineY: 184 });
+  });
+
+  it("picks eligible overwrite target mods and puts LYNO Settings first for authors", () => {
+    const buildMods: ModRow[] = [
+      { kind: "separator", title: "Core", color: null },
+      buildMod("cet", "CET"),
+      buildMod("missing", "Missing", { installed: false }),
+      buildMod("lyno-settings", "LYNO Settings"),
+    ];
+    const userMods: UserRow[] = [
+      { kind: "separator", title: "Mine", color: null },
+      userMod("My Tweaks"),
+    ];
+
+    expect(overwriteTargetMods(buildMods, userMods, true)).toEqual([
+      { folder: "LYNO Settings", label: "LYNO Settings", preferred: true },
+      { folder: "CET", label: "CET", preferred: false },
+      { folder: "My Tweaks", label: "My Tweaks", preferred: false },
+    ]);
+    expect(overwriteTargetMods(buildMods, userMods, false)).toEqual([
+      { folder: "My Tweaks", label: "My Tweaks", preferred: false },
+    ]);
   });
 });

@@ -828,10 +828,14 @@ export type UserRow =
       buildId: string | null;
     };
 
-/** What the game and its tools wrote through MO2's virtual file system. */
 export interface OverwriteInfo {
   files: number;
   size: number;
+  runtimeFiles: number;
+  runtimeSize: number;
+  keepFiles: number;
+  keepSize: number;
+  keepSample: string[];
 }
 
 /** A `*.log` the game's frameworks wrote into overwrite/ (RED4ext, CET, redscript, TweakXL). */
@@ -1085,6 +1089,8 @@ export const api = !import.meta.env.DEV || isTauri()
       setSeparatorColor: (folder: string, color: string | null) => invoke<void>("set_separator_color", { folder, color }),
       overwriteInfo: () => invoke<OverwriteInfo>("overwrite_info"),
       overwriteToMod: (name: string) => invoke<void>("overwrite_to_mod", { name }),
+      moveOverwriteToMod: (folder: string) => invoke<number>("move_overwrite_to_mod", { folder }),
+      clearOverwriteRuntime: () => invoke<number>("clear_overwrite_runtime"),
       clearOverwrite: () => invoke<void>("clear_overwrite"),
       /** Newest first. */
       overwriteLogs: () => invoke<LogFile[]>("overwrite_logs"),

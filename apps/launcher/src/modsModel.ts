@@ -527,3 +527,39 @@ export function findDropSpot(items: readonly FlatRow[], yInContent: number): Dro
   }
   return { after: item.dropKey, lineY: item.top + item.height };
 }
+
+export interface OverwriteTargetMod {
+  folder: string;
+  label: string;
+  preferred: boolean;
+}
+
+export function overwriteTargetMods(
+  buildMods: readonly ModRow[],
+  userMods: readonly UserRow[],
+  authorMode: boolean,
+): OverwriteTargetMod[] {
+  const seen = new Set<string>();
+  const preferred: OverwriteTargetMod[] = [];
+  const rest: OverwriteTargetMod[] = [];
+  const push = (folder: string, label: string, isPreferred: boolean) => {
+    if (seen.has(folder)) return;
+    seen.add(folder);
+    const row = { folder, label, preferred: isPreferred };
+    if (isPreferred) preferred.push(row);
+    else rest.push(row);
+  };
+  if (authorMode) {
+    for (const m of buildMods) {
+      if (m.kind !== "mod" || !m.installed) continue;
+      const isSettings = m.id === "lyno-settings" || m.name.toLowerCase().includes("settings");
+      push(m.name, m.title ?? m.name, isSettings);
+    }
+  }
+  for (const r of userMods) {
+    if (r.kind !== "mod") continue;
+    const isSettings = !authorMode && r.name.toLowerCase().includes("settings");
+    push(r.name, r.name, isSettings);
+  }
+  return [...preferred, ...rest];
+}

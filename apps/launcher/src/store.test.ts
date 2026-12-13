@@ -39,7 +39,15 @@ describe("refreshLocalMods", () => {
     const userModsSpy = vi.spyOn(api, "userMods").mockResolvedValue([
       { kind: "mod", name: "MyMod", enabled: true, version: "1.0", nexusUrl: null, after: null, buildId: null },
     ]);
-    const overwriteSpy = vi.spyOn(api, "overwriteInfo").mockResolvedValue({ files: 3, size: 512 });
+    const overwriteSpy = vi.spyOn(api, "overwriteInfo").mockResolvedValue({
+      files: 3,
+      size: 512,
+      runtimeFiles: 2,
+      runtimeSize: 300,
+      keepFiles: 1,
+      keepSize: 212,
+      keepSample: ["red4ext/plugins/mod_settings/user.ini"],
+    });
 
     let updates = 0;
     const unsub = useApp.subscribe(() => {
@@ -55,7 +63,15 @@ describe("refreshLocalMods", () => {
     expect(updates).toBe(1);
     expect(useApp.getState().build?.latestVersion).toBe("2.0");
     expect(useApp.getState().userMods).toHaveLength(1);
-    expect(useApp.getState().overwrite).toEqual({ files: 3, size: 512 });
+    expect(useApp.getState().overwrite).toEqual({
+      files: 3,
+      size: 512,
+      runtimeFiles: 2,
+      runtimeSize: 300,
+      keepFiles: 1,
+      keepSize: 212,
+      keepSample: ["red4ext/plugins/mod_settings/user.ini"],
+    });
   });
 
   it("skips store updates when refreshStatus receives unchanged payloads", async () => {
@@ -128,7 +144,15 @@ describe("refreshLocalMods", () => {
     const localBuildSpy = vi.spyOn(api, "localBuild").mockResolvedValue(null);
     const fetchBuildSpy = vi.spyOn(api, "fetchBuild").mockResolvedValue(null);
     vi.spyOn(api, "userMods").mockResolvedValue([]);
-    vi.spyOn(api, "overwriteInfo").mockResolvedValue({ files: 0, size: 0 });
+    vi.spyOn(api, "overwriteInfo").mockResolvedValue({
+      files: 0,
+      size: 0,
+      runtimeFiles: 0,
+      runtimeSize: 0,
+      keepFiles: 0,
+      keepSize: 0,
+      keepSample: [],
+    });
 
     useApp.setState({ backupProgress: { step: null, bytes: null, retry: null }, backupAction: "restore" });
     useApp.getState().onBackupFinished({ ok: true, action: "restore", error: null });
