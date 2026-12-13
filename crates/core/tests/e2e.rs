@@ -1779,6 +1779,60 @@ fn stardew_modpack_builds_installs_and_updates() {
 }
 
 #[test]
+fn noita_portable_instance_installs_mods_with_their_original_folder_names() {
+    use lyno_core::mod_install::{install, Download, Outcome, Target};
+    use lyno_core::mo2::{create_portable, game_executable, DEFAULT_PROFILE};
+
+    let tmp = tempfile::tempdir().unwrap();
+    let zip = |name: &str, entries: &[(&str, &[u8])]| {
+        let path = tmp.path().join(name);
+        let mut writer = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        for &(name, data) in entries {
+            writer.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            writer.write_all(data).unwrap();
+        }
+        writer.finish().unwrap();
+        path
+    };
+
+    let game = games::built_in_game("noita").expect("Noita is in the game catalog");
+    assert_eq!(game.nexus, "noita");
+    assert_eq!(game.detect.steam_id(), Some(881100));
+    let game_dir = tmp.path().join("game");
+    write(&game_dir, "noita.exe", b"MZ fake");
+    assert!(game.detect.is_game_dir(&game_dir));
+    assert_eq!(game.detect.process_name(), "noita.exe");
+
+    let inst = Instance::new(tmp.path().join("instance"));
+    let mo2 = zip("mo2.zip", &[("ModOrganizer.exe", b"MZ fake"), ("plugins/basic_games/__init__.py", b"")]);
+    create_portable(&inst, game, &mo2, Some(&game_dir)).unwrap();
+    let plugin = std::fs::read_to_string(inst.root().join("plugins/basic_games/games/game_noita.py")).unwrap();
+    assert!(plugin.contains("GameDataPath = \"mods\""));
+    assert_eq!(game_executable(game, false), "Noita");
+    assert!(std::fs::read_to_string(inst.ini_path()).unwrap().contains("gameName=Noita\r\n"));
+
+    let archive = zip("Map Tools.zip", &[
+        ("release/mods/noitamap/mod.xml", b"<Mod />"),
+        ("release/mods/noitamap/init.lua", b"mod script"),
+    ]);
+    let target = Target::New { personal: true, after: None, name: None };
+    let download = Download::from_file(game, &archive);
+    let outcome = install(&inst, game, DEFAULT_PROFILE, &archive, &download, &target).unwrap();
+    assert_eq!(outcome, Outcome::Installed { folder: "Map Tools".into() });
+    let installed = inst.mods_dir().join("Map Tools/noitamap");
+    assert_eq!(std::fs::read(installed.join("mod.xml")).unwrap(), b"<Mod />");
+    assert_eq!(std::fs::read(installed.join("init.lua")).unwrap(), b"mod script");
+    let list = ModList::load(&inst.modlist_path(DEFAULT_PROFILE)).unwrap();
+    assert_eq!(list.entries, [Entry::enabled("Map Tools")]);
+    assert!(!game_dir.join("mods/noitamap").exists());
+
+    let invalid = zip("Loose files.zip", &[("init.lua", b"mod script")]);
+    let download = Download::from_file(game, &invalid);
+    let outcome = install(&inst, game, DEFAULT_PROFILE, &invalid, &download, &target).unwrap();
+    assert!(matches!(outcome, Outcome::Manual { .. }));
+}
+
+#[test]
 fn witcher3_modpack_ships_no_compiled_scripts_and_keeps_the_players_filelists() {
     let tmp = tempfile::tempdir().unwrap();
     let author = tmp.path().join("author");

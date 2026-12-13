@@ -405,7 +405,9 @@ pub fn create_portable(inst: &Instance, game: &Game, archive_path: &Path, game_d
     let write = |path: PathBuf, text: &str| std::fs::write(&path, text).map_err(|e| Error::io(&path, e));
     write(part.join("portable.txt"), "")?;
     if let (Some(name), Some(bytes)) = (&game.mo2.basic_games, game.basic_games_plugin) {
-        let plugin = part.join(BASIC_GAMES_DIR).join(name);
+        let games = part.join(BASIC_GAMES_DIR);
+        std::fs::create_dir_all(&games).map_err(|e| Error::io(&games, e))?;
+        let plugin = games.join(name);
         std::fs::write(&plugin, bytes).map_err(|e| Error::io(&plugin, e))?;
     }
     write(

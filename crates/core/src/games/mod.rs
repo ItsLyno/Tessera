@@ -120,24 +120,29 @@ impl Game {
 struct BuiltIn {
     toml: &'static str,
     basic_games: Option<&'static [u8]>,
-    cover: &'static [u8],
+    cover: Option<&'static [u8]>,
 }
 
 const BUILT_IN: &[BuiltIn] = &[
     BuiltIn {
         toml: include_str!("../../games/cyberpunk2077/game.toml"),
         basic_games: Some(include_bytes!("../../games/cyberpunk2077/game_cyberpunk2077.py")),
-        cover: include_bytes!("../../games/cyberpunk2077/cover.jpg"),
+        cover: Some(include_bytes!("../../games/cyberpunk2077/cover.jpg")),
     },
     BuiltIn {
         toml: include_str!("../../games/stardewvalley/game.toml"),
         basic_games: None,
-        cover: include_bytes!("../../games/stardewvalley/cover.jpg"),
+        cover: Some(include_bytes!("../../games/stardewvalley/cover.jpg")),
     },
     BuiltIn {
         toml: include_str!("../../games/witcher3/game.toml"),
         basic_games: Some(include_bytes!("../../games/witcher3/game_witcher3.py")),
-        cover: include_bytes!("../../games/witcher3/cover.jpg"),
+        cover: Some(include_bytes!("../../games/witcher3/cover.jpg")),
+    },
+    BuiltIn {
+        toml: include_str!("../../games/noita/game.toml"),
+        basic_games: Some(include_bytes!("../../games/noita/game_noita.py")),
+        cover: None,
     },
 ];
 
@@ -149,7 +154,7 @@ pub fn built_in() -> &'static [Game] {
             .map(|b| {
                 let mut game = Game::parse(b.toml).unwrap_or_else(|e| panic!("built-in game.toml: {e}"));
                 game.basic_games_plugin = b.basic_games;
-                game.cover = Some(("image/jpeg", b.cover));
+                game.cover = b.cover.map(|bytes| ("image/jpeg", bytes));
                 game
             })
             .collect()
@@ -362,7 +367,7 @@ private_profile_files = []
 
         let c = Catalog::load(&plugins);
         let ids: Vec<&str> = c.games.iter().map(|g| g.id.as_str()).collect();
-        assert_eq!(ids, ["cyberpunk2077", "stardewvalley", "witcher3", "witcher2"]);
+        assert_eq!(ids, ["cyberpunk2077", "stardewvalley", "witcher3", "noita", "witcher2"]);
         assert_eq!(c.get("witcher2").unwrap().basic_games_plugin, Some(&b"plugin"[..]));
         assert_eq!(c.get("witcher2").unwrap().cover_url().as_deref(), Some("data:image/png;base64,cG5n"));
         assert!(cyberpunk().cover_url().unwrap().starts_with("data:image/jpeg;base64,/9j/"), "a JPEG");

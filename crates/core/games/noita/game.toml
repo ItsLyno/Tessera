@@ -1,0 +1,25 @@
+api = 1
+id = "noita"
+name = "Noita"
+nexus = "noita"
+
+[mo2]
+game_name = "Noita"
+executable = "Noita"
+basic_games = "game_noita.py"
+
+[detect]
+exe = "noita.exe"
+steam_dir = "Noita"
+steam_id = 881100
+gog = "1310457090"
+saves = "{home}/AppData/LocalLow/Nolla_Games_Noita"
+
+[archive]
+data_dirs = []
+folder_with = "mod.xml"
+
+[rules]
+runtime = []
+settings = []
+private_profile_files = []
