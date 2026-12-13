@@ -1,11 +1,11 @@
 {
-  "version": "2.3.0",
-  "notes": "Ускорение лаунчера: виртуализированный список модов, быстрее перетаскивание, переупорядочивание и проверка целостности, меньше повторных загрузок и разборов.",
-  "pub_date": "2026-12-12T12:03:26Z",
+  "version": "2.4.0",
+  "notes": "Новый мастер «Найти сломанный мод» (Моды → «…»): находит мод, из-за которого игра вылетает, ломается или теряет FPS, выключая половину модов за шаг. Есть режим «Низкий FPS»: лаунчер сам гоняет встроенный бенчмарк и сравнивает FPS. Плюс ускорение интерфейса.",
+  "pub_date": "2026-12-13T08:51:12Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUejR0VmZ4WmllZkFNUCtBbVd3S2lWTEZkN3lkMW1scGl0S250Mm5JV3JyQnVpSkkreHo4S2xMOE5aMjVEdW51V1cxU1F0aWc0UWRyQTJibkdLWi8zTDFNK3dUUzdDeUFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDc3MDA1CWZpbGU6VGVzc2VyYV8yLjMuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi4zLjAKQjVyYWJRdTZBeTkwekQycGR6dDY0ODNWbGxkWG03aWJkekt1aG95Qkl3SkVQSWlaYTNnOHhGYkZIQ3AzMnJnaDg0dEtqWEs2M2NTUDNqRDFzY2F2QUE9PQo=",
-      "url": "https://github.com/ItsLyno/Tessera/releases/download/launcher-v2.3.0/Tessera_2.3.0_x64-setup.exe"
+      "url": "https://github.com/ItsLyno/Tessera/releases/download/launcher-v2.4.0/Tessera_2.4.0_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUejR0VmZ4WmllZkZ4eS9uSjhsRU9vMXY3V01qT0sxc1VYT3hHcXJzMVFGYmZIY29XMGxpdXcyMjZBR1pFSC9rVEQrN1cwRlNxSEQwTUdmZElUOWRWMVZ1NU5LUjhxbHdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTUxODcxCWZpbGU6VGVzc2VyYV8yLjQuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi40LjAKaFpLVlQ3TEoyWXAyWEpoUG8ya21kNCtPbzQ3ajBKalNYdTl5R1dVVTVvYzNuUS9RNlhjWEVDLzJXS3gzS3lhczhPQnFvbUZCb3FyY0NOZFUyN1hFRHc9PQo="
     }
   }
 }
