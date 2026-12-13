@@ -1520,9 +1520,10 @@ pub fn bisect_run_benchmark(app: AppHandle) -> CmdResult<()> {
         return Err("Сейчас нечего замерять".into());
     }
     let bench = state.game().benchmark.as_ref().ok_or("У этой игры нет встроенного бенчмарка")?;
-    session.run_started = Some(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(err)?.as_millis() as u64);
-    bisect::save(&inst, &session).map_err(err)?;
-    launch(&state, None, Some(&bench.args))
+    let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(err)?.as_millis() as u64;
+    launch(&state, None, Some(&bench.args))?;
+    session.run_started = Some(started);
+    bisect::save(&inst, &session).map_err(err)
 }
 
 #[tauri::command]
@@ -1943,7 +1944,7 @@ fn launch(state: &AppState, executable: Option<String>, benchmark: Option<&str>)
         }
         None => mo2::run_args(&profile, &executable),
     };
-    log::info!("launching {executable:?} (profile {profile}, REDmod {redmod})");
+    log::info!("launching {executable:?} (profile {profile}, REDmod {redmod}, args {args:?})");
     let is_game = executable == mo2::game_executable(game, redmod);
     // A window the player opened on their own is not the "locked" one.
     let mo2_was_open = running_processes(state).1;

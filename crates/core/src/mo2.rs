@@ -335,7 +335,7 @@ pub fn run_args(profile: &str, executable: &str) -> Vec<String> {
 
 pub fn run_args_with(profile: &str, executable: &str, arguments: &str) -> Vec<String> {
     let mut args = run_args(profile, executable);
-    args.extend(["-a".into(), arguments.into()]);
+    args.push(format!("--arguments={arguments}"));
     args
 }
 
@@ -481,7 +481,14 @@ mod tests {
 
     #[test]
     fn runs_an_executable_with_other_arguments() {
-        assert_eq!(run_args_with("P", "Cyberpunk 2077", "--launcher-skip -benchmark"), ["-p", "P", "run", "-e", "Cyberpunk 2077", "-a", "--launcher-skip -benchmark"]);
+        assert_eq!(
+            run_args_with("P", "Cyberpunk 2077", "--launcher-skip -benchmark"),
+            ["-p", "P", "run", "-e", "Cyberpunk 2077", "--arguments=--launcher-skip -benchmark"]
+        );
+        assert_eq!(
+            run_args_with("P", "Cyberpunk 2077", "-benchmark"),
+            ["-p", "P", "run", "-e", "Cyberpunk 2077", "--arguments=-benchmark"]
+        );
     }
 
     #[test]
