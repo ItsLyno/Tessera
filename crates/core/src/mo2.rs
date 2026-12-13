@@ -333,12 +333,6 @@ pub fn run_args(profile: &str, executable: &str) -> Vec<String> {
     vec!["-p".into(), profile.into(), "run".into(), "-e".into(), executable.into()]
 }
 
-pub fn run_args_with(profile: &str, executable: &str, arguments: &str) -> Vec<String> {
-    let mut args = run_args(profile, executable);
-    args.push(format!("--arguments={arguments}"));
-    args
-}
-
 /// Arguments to open MO2's own window on the given profile.
 pub fn open_args(profile: &str) -> Vec<String> {
     vec!["-p".into(), profile.into()]
@@ -477,18 +471,6 @@ mod tests {
     fn adds_missing_game_path() {
         let out = rewrite_game_path("[General]\r\nversion=2.5.2\r\n", "C:/G");
         assert!(out.starts_with("[General]\r\ngamePath=@ByteArray(C:/G)\r\nversion=2.5.2"), "{out}");
-    }
-
-    #[test]
-    fn runs_an_executable_with_other_arguments() {
-        assert_eq!(
-            run_args_with("P", "Cyberpunk 2077", "--launcher-skip -benchmark"),
-            ["-p", "P", "run", "-e", "Cyberpunk 2077", "--arguments=--launcher-skip -benchmark"]
-        );
-        assert_eq!(
-            run_args_with("P", "Cyberpunk 2077", "-benchmark"),
-            ["-p", "P", "run", "-e", "Cyberpunk 2077", "--arguments=-benchmark"]
-        );
     }
 
     #[test]

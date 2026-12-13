@@ -16,14 +16,17 @@ const split: BisectView = {
   canBack: true,
   benchmark: false,
   fps: { full: null, clean: null, last: null },
-  running: false,
-  ready: false,
+  detectedFps: null,
+  phase: { kind: "mods" },
+  categoriesTotal: 0,
+  enabledCategories: [],
 };
 const noop = () => {};
-const panel = (view: BisectView, locked = false) =>
+const panel = (view: BisectView, locked = false, autoBenchmark = true) =>
   renderToStaticMarkup(
     <BisectPanel
       view={view}
+      autoBenchmark={autoBenchmark}
       locked={locked}
       lockReason="Закройте игру"
       busy={false}
@@ -31,7 +34,7 @@ const panel = (view: BisectView, locked = false) =>
       onBack={noop}
       onFinish={noop}
       onNextRound={noop}
-      onRun={noop}
+      onMeasure={noop}
     />,
   );
 const button = (html: string, label: string) => {
@@ -83,17 +86,37 @@ describe("BisectPanel", () => {
     expect(panel({ ...split, check: null, outcome: { kind: "unclear", mods: ["X", "Y"] } })).toContain("X, Y");
   });
 
-  it("measures with the benchmark instead of asking", () => {
+  it("shows manual FPS input and auto-detected benchmark result without launching benchmark", () => {
     const view: BisectView = { ...split, benchmark: true, fps: { full: 41.5, clean: 72, last: 60.2 } };
     const html = panel(view);
-    expect(button(html, "Запустить замер")).not.toContain('disabled=""');
+    expect(html).not.toContain("Запустить замер");
     expect(html).not.toContain("Баг остался");
+    expect(html).toContain('aria-label="FPS вручную"');
+    expect(html).toContain("Записать FPS");
     expect(html).toContain("41.5");
     expect(html).toContain("72");
-    const running = panel({ ...view, running: true }, true);
-    expect(running).toContain("Идёт бенчмарк");
-    expect(running).not.toContain("Запустить замер");
-    expect(button(panel({ ...view, running: true }), "Запустить замер снова")).not.toContain('disabled=""');
+    const detectedWhileRunning = panel({ ...view, detectedFps: 58.4 }, true);
+    expect(detectedWhileRunning).toContain("Бенчмарк завершён (58.4 FPS)");
+    const detectedReady = panel({ ...view, detectedFps: 58.4 }, false);
+    expect(button(detectedReady, "Записать 58.4 FPS")).not.toContain('disabled=""');
+  });
+
+  it("shows category stage and narrowing stage inside a category", () => {
+    const catHtml = panel({
+      ...split,
+      suspects: 4,
+      categoriesTotal: 8,
+      enabledCategories: ["Audio", "Visuals"],
+      phase: { kind: "categories" },
+    });
+    expect(catHtml).toContain("категорий 4 из 8");
+    expect(catHtml).toContain("Включено 2 из 4 категорий");
+    const narrowHtml = panel({
+      ...split,
+      suspects: 6,
+      phase: { kind: "categoryMods", categories: ["Visuals"] },
+    });
+    expect(narrowHtml).toContain("категория Visuals (6 из 200)");
   });
 
   it("says when mods cost no FPS", () => {

@@ -25,7 +25,6 @@ epic_name = "Cyberpunk 2077"
 saves = "{home}/Saved Games/CD Projekt Red/Cyberpunk 2077"
 
 [benchmark]
-args = "-benchmark"
 results = "{documents}/CD Projekt Red/Cyberpunk 2077/benchmarkResults"
 summary = "summary.json"
 fps = "averageFps"
@@ -61,11 +60,14 @@ runtime = [
     "r6/cache/**",
     "r6/logs/**",
     "red4ext/logs/**",
+    "bin/x64/plugins/address_library/**",
     "bin/x64/plugins/advancedcrashreporter/reports/**",
     "bin/x64/plugins/advancedcrashreporter/*.cache",
     "bin/x64/plugins/advancedcrashreporter/mod-inventory.txt",
+    "red4ext/plugins/ultratool/*.cache",
     "r6/storages/redimgretriever/**",
     "r6/storages/redscriptconfigframework/**/*.cached.json",
+    "r6/storages/redscriptconfigframework/**/*.defaults.json",
     "r6/storages/lynoeconomy/**/*.tsv",
     "archive/pc/mod/modlist.txt",
     "tools/redmod/bin/redmodlog.txt",

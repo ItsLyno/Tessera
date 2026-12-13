@@ -334,8 +334,10 @@ const bisectView = (b: MockBisect & { past: MockBisect[] }): BisectView => {
     canBack: b.past.length > 0,
     benchmark: b.benchmark,
     fps: b.fps,
-    running: b.runAt !== null,
-    ready: b.runAt !== null && Date.now() - b.runAt > 6000,
+    detectedFps: null,
+    phase: { kind: "mods" },
+    categoriesTotal: 0,
+    enabledCategories: [],
   };
 };
 let author: ((e: AuthorEvent) => void) | null = null;
@@ -1065,8 +1067,9 @@ export const mock = {
     session: bisect && bisectView(bisect),
     benchmark: true,
     candidates: bisect ? [] : Array.from({ length: 23 }, (_, i) => `Mod ${i + 1}`),
+    categoryCount: 4,
   }),
-  bisectStart: async (benchmark: boolean, keep: string[]): Promise<BisectView> => {
+  bisectStart: async (benchmark: boolean, _byCategory: boolean, keep: string[]): Promise<BisectView> => {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
     const suspects = Array.from({ length: 23 }, (_, i) => `Mod ${i + 1}`).filter((m) => !keep.includes(m));
     bisect = { benchmark, kept: [], suspects, full: !benchmark, lo: null, hi: suspects.length, skipped: [], outcome: null, fps: { full: null, clean: null, last: null }, runAt: null, past: [] };
@@ -1085,15 +1088,10 @@ export const mock = {
   bisectNextRound: async (): Promise<BisectView> => {
     throw new Error("В демо второй круг не показывается");
   },
-  bisectRunBenchmark: async () => {
+  bisectMeasure: async (manualFps: number | null): Promise<BisectView> => {
     if (!bisect) throw new Error("Поиск сломанного мода не идёт");
-    bisect.runAt = Date.now();
-    status = { ...status, gameRunning: true, gameStarted: Math.floor(Date.now() / 1000) };
-  },
-  bisectMeasure: async (): Promise<BisectView> => {
-    if (!bisect?.runAt) throw new Error("Результата бенчмарка нет");
     const t = bisectTest(bisect);
-    const fps = bisectEnabled(bisect).includes(MOCK_CULPRIT) ? 41.5 : 71.8;
+    const fps = manualFps ?? (bisectEnabled(bisect).includes(MOCK_CULPRIT) ? 41.5 : 71.8);
     const seen = { ...bisect.fps, last: fps };
     if (t?.[0] === "full") seen.full = fps;
     if (t?.[0] === "control" && seen.clean === null) seen.clean = fps;

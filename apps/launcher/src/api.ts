@@ -219,6 +219,10 @@ export type BisectOutcome =
   | { kind: "notMods" }
   | { kind: "clear" }
   | { kind: "unclear"; mods: string[] };
+export type BisectPhase =
+  | { kind: "mods" }
+  | { kind: "categories" }
+  | { kind: "categoryMods"; categories: string[] };
 
 export interface BisectView {
   total: number;
@@ -233,14 +237,17 @@ export interface BisectView {
   canBack: boolean;
   benchmark: boolean;
   fps: { full: number | null; clean: number | null; last: number | null };
-  running: boolean;
-  ready: boolean;
+  detectedFps: number | null;
+  phase: BisectPhase;
+  categoriesTotal: number;
+  enabledCategories: string[];
 }
 
 export interface BisectStatus {
   session: BisectView | null;
   benchmark: boolean;
   candidates: string[];
+  categoryCount: number;
 }
 
 export interface ChangelogEntry {
@@ -999,12 +1006,11 @@ export const api = !import.meta.env.DEV || isTauri()
       backupDelete: (id: number) => invoke<GcReport>("backup_delete", { id }),
       backupCancel: () => invoke<void>("backup_cancel"),
       bisectStatus: () => invoke<BisectStatus>("bisect_status"),
-      bisectStart: (benchmark: boolean, keep: string[]) => invoke<BisectView>("bisect_start", { benchmark, keep }),
+      bisectStart: (benchmark: boolean, byCategory: boolean, keep: string[]) => invoke<BisectView>("bisect_start", { benchmark, byCategory, keep }),
       bisectAnswer: (verdict: BisectVerdict) => invoke<BisectView>("bisect_answer", { verdict }),
       bisectBack: () => invoke<BisectView>("bisect_back"),
       bisectNextRound: () => invoke<BisectView>("bisect_next_round"),
-      bisectRunBenchmark: () => invoke<void>("bisect_run_benchmark"),
-      bisectMeasure: () => invoke<BisectView>("bisect_measure"),
+      bisectMeasure: (fps: number | null) => invoke<BisectView>("bisect_measure", { fps }),
       bisectFinish: (disable: boolean) => invoke<string[]>("bisect_finish", { disable }),
       /** Another of MO2's executables, by title. */
       launchExecutable: (executable: string) => invoke<void>("launch_game", { executable }),

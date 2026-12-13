@@ -1,4 +1,4 @@
-import { Bug, BugOff, Loader2, Play, Search, SearchCheck, SkipForward, Undo2, X } from "lucide-react";
+import { Bug, BugOff, Check, Loader2, Search, SearchCheck, SkipForward, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type BisectStatus, type BisectVerdict, type BisectView } from "../api";
 import { plural } from "../format";
@@ -11,6 +11,7 @@ import { segmentedGroupClassName } from "./SegmentedControl";
 
 type Props = {
   view: BisectView;
+  autoBenchmark: boolean;
   locked: boolean;
   lockReason: string;
   busy: boolean;
@@ -18,14 +19,37 @@ type Props = {
   onBack: () => void;
   onFinish: (disable: boolean) => void;
   onNextRound: () => void;
-  onRun: () => void;
+  onMeasure: (fps: number | null) => void;
 };
 
 const list = (mods: string[], max = 12) => (mods.length > max ? `${mods.slice(0, max).join(", ")} и ещё ${mods.length - max}` : mods.join(", "));
 const fps = (n: number | null) => (n === null ? "—" : `${Math.round(n * 10) / 10}`);
 
+function stepHeader(view: BisectView): string {
+  const base = `Шаг ${view.step}, ещё ≈${view.stepsLeft} ${plural(view.stepsLeft, "шаг", "шага", "шагов")}`;
+  if (view.phase.kind === "categories") {
+    return `${base} · категорий ${view.suspects} из ${view.categoriesTotal}`;
+  }
+  if (view.phase.kind === "categoryMods") {
+    return `${base} · категория ${list(view.phase.categories, 3)} (${view.suspects} из ${view.total})`;
+  }
+  return `${base} · подозреваемых ${view.suspects} из ${view.total}`;
+}
+
 function stepText(view: BisectView): string {
   const rest = view.off.length > 0 ? " (кроме уже найденных)" : "";
+  if (view.phase.kind === "categories") {
+    switch (view.check) {
+      case "full":
+        return view.benchmark ? `Замер со всеми категориями${rest}.` : `Включены все категории${rest}. Баг ещё есть?`;
+      case "control":
+        return "Контроль: все подозреваемые категории выключены. Если баг остался, дело не в них.";
+      case "verify":
+        return `Проверка: включена только найденная категория: ${list(view.kept)}.`;
+      default:
+        return `Включено ${view.enabledCategories.length} из ${view.suspects} категорий (${view.enabled.length} модов)${view.kept.length > 0 ? `, и найденные: ${list(view.kept)}` : ""}.`;
+    }
+  }
   switch (view.check) {
     case "full":
       return view.benchmark ? `Замер со всеми подозреваемыми${rest}.` : `Включены все подозреваемые${rest}. Баг ещё есть?`;
@@ -68,7 +92,10 @@ function outcomeText(view: BisectView): { title: string; text: string } {
   }
 }
 
-export function BisectPanel({ view, locked, lockReason, busy, onAnswer, onBack, onFinish, onNextRound, onRun }: Props) {
+export function BisectPanel({ view, autoBenchmark, locked, lockReason, busy, onAnswer, onBack, onFinish, onNextRound, onMeasure }: Props) {
+  const [manualFps, setManualFps] = useState("");
+  const parsedFps = Number(manualFps.replace(",", "."));
+  const validFps = Number.isFinite(parsedFps) && parsedFps > 0;
   const off = locked || busy;
   const title = locked ? lockReason : undefined;
   const answer = (verdict: BisectVerdict, label: string, icon: ReactNode, primary = false) => (
@@ -92,15 +119,17 @@ export function BisectPanel({ view, locked, lockReason, busy, onAnswer, onBack, 
             </>
           ) : (
             <>
-              <div className="font-medium text-fg">
-                {`Шаг ${view.step}, ещё ≈${view.stepsLeft} ${plural(view.stepsLeft, "шаг", "шага", "шагов")} · подозреваемых ${view.suspects} из ${view.total}`}
-              </div>
+              <div className="font-medium text-fg">{stepHeader(view)}</div>
               <div className="text-muted">
                 {stepText(view)}{" "}
                 {view.benchmark
-                  ? view.running
-                    ? "Идёт бенчмарк: около минуты, потом лаунчер сам закроет игру и запишет результат."
-                    : "Лаунчер запустит встроенный бенчмарк и сам сравнит FPS."
+                  ? view.detectedFps !== null
+                    ? locked
+                      ? `Бенчмарк завершён (${fps(view.detectedFps)} FPS). Закройте игру, и результат запишется сам.`
+                      : `Найден результат бенчмарка: ${fps(view.detectedFps)} FPS.`
+                    : autoBenchmark
+                      ? "Запустите игру кнопкой «Играть» и проведите бенчмарк в настройках игры — результат подхватится сам после закрытия игры, либо введите FPS вручную."
+                      : "Запустите игру кнопкой «Играть», проверьте FPS, закройте игру и введите значение ниже."
                   : "Запустите игру кнопкой «Играть», проверьте баг, закройте игру и ответьте."}
               </div>
             </>
@@ -111,7 +140,7 @@ export function BisectPanel({ view, locked, lockReason, busy, onAnswer, onBack, 
             </div>
           )}
         </div>
-        {(busy || view.running) && <Loader2 size={14} className="animate-spin text-muted" />}
+        {busy && <Loader2 size={14} className="animate-spin text-muted" />}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {view.outcome ? (
@@ -130,12 +159,36 @@ export function BisectPanel({ view, locked, lockReason, busy, onAnswer, onBack, 
             )}
           </>
         ) : view.benchmark ? (
-          (!view.running || !locked) && (
-            <Button variant="primary" size="sm" disabled={off} title={title} onClick={onRun}>
-              <Play size={14} />
-              {view.running ? "Запустить замер снова" : "Запустить замер"}
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (off || !validFps) return;
+              onMeasure(parsedFps);
+              setManualFps("");
+            }}
+          >
+            {view.detectedFps !== null && !locked && (
+              <Button type="button" variant="primary" size="sm" disabled={off} title={title} onClick={() => onMeasure(null)}>
+                <Check size={14} />
+                {`Записать ${fps(view.detectedFps)} FPS`}
+              </Button>
+            )}
+            <input
+              type="text"
+              inputMode="decimal"
+              value={manualFps}
+              onChange={(e) => setManualFps(e.target.value)}
+              placeholder="FPS вручную"
+              aria-label="FPS вручную"
+              disabled={off}
+              className="h-8 w-32 rounded-control border border-input bg-surface px-2.5 font-mono text-[12px] tabular-nums outline-none placeholder:text-faint focus:border-accent/64 disabled:opacity-50"
+            />
+            <Button type="submit" variant={view.detectedFps !== null ? "secondary" : "primary"} size="sm" disabled={off || !validFps} title={title}>
+              <Check size={14} />
+              Записать FPS
             </Button>
-          )
+          </form>
         ) : (
           <>
             {answer("bug", "Баг остался", <Bug size={14} />, true)}
@@ -163,10 +216,11 @@ function StartDialog({ status, locked, lockReason, busy, onStart, onClose }: {
   locked: boolean;
   lockReason: string;
   busy: boolean;
-  onStart: (benchmark: boolean, keep: string[]) => void;
+  onStart: (benchmark: boolean, byCategory: boolean, keep: string[]) => void;
   onClose: () => void;
 }) {
   const [benchmark, setBenchmark] = useState(false);
+  const [byCategory, setByCategory] = useState(false);
   const [keep, setKeep] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState("");
   const shown = useMemo(
@@ -189,7 +243,7 @@ function StartDialog({ status, locked, lockReason, busy, onStart, onClose }: {
         <DialogClose onClick={onClose} />
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[13px] text-muted">
-        {status.benchmark && (
+        <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Что ищем" className={segmentedGroupClassName}>
             <Chip active={!benchmark} onClick={() => setBenchmark(false)}>
               Вылет или баг
@@ -198,13 +252,24 @@ function StartDialog({ status, locked, lockReason, busy, onStart, onClose }: {
               Низкий FPS
             </Chip>
           </div>
-        )}
+          {status.categoryCount >= 2 && (
+            <div role="group" aria-label="Способ поиска" className={segmentedGroupClassName}>
+              <Chip active={!byCategory} onClick={() => setByCategory(false)}>
+                По модам
+              </Chip>
+              <Chip active={byCategory} onClick={() => setByCategory(true)}>
+                По категориям
+              </Chip>
+            </div>
+          )}
+        </div>
         {benchmark ? (
           <p>
-            Лаунчер сам запускает встроенный бенчмарк игры: одна и та же сцена каждый раз, FPS меряется, а не на глаз.
-            Сначала два замера, со всеми модами и без них: если разница меньше 5%, дело не в модах. Дальше на каждом шаге
-            около минуты. Если FPS съедают сразу несколько модов, найдётся самый маленький набор, который отнимает больше
-            половины. Геймплейные скрипты на бенчмарк почти не влияют, текстуры, освещение и толпы влияют.
+            {status.benchmark
+              ? "Вы сами запускаете игру кнопкой «Играть» и запускаете встроенный бенчмарк в настройках игры — лаунчер сам подхватит результат после закрытия игры. Также можно ввести FPS вручную."
+              : "Вы сами запускаете игру кнопкой «Играть», замеряете FPS в одной и той же сцене, закрываете игру и вводите значение."}{" "}
+            Сначала два замера, со всеми модами и без них: если разница меньше 5%, дело не в модах. Если FPS съедают сразу
+            несколько модов, найдётся самый маленький набор, который отнимает больше половины.
           </p>
         ) : (
           <p>
@@ -212,6 +277,12 @@ function StartDialog({ status, locked, lockReason, busy, onStart, onClose }: {
             остался, дело не в модах. Дальше каждый шаг делит подозреваемых пополам, вы запускаете игру и отвечаете. В конце
             найденный мод проверяется отдельно, а если баг дают два мода вместе, найдутся оба. Среди 200 модов хватает 10
             шагов.
+          </p>
+        )}
+        {byCategory && (
+          <p>
+            Сначала поиск выключает моды целыми категориями (сепараторами), а когда найдёт проблемную категорию — сузит
+            поиск до конкретного мода внутри неё.
           </p>
         )}
         <p>
@@ -247,7 +318,7 @@ function StartDialog({ status, locked, lockReason, busy, onStart, onClose }: {
         )}
         <div className="flex justify-end gap-2 pt-1">
           <Button onClick={onClose}>Отмена</Button>
-          <Button variant="primary" disabled={locked || busy} title={locked ? lockReason : undefined} onClick={() => onStart(benchmark, [...keep])}>
+          <Button variant="primary" disabled={locked || busy} title={locked ? lockReason : undefined} onClick={() => onStart(benchmark, byCategory, [...keep])}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <SearchCheck size={14} />}
             Начать поиск
           </Button>
@@ -264,12 +335,11 @@ export function Bisect({ starting, onStartClose, locked, lockReason, onChanged }
   lockReason: string;
   onChanged: () => Promise<void>;
 }) {
-  const { run, status: app } = useApp();
+  const { run } = useApp();
   const [status, setStatus] = useState<BisectStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const view = status?.session ?? null;
   const setView = (session: BisectView | null) => setStatus((s) => (s ? { ...s, session } : s));
-  const gameRunning = !!app?.gameRunning;
 
   const refresh = () => api.bisectStatus().then(setStatus, () => setStatus(null));
   useEffect(() => {
@@ -288,18 +358,15 @@ export function Bisect({ starting, onStartClose, locked, lockReason, onChanged }
     });
 
   useEffect(() => {
-    if (!view?.running) return;
-    if (view.ready && gameRunning) {
-      void api.stopGame();
+    if (!view?.benchmark || view.outcome) return;
+    if (view.detectedFps !== null && !locked && !busy) {
+      void act(async () => setView(await api.bisectMeasure(null)));
       return;
     }
-    if (view.ready && !locked) {
-      void act(async () => setView(await api.bisectMeasure()));
-      return;
-    }
+    if (!status?.benchmark) return;
     const timer = setInterval(() => void refresh(), 3000);
     return () => clearInterval(timer);
-  }, [view?.running, view?.ready, locked, gameRunning]);
+  }, [view?.benchmark, view?.outcome, view?.detectedFps, locked, busy, status?.benchmark]);
 
   const finish = (disable: boolean) =>
     act(async () => {
@@ -313,19 +380,14 @@ export function Bisect({ starting, onStartClose, locked, lockReason, onChanged }
       {view && (
         <BisectPanel
           view={view}
+          autoBenchmark={!!status?.benchmark}
           locked={locked}
           lockReason={lockReason}
           busy={busy}
           onAnswer={(verdict) => act(async () => setView(await api.bisectAnswer(verdict)))}
           onBack={() => act(async () => setView(await api.bisectBack()))}
           onNextRound={() => act(async () => setView(await api.bisectNextRound()))}
-          onRun={() =>
-            act(async () => {
-              useApp.setState({ launchedAt: Date.now(), runReport: null });
-              await api.bisectRunBenchmark();
-              await refresh();
-            })
-          }
+          onMeasure={(value) => act(async () => setView(await api.bisectMeasure(value)))}
           onFinish={finish}
         />
       )}
@@ -336,9 +398,9 @@ export function Bisect({ starting, onStartClose, locked, lockReason, onChanged }
           lockReason={lockReason}
           busy={busy}
           onClose={onStartClose}
-          onStart={(benchmark, keep) =>
+          onStart={(benchmark, byCategory, keep) =>
             act(async () => {
-              setView(await api.bisectStart(benchmark, keep));
+              setView(await api.bisectStart(benchmark, byCategory, keep));
               onStartClose();
             })
           }

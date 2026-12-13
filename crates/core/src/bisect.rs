@@ -60,6 +60,15 @@ impl Fps {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Phase {
+    #[default]
+    Mods,
+    Categories,
+    CategoryMods { categories: Vec<String> },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
@@ -71,11 +80,13 @@ pub struct Progress {
     pub skipped: Vec<usize>,
     pub outcome: Option<Outcome>,
     pub fps: Fps,
+    #[serde(default)]
+    pub phase: Phase,
 }
 
 impl Progress {
-    fn new(suspects: Vec<String>, full_checked: bool, clean: Option<usize>, fps: Fps) -> Self {
-        Self { kept: vec![], bug: suspects.len(), suspects, full_checked, clean, skipped: vec![], outcome: None, fps }
+    fn new(suspects: Vec<String>, full_checked: bool, clean: Option<usize>, fps: Fps, phase: Phase) -> Self {
+        Self { kept: vec![], bug: suspects.len(), suspects, full_checked, clean, skipped: vec![], outcome: None, fps, phase }
     }
 
     fn split(&self) -> Option<usize> {
@@ -112,6 +123,10 @@ pub struct Session {
     pub pool: Vec<String>,
     pub deps: BTreeMap<String, Vec<String>>,
     pub benchmark: bool,
+    #[serde(default)]
+    pub by_category: bool,
+    #[serde(default)]
+    pub categories: BTreeMap<String, Vec<String>>,
     pub off: Vec<String>,
     pub now: Progress,
     pub past: Vec<Progress>,
@@ -165,8 +180,61 @@ fn dependencies_first(names: &[&str], deps: &BTreeMap<String, Vec<String>>) -> V
     out
 }
 
+const UNCATEGORIZED: &str = "Без категории";
+
+fn group_categories(list: &ModList, keep: &HashSet<String>) -> Vec<(String, Vec<String>)> {
+    let mut current = UNCATEGORIZED.to_owned();
+    let mut order: Vec<String> = Vec::new();
+    let mut map: HashMap<String, Vec<String>> = HashMap::new();
+    for entry in &list.entries {
+        if let Some(title) = entry.separator_title() {
+            current = title.to_owned();
+            continue;
+        }
+        if entry.state != EntryState::Enabled || keep.contains(&entry.name) {
+            continue;
+        }
+        if !map.contains_key(&current) {
+            order.push(current.clone());
+        }
+        map.entry(current.clone()).or_default().push(entry.name.clone());
+    }
+    order.into_iter().filter_map(|name| Some((name.clone(), map.remove(&name)?))).collect()
+}
+
+pub fn category_count(list: &ModList, keep: &HashSet<String>) -> usize {
+    group_categories(list, keep).len()
+}
+
+fn order_categories(cat_order: &[String], categories: &BTreeMap<String, Vec<String>>, deps: &BTreeMap<String, Vec<String>>) -> Vec<String> {
+    let mut mod_to_cat: HashMap<&str, &str> = HashMap::new();
+    for (cat, mods) in categories {
+        for m in mods {
+            mod_to_cat.insert(m.as_str(), cat.as_str());
+        }
+    }
+    let mut cat_deps: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (cat, mods) in categories {
+        let mut needed: Vec<String> = Vec::new();
+        for m in mods {
+            for d in deps.get(m).into_iter().flatten() {
+                if let Some(&dep_cat) = mod_to_cat.get(d.as_str()) {
+                    if dep_cat != cat.as_str() && !needed.iter().any(|c| c == dep_cat) {
+                        needed.push(dep_cat.to_owned());
+                    }
+                }
+            }
+        }
+        if !needed.is_empty() {
+            cat_deps.insert(cat.clone(), needed);
+        }
+    }
+    let refs: Vec<&str> = cat_order.iter().map(String::as_str).collect();
+    dependencies_first(&refs, &cat_deps)
+}
+
 impl Session {
-    pub fn start(profile: &str, original: &str, keep: &HashSet<String>, graph: &Graph, benchmark: bool) -> Result<Self> {
+    pub fn start(profile: &str, original: &str, keep: &HashSet<String>, graph: &Graph, benchmark: bool, by_category: bool) -> Result<Self> {
         let list = ModList::parse(original, std::path::Path::new("modlist.txt"))?;
         let names: Vec<&str> =
             list.mods().filter(|e| e.state == EntryState::Enabled && !keep.contains(&e.name)).map(|e| e.name.as_str()).collect();
@@ -182,13 +250,31 @@ impl Session {
             })
             .collect();
         let pool = dependencies_first(&names, &deps);
+        let grouped = group_categories(&list, keep);
+        let cat_order: Vec<String> = grouped.iter().map(|(name, _)| name.clone()).collect();
+        let categories: BTreeMap<String, Vec<String>> = grouped
+            .into_iter()
+            .map(|(cat, members)| {
+                let set: HashSet<&str> = members.iter().map(String::as_str).collect();
+                let ordered: Vec<String> = pool.iter().filter(|m| set.contains(m.as_str())).cloned().collect();
+                (cat, ordered)
+            })
+            .collect();
+        let now = if by_category && categories.len() >= 2 {
+            let ordered_cats = order_categories(&cat_order, &categories, &deps);
+            Progress::new(ordered_cats, !benchmark, None, Fps::default(), Phase::Categories)
+        } else {
+            Progress::new(pool.clone(), !benchmark, None, Fps::default(), Phase::Mods)
+        };
         Ok(Self {
             profile: profile.to_owned(),
             original: original.to_owned(),
-            now: Progress::new(pool.clone(), !benchmark, None, Fps::default()),
+            now,
             pool,
             deps,
             benchmark,
+            by_category,
+            categories,
             off: vec![],
             past: vec![],
             run_started: None,
@@ -218,7 +304,17 @@ impl Session {
 
     pub fn enabled(&self) -> Option<HashSet<&str>> {
         let (_, k) = self.test()?;
-        Some(closure(self.now.kept.iter().chain(&self.now.suspects[..k]).map(String::as_str), |m| self.requires(m)))
+        let active = self.now.kept.iter().chain(&self.now.suspects[..k]);
+        if self.now.phase == Phase::Categories {
+            let off: HashSet<&str> = self.off.iter().map(String::as_str).collect();
+            let roots = active
+                .filter_map(|cat| self.categories.get(cat))
+                .flat_map(|mods| mods.iter().map(String::as_str))
+                .filter(|m| !off.contains(m));
+            Some(closure(roots, |m| self.requires(m)))
+        } else {
+            Some(closure(active.map(String::as_str), |m| self.requires(m)))
+        }
     }
 
     pub fn answer(&mut self, verdict: Verdict) {
@@ -240,6 +336,31 @@ impl Session {
             (Check::Split, Verdict::Skip) => now.skipped.push(k),
         }
         now.settle();
+        if now.phase == Phase::Categories {
+            if let Some(Outcome::Found { mods: found_cats }) = now.outcome.clone() {
+                let off: HashSet<&str> = self.off.iter().map(String::as_str).collect();
+                let in_found: HashSet<&str> = found_cats
+                    .iter()
+                    .filter_map(|cat| self.categories.get(cat))
+                    .flat_map(|mods| mods.iter().map(String::as_str))
+                    .filter(|m| !off.contains(m))
+                    .collect();
+                let cat_mods: Vec<String> = self.pool.iter().filter(|m| in_found.contains(m.as_str())).cloned().collect();
+                now.phase = Phase::CategoryMods { categories: found_cats };
+                if cat_mods.len() <= 1 {
+                    now.outcome = Some(Outcome::Found { mods: cat_mods });
+                } else {
+                    now.kept.clear();
+                    now.bug = cat_mods.len();
+                    now.suspects = cat_mods;
+                    now.full_checked = true;
+                    now.clean = Some(0);
+                    now.skipped.clear();
+                    now.outcome = None;
+                    now.settle();
+                }
+            }
+        }
     }
 
     pub fn measure(&mut self, fps: f64) {
@@ -288,7 +409,21 @@ impl Session {
         }
         let fps = Fps { clean: self.now.fps.clean, ..Fps::default() };
         self.past.push(self.now.clone());
-        self.now = Progress::new(rest, false, Some(0), fps);
+        if self.by_category {
+            let rest_set: HashSet<&str> = rest.iter().map(String::as_str).collect();
+            let remaining_cats: Vec<String> = self
+                .categories
+                .iter()
+                .filter(|(_, mods)| mods.iter().any(|m| rest_set.contains(m.as_str())))
+                .map(|(cat, _)| cat.clone())
+                .collect();
+            if remaining_cats.len() >= 2 {
+                let ordered = order_categories(&remaining_cats, &self.categories, &self.deps);
+                self.now = Progress::new(ordered, false, Some(0), fps, Phase::Categories);
+                return Ok(());
+            }
+        }
+        self.now = Progress::new(rest, false, Some(0), fps, Phase::Mods);
         Ok(())
     }
 
@@ -401,7 +536,7 @@ mod tests {
     }
 
     fn manual(names: &[String], graph: &Graph) -> Session {
-        Session::start("P", &text(names), &HashSet::new(), graph, false).unwrap()
+        Session::start("P", &text(names), &HashSet::new(), graph, false, false).unwrap()
     }
 
     fn play(s: &mut Session, bug: impl Fn(&HashSet<&str>) -> bool) -> u32 {
@@ -541,7 +676,7 @@ mod tests {
     #[test]
     fn a_benchmark_finds_the_heavy_mod() {
         let names = mods(60);
-        let mut s = Session::start("P", &text(&names), &HashSet::new(), &Graph::new(), true).unwrap();
+        let mut s = Session::start("P", &text(&names), &HashSet::new(), &Graph::new(), true, false).unwrap();
         assert_eq!(s.check(), Some(Check::Full));
         bench(&mut s, |on| if on.contains("M42") { 40.0 } else { 70.0 } - on.len() as f64 * 0.05);
         assert_eq!(found(&s), ["M42"]);
@@ -552,7 +687,7 @@ mod tests {
     fn a_benchmark_finds_what_costs_most_together() {
         let names = mods(30);
         let heavy = ["M2", "M17", "M25"];
-        let mut s = Session::start("P", &text(&names), &HashSet::new(), &Graph::new(), true).unwrap();
+        let mut s = Session::start("P", &text(&names), &HashSet::new(), &Graph::new(), true, false).unwrap();
         bench(&mut s, |on| 90.0 - heavy.iter().filter(|h| on.contains(*h)).count() as f64 * 10.0);
         let f = found(&s);
         assert_eq!(f.len(), 2, "{f:?}: two of the three already cost more than half");
@@ -561,7 +696,7 @@ mod tests {
 
     #[test]
     fn a_benchmark_says_when_mods_cost_nothing() {
-        let mut s = Session::start("P", &text(&mods(30)), &HashSet::new(), &Graph::new(), true).unwrap();
+        let mut s = Session::start("P", &text(&mods(30)), &HashSet::new(), &Graph::new(), true, false).unwrap();
         let steps = bench(&mut s, |on| 60.0 - on.len() as f64 * 0.01);
         assert_eq!((s.now.outcome.clone(), steps), (Some(Outcome::Clear), 2));
     }
@@ -580,7 +715,7 @@ mod tests {
         }
         .render();
         let keep: HashSet<String> = ["Core".to_owned()].into();
-        let mut s = Session::start("P", &original, &keep, &Graph::new(), false).unwrap();
+        let mut s = Session::start("P", &original, &keep, &Graph::new(), false, false).unwrap();
         assert_eq!(s.pool, ["A", "B"]);
         s.answer(Verdict::Clean);
         let mut list = ModList::parse(&original, std::path::Path::new("m")).unwrap();
@@ -595,7 +730,7 @@ mod tests {
     fn nothing_to_search_is_an_error() {
         let keep: HashSet<String> = ["A".to_owned()].into();
         let original = ModList { entries: vec![Entry::enabled("A"), Entry::disabled("B")] }.render();
-        assert!(Session::start("P", &original, &keep, &Graph::new(), false).is_err());
+        assert!(Session::start("P", &original, &keep, &Graph::new(), false, false).is_err());
     }
 
     #[test]
@@ -686,5 +821,62 @@ mod tests {
         clear(&inst).unwrap();
         clear(&inst).unwrap();
         assert!(load(&inst).is_none());
+    }
+
+    fn categorized(cats: &[(&str, usize)]) -> String {
+        let mut entries = Vec::new();
+        for &(cat, count) in cats {
+            entries.push(Entry::separator(cat));
+            for i in 0..count {
+                entries.push(Entry::enabled(format!("{cat}-{i}")));
+            }
+        }
+        ModList { entries }.render()
+    }
+
+    #[test]
+    fn category_mode_finds_category_then_narrows_to_mod() {
+        let original = categorized(&[("Audio", 8), ("Visuals", 8), ("Gameplay", 8), ("UI", 8)]);
+        let mut s = Session::start("P", &original, &HashSet::new(), &Graph::new(), false, true).unwrap();
+        assert_eq!(s.now.phase, Phase::Categories);
+        let mut saw_category_mods = false;
+        while let Some(enabled) = s.enabled() {
+            if matches!(s.now.phase, Phase::CategoryMods { .. }) {
+                saw_category_mods = true;
+            }
+            let verdict = if enabled.contains("Visuals-5") { Verdict::Bug } else { Verdict::Clean };
+            s.answer(verdict);
+        }
+        assert!(saw_category_mods);
+        assert_eq!(s.now.phase, Phase::CategoryMods { categories: vec!["Visuals".into()] });
+        assert_eq!(found(&s), ["Visuals-5"]);
+        assert!(s.back());
+        assert!(s.now.outcome.is_none());
+    }
+
+    #[test]
+    fn category_mode_with_benchmark_finds_heavy_mod_in_category() {
+        let original = categorized(&[("Audio", 6), ("Visuals", 6), ("Gameplay", 6), ("UI", 6)]);
+        let mut s = Session::start("P", &original, &HashSet::new(), &Graph::new(), true, true).unwrap();
+        assert_eq!(s.now.phase, Phase::Categories);
+        bench(&mut s, |on| if on.contains("Gameplay-3") { 42.0 } else { 75.0 });
+        assert_eq!(s.now.phase, Phase::CategoryMods { categories: vec!["Gameplay".into()] });
+        assert_eq!(found(&s), ["Gameplay-3"]);
+    }
+
+    #[test]
+    fn category_mode_with_single_mod_category_finishes_immediately() {
+        let original = categorized(&[("Audio", 4), ("Solo", 1), ("UI", 4)]);
+        let mut s = Session::start("P", &original, &HashSet::new(), &Graph::new(), false, true).unwrap();
+        play(&mut s, |on| on.contains("Solo-0"));
+        assert_eq!(s.now.phase, Phase::CategoryMods { categories: vec!["Solo".into()] });
+        assert_eq!(found(&s), ["Solo-0"]);
+    }
+
+    #[test]
+    fn category_mode_falls_back_to_mods_when_one_category() {
+        let original = categorized(&[("Only", 5)]);
+        let s = Session::start("P", &original, &HashSet::new(), &Graph::new(), false, true).unwrap();
+        assert_eq!(s.now.phase, Phase::Mods);
     }
 }

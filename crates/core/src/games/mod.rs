@@ -60,7 +60,6 @@ pub struct Modpack {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Benchmark {
-    pub args: String,
     pub results: String,
     pub summary: String,
     pub fps: String,
@@ -321,7 +320,7 @@ private_profile_files = []
     #[test]
     fn a_game_may_have_a_benchmark() {
         let bench = cyberpunk().benchmark.as_ref().unwrap();
-        assert_eq!((bench.args.as_str(), bench.summary.as_str(), bench.fps.as_str()), ("-benchmark", "summary.json", "averageFps"));
+        assert_eq!((bench.summary.as_str(), bench.fps.as_str()), ("summary.json", "averageFps"));
         let documents = |name: &str| (name == "documents").then(|| PathBuf::from("C:/Users/V/Documents"));
         assert_eq!(bench.results_dir(documents), Some(PathBuf::from("C:/Users/V/Documents/CD Projekt Red/Cyberpunk 2077/benchmarkResults")));
         assert!(stardew().benchmark.is_none());
