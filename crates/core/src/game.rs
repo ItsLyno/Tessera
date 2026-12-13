@@ -37,6 +37,11 @@ pub struct GameInstall {
     pub store: &'static str,
 }
 
+pub(crate) fn known_path(template: &str, known: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+    let (name, rest) = template.strip_prefix('{')?.split_once('}')?;
+    Some(rest.split('/').filter(|c| !c.is_empty()).fold(known(name)?, |p, c| p.join(c)))
+}
+
 impl Detect {
     pub fn steam_id(&self) -> Option<u32> {
         self.steam_id
@@ -60,8 +65,7 @@ impl Detect {
 
     /// The saves folder; `known` resolves a known folder by its name.
     pub fn saves_dir(&self, known: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
-        let (name, rest) = self.saves.as_deref()?.strip_prefix('{')?.split_once('}')?;
-        Some(rest.split('/').filter(|c| !c.is_empty()).fold(known(name)?, |p, c| p.join(c)))
+        known_path(self.saves.as_deref()?, known)
     }
 
     pub fn is_game_dir(&self, dir: &Path) -> bool {

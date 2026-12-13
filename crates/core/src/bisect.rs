@@ -1,23 +1,122 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
+use crate::games::Benchmark;
 use crate::manifest::Manifest;
 use crate::mo2::Instance;
 use crate::modlist::{EntryState, ModList};
 use crate::state::State;
 use crate::{Error, Result};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Verdict {
+    Bug,
+    Clean,
+    Skip,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Check {
+    Full,
+    Control,
+    Split,
+    Verify,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Outcome {
+    Found { mods: Vec<String> },
+    NotMods,
+    Clear,
+    Unclear { mods: Vec<String> },
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Fps {
+    pub full: Option<f64>,
+    pub clean: Option<f64>,
+    pub last: Option<f64>,
+}
+
+const NO_EFFECT: f64 = 0.05;
+
+impl Fps {
+    fn no_effect(&self) -> bool {
+        matches!((self.full, self.clean), (Some(full), Some(clean)) if clean - full < clean * NO_EFFECT)
+    }
+
+    fn slow(&self, fps: f64) -> bool {
+        match (self.full, self.clean) {
+            (Some(full), Some(clean)) => fps < (full + clean) / 2.0,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    pub kept: Vec<String>,
+    pub suspects: Vec<String>,
+    pub full_checked: bool,
+    pub clean: Option<usize>,
+    pub bug: usize,
+    pub skipped: Vec<usize>,
+    pub outcome: Option<Outcome>,
+    pub fps: Fps,
+}
+
+impl Progress {
+    fn new(suspects: Vec<String>, full_checked: bool, clean: Option<usize>, fps: Fps) -> Self {
+        Self { kept: vec![], bug: suspects.len(), suspects, full_checked, clean, skipped: vec![], outcome: None, fps }
+    }
+
+    fn split(&self) -> Option<usize> {
+        let lo = self.clean?;
+        let middle = (lo + self.bug) / 2;
+        (lo + 1..self.bug).filter(|k| !self.skipped.contains(k)).min_by_key(|k| k.abs_diff(middle))
+    }
+
+    fn settle(&mut self) {
+        while self.outcome.is_none() && self.full_checked {
+            let Some(lo) = self.clean else { return };
+            if self.bug <= lo {
+                self.outcome = Some(Outcome::Unclear { mods: [self.kept.as_slice(), &self.suspects].concat() });
+            } else if self.bug == lo + 1 {
+                self.kept.push(self.suspects.remove(lo));
+                self.suspects.truncate(lo);
+                self.bug = self.suspects.len();
+                self.clean = None;
+                self.skipped.clear();
+            } else if self.split().is_none() {
+                self.outcome = Some(Outcome::Unclear { mods: [self.kept.as_slice(), &self.suspects[lo..self.bug]].concat() });
+            } else {
+                return;
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
     pub profile: String,
     pub original: String,
     pub pool: Vec<String>,
     pub deps: BTreeMap<String, Vec<String>>,
-    pub suspects: Vec<String>,
-    pub past: Vec<Vec<String>>,
+    pub benchmark: bool,
+    pub off: Vec<String>,
+    pub now: Progress,
+    pub past: Vec<Progress>,
+    #[serde(default)]
+    pub run_started: Option<u64>,
 }
 
 pub type Graph = HashMap<String, Vec<String>>;
@@ -37,7 +136,7 @@ pub fn protected(manifest: &Manifest, state: &State, graph: &Graph) -> HashSet<S
     closure(core, |m| graph.get(m).map_or(&[], Vec::as_slice)).into_iter().map(str::to_owned).collect()
 }
 
-fn closure<'a>(roots: impl IntoIterator<Item = &'a str>, deps: impl Fn(&str) -> &'a [String]) -> HashSet<&'a str> {
+fn closure<'a>(roots: impl IntoIterator<Item = &'a str>, deps: impl Fn(&'a str) -> &'a [String]) -> HashSet<&'a str> {
     let mut seen = HashSet::new();
     let mut todo: Vec<&str> = roots.into_iter().collect();
     while let Some(m) = todo.pop() {
@@ -67,13 +166,10 @@ fn dependencies_first(names: &[&str], deps: &BTreeMap<String, Vec<String>>) -> V
 }
 
 impl Session {
-    pub fn start(profile: &str, original: &str, protected: &HashSet<String>, graph: &Graph) -> Result<Self> {
+    pub fn start(profile: &str, original: &str, keep: &HashSet<String>, graph: &Graph, benchmark: bool) -> Result<Self> {
         let list = ModList::parse(original, std::path::Path::new("modlist.txt"))?;
-        let names: Vec<&str> = list
-            .mods()
-            .filter(|e| e.state == EntryState::Enabled && !protected.contains(&e.name))
-            .map(|e| e.name.as_str())
-            .collect();
+        let names: Vec<&str> =
+            list.mods().filter(|e| e.state == EntryState::Enabled && !keep.contains(&e.name)).map(|e| e.name.as_str()).collect();
         if names.is_empty() {
             return Err(Error::Manifest("Нет включённых модов, среди которых можно искать".into()));
         }
@@ -86,65 +182,172 @@ impl Session {
             })
             .collect();
         let pool = dependencies_first(&names, &deps);
-        Ok(Self { profile: profile.to_owned(), original: original.to_owned(), suspects: pool.clone(), pool, deps, past: vec![] })
+        Ok(Self {
+            profile: profile.to_owned(),
+            original: original.to_owned(),
+            now: Progress::new(pool.clone(), !benchmark, None, Fps::default()),
+            pool,
+            deps,
+            benchmark,
+            off: vec![],
+            past: vec![],
+            run_started: None,
+        })
     }
 
-    pub fn testing(&self) -> &[String] {
-        &self.suspects[..self.suspects.len() / 2]
+    fn test(&self) -> Option<(Check, usize)> {
+        let now = &self.now;
+        if now.outcome.is_some() {
+            None
+        } else if !now.full_checked {
+            Some((Check::Full, now.suspects.len()))
+        } else if now.clean.is_none() {
+            Some((if now.kept.is_empty() { Check::Control } else { Check::Verify }, 0))
+        } else {
+            now.split().map(|k| (Check::Split, k))
+        }
     }
 
-    pub fn enabled(&self) -> HashSet<&str> {
-        closure(self.testing().iter().map(String::as_str), |m| self.deps.get(m).map_or(&[], Vec::as_slice))
+    pub fn check(&self) -> Option<Check> {
+        self.test().map(|(c, _)| c)
     }
 
-    pub fn answer(&mut self, bug: bool) {
-        let half = self.suspects.len() / 2;
-        if half == 0 {
+    fn requires(&self, m: &str) -> &[String] {
+        self.deps.get(m).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn enabled(&self) -> Option<HashSet<&str>> {
+        let (_, k) = self.test()?;
+        Some(closure(self.now.kept.iter().chain(&self.now.suspects[..k]).map(String::as_str), |m| self.requires(m)))
+    }
+
+    pub fn answer(&mut self, verdict: Verdict) {
+        let Some((check, k)) = self.test() else { return };
+        if verdict == Verdict::Skip && check != Check::Split {
             return;
         }
-        self.past.push(self.suspects.clone());
-        if bug {
-            self.suspects.truncate(half);
-        } else {
-            self.suspects.drain(..half);
+        self.past.push(self.now.clone());
+        let now = &mut self.now;
+        match (check, verdict) {
+            (Check::Full, Verdict::Bug) => now.full_checked = true,
+            (Check::Full, _) => now.outcome = Some(Outcome::Clear),
+            (Check::Control | Check::Verify, Verdict::Bug) => {
+                now.outcome = Some(if now.kept.is_empty() { Outcome::NotMods } else { Outcome::Found { mods: now.kept.clone() } })
+            }
+            (Check::Control | Check::Verify, _) => now.clean = Some(0),
+            (Check::Split, Verdict::Bug) => now.bug = k,
+            (Check::Split, Verdict::Clean) => now.clean = Some(k),
+            (Check::Split, Verdict::Skip) => now.skipped.push(k),
+        }
+        now.settle();
+    }
+
+    pub fn measure(&mut self, fps: f64) {
+        let Some(check) = self.check() else { return };
+        let mut seen = self.now.fps.clone();
+        seen.last = Some(fps);
+        let verdict = match check {
+            Check::Full => {
+                seen.full = Some(fps);
+                if seen.no_effect() { Verdict::Clean } else { Verdict::Bug }
+            }
+            Check::Control if seen.clean.is_none() => {
+                seen.clean = Some(fps);
+                Verdict::Clean
+            }
+            _ if seen.slow(fps) => Verdict::Bug,
+            _ => Verdict::Clean,
+        };
+        let first_control = check == Check::Control && self.now.fps.clean.is_none();
+        self.answer(verdict);
+        self.now.fps = seen;
+        if first_control && self.now.fps.no_effect() {
+            self.now.outcome = Some(Outcome::Clear);
         }
     }
 
     pub fn back(&mut self) -> bool {
-        self.past.pop().map(|s| self.suspects = s).is_some()
+        self.past.pop().map(|p| self.now = p).is_some()
     }
 
-    pub fn culprit(&self) -> Option<&str> {
-        match self.suspects.as_slice() {
-            [one] => Some(one),
-            _ => None,
+    pub fn found(&self) -> &[String] {
+        match &self.now.outcome {
+            Some(Outcome::Found { mods }) => mods,
+            _ => &[],
         }
     }
 
+    pub fn next_round(&mut self) -> Result<()> {
+        if self.found().is_empty() {
+            return Err(Error::Manifest("Сначала нужно найти мод".into()));
+        }
+        self.off = self.with_dependents(self.found().iter().chain(&self.off));
+        let rest: Vec<String> = self.pool.iter().filter(|m| !self.off.contains(m)).cloned().collect();
+        if rest.is_empty() {
+            return Err(Error::Manifest("Больше нечего проверять: все моды из поиска уже выключены".into()));
+        }
+        let fps = Fps { clean: self.now.fps.clean, ..Fps::default() };
+        self.past.push(self.now.clone());
+        self.now = Progress::new(rest, false, Some(0), fps);
+        Ok(())
+    }
+
+    fn with_dependents<'a>(&self, mods: impl Iterator<Item = &'a String>) -> Vec<String> {
+        let mods: HashSet<&str> = mods.map(String::as_str).collect();
+        self.pool.iter().filter(|m| closure([m.as_str()], |m| self.requires(m)).iter().any(|d| mods.contains(d))).cloned().collect()
+    }
+
     pub fn steps_left(&self) -> u32 {
-        usize::BITS - self.suspects.len().saturating_sub(1).leading_zeros()
+        let now = &self.now;
+        if now.outcome.is_some() {
+            return 0;
+        }
+        let log2 = |n: usize| usize::BITS - n.saturating_sub(1).leading_zeros();
+        let lo = now.clean.unwrap_or(0);
+        let search = if now.bug > lo { log2(now.bug - lo) + 1 } else { 0 };
+        u32::from(!now.full_checked) + u32::from(now.clean.is_none()) + search
     }
 
     pub fn apply(&self, list: &mut ModList) {
+        let Some(enabled) = self.enabled() else { return };
         let pool: HashSet<&str> = self.pool.iter().map(String::as_str).collect();
-        let enabled = self.enabled();
         for e in list.entries.iter_mut().filter(|e| pool.contains(e.name.as_str())) {
             e.state = if enabled.contains(e.name.as_str()) { EntryState::Enabled } else { EntryState::Disabled };
         }
     }
 
-    pub fn disable_culprit(&self, list: &mut ModList) -> Vec<String> {
-        let Some(culprit) = self.culprit() else { return vec![] };
-        let off: Vec<String> = self
-            .pool
-            .iter()
-            .filter(|m| closure([m.as_str()], |d| self.deps.get(d).map_or(&[], Vec::as_slice)).contains(culprit))
-            .cloned()
-            .collect();
+    pub fn disable_found(&self, list: &mut ModList) -> Vec<String> {
+        let off = self.with_dependents(self.found().iter().chain(&self.off));
         for e in list.entries.iter_mut().filter(|e| off.contains(&e.name)) {
             e.state = EntryState::Disabled;
         }
         off
+    }
+}
+
+pub fn benchmark_fps(bench: &Benchmark, results: &Path, since: SystemTime) -> Option<f64> {
+    let mut runs: Vec<(SystemTime, PathBuf)> = std::fs::read_dir(results)
+        .ok()?
+        .flatten()
+        .map(|d| d.path().join(&bench.summary))
+        .filter_map(|p| Some((p.metadata().ok()?.modified().ok()?, p)))
+        .filter(|(t, _)| *t >= since)
+        .collect();
+    runs.sort_by_key(|r| std::cmp::Reverse(r.0));
+    runs.iter().find_map(|(_, p)| {
+        let json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok()?;
+        find_number(&json, &bench.fps)
+    })
+}
+
+fn find_number(json: &serde_json::Value, key: &str) -> Option<f64> {
+    match json {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .find_map(|(k, v)| k.eq_ignore_ascii_case(key).then(|| v.as_f64()).flatten())
+            .or_else(|| map.values().find_map(|v| find_number(v, key))),
+        serde_json::Value::Array(items) => items.iter().find_map(|v| find_number(v, key)),
+        _ => None,
     }
 }
 
@@ -181,8 +384,8 @@ mod tests {
     use crate::modlist::Entry;
     use crate::state::InstalledMod;
 
-    fn text(entries: Vec<Entry>) -> String {
-        ModList { entries }.render()
+    fn text(names: &[String]) -> String {
+        ModList { entries: names.iter().map(Entry::enabled).collect() }.render()
     }
 
     fn mods(n: usize) -> Vec<String> {
@@ -197,44 +400,189 @@ mod tests {
         list.mods().filter(|e| e.state == EntryState::Enabled).map(|e| e.name.as_str()).collect()
     }
 
-    fn find(culprit: &str, names: &[String], graph: &Graph) -> (Session, u32) {
-        let original = text(names.iter().map(Entry::enabled).collect());
-        let mut s = Session::start("P", &original, &HashSet::new(), graph).unwrap();
+    fn manual(names: &[String], graph: &Graph) -> Session {
+        Session::start("P", &text(names), &HashSet::new(), graph, false).unwrap()
+    }
+
+    fn play(s: &mut Session, bug: impl Fn(&HashSet<&str>) -> bool) -> u32 {
         let mut steps = 0;
-        while s.culprit().is_none() {
-            let mut list = ModList::parse(&original, std::path::Path::new("m")).unwrap();
-            s.apply(&mut list);
-            s.answer(on(&list).contains(&culprit));
+        while let Some(enabled) = s.enabled() {
+            let verdict = if bug(&enabled) { Verdict::Bug } else { Verdict::Clean };
+            s.answer(verdict);
             steps += 1;
+            assert!(steps < 100, "the search never ends");
         }
-        (s, steps)
+        steps
+    }
+
+    fn bench(s: &mut Session, fps: impl Fn(&HashSet<&str>) -> f64) -> u32 {
+        let mut steps = 0;
+        while let Some(enabled) = s.enabled() {
+            let measured = fps(&enabled);
+            s.measure(measured);
+            steps += 1;
+            assert!(steps < 100, "the search never ends");
+        }
+        steps
+    }
+
+    fn found(s: &Session) -> Vec<String> {
+        match &s.now.outcome {
+            Some(Outcome::Found { mods }) => {
+                let mut m = mods.clone();
+                m.sort();
+                m
+            }
+            other => panic!("nothing found: {other:?}"),
+        }
     }
 
     #[test]
-    fn finds_any_culprit_among_two_hundred_mods_in_eight_steps() {
+    fn finds_any_culprit_among_two_hundred_mods_and_checks_it_alone() {
         let names = mods(200);
-        let start = Session::start("P", &text(names.iter().map(Entry::enabled).collect()), &HashSet::new(), &Graph::new()).unwrap();
-        assert_eq!(start.steps_left(), 8);
+        assert_eq!(manual(&names, &Graph::new()).steps_left(), 10);
         for culprit in &names {
-            let (s, steps) = find(culprit, &names, &Graph::new());
-            assert_eq!(s.culprit(), Some(culprit.as_str()));
-            assert!(steps <= 8, "{culprit}: {steps} steps");
+            let mut s = manual(&names, &Graph::new());
+            let steps = play(&mut s, |on| on.contains(culprit.as_str()));
+            assert_eq!(found(&s), std::slice::from_ref(culprit));
+            assert!(steps <= 10, "{culprit}: {steps} steps");
         }
     }
 
     #[test]
-    fn only_switches_mods_that_were_on_and_not_protected() {
-        let original = text(vec![
-            Entry::separator("Sep"),
-            Entry::enabled("Core"),
-            Entry::disabled("Off"),
-            Entry::enabled("A"),
-            Entry::enabled("B"),
-            Entry { name: "DLC".into(), state: EntryState::Unmanaged },
-        ]);
-        let protected: HashSet<String> = ["Core".to_owned()].into();
-        let s = Session::start("P", &original, &protected, &Graph::new()).unwrap();
+    fn the_first_step_switches_every_suspect_off() {
+        let mut s = manual(&mods(8), &Graph::new());
+        assert_eq!((s.check(), s.enabled().unwrap().len()), (Some(Check::Control), 0));
+        s.answer(Verdict::Bug);
+        assert_eq!(s.now.outcome, Some(Outcome::NotMods));
+        assert!(s.enabled().is_none());
+    }
+
+    #[test]
+    fn finds_a_pair_that_breaks_only_together() {
+        let names = mods(40);
+        for (a, b) in [("M3", "M30"), ("M0", "M39"), ("M10", "M11")] {
+            let mut s = manual(&names, &Graph::new());
+            play(&mut s, |on| on.contains(a) && on.contains(b));
+            assert_eq!(found(&s), [a.to_owned(), b.to_owned()]);
+        }
+    }
+
+    #[test]
+    fn an_answer_that_does_not_repeat_is_unclear() {
+        let mut s = manual(&mods(8), &Graph::new());
+        let answers = std::cell::Cell::new(0);
+        play(&mut s, |on| {
+            answers.set(answers.get() + 1);
+            !on.is_empty() && answers.get() < 5
+        });
+        assert!(matches!(s.now.outcome, Some(Outcome::Unclear { .. })), "{:?}", s.now.outcome);
+    }
+
+    #[test]
+    fn a_skipped_step_tries_another_split() {
+        let names = mods(16);
+        let mut s = manual(&names, &Graph::new());
+        s.answer(Verdict::Clean);
+        let first: Vec<String> = s.enabled().unwrap().into_iter().map(str::to_owned).collect();
+        s.answer(Verdict::Skip);
+        let second: Vec<String> = s.enabled().unwrap().into_iter().map(str::to_owned).collect();
+        assert_ne!(first.len(), second.len());
+        play(&mut s, |on| on.contains("M5"));
+        assert_eq!(found(&s), ["M5"]);
+    }
+
+    #[test]
+    fn skipping_every_split_leaves_the_suspects() {
+        let mut s = manual(&mods(4), &Graph::new());
+        s.answer(Verdict::Clean);
+        while s.check() == Some(Check::Split) {
+            s.answer(Verdict::Skip);
+        }
+        assert_eq!(s.now.outcome, Some(Outcome::Unclear { mods: mods(4) }));
+    }
+
+    #[test]
+    fn back_undoes_an_answer() {
+        let mut s = manual(&mods(8), &Graph::new());
+        assert!(!s.back());
+        s.answer(Verdict::Clean);
+        let split = s.enabled().unwrap().len();
+        s.answer(Verdict::Bug);
+        assert!(s.back());
+        assert_eq!(s.enabled().unwrap().len(), split);
+        assert!(s.back());
+        assert_eq!(s.check(), Some(Check::Control));
+    }
+
+    #[test]
+    fn search_goes_on_for_another_problem() {
+        let names = mods(20);
+        let mut s = manual(&names, &Graph::new());
+        let bug = |on: &HashSet<&str>| on.contains("M4") || on.contains("M15");
+        play(&mut s, bug);
+        let first = found(&s);
+        s.next_round().unwrap();
+        assert_eq!(s.check(), Some(Check::Full), "first: is there anything left");
+        play(&mut s, bug);
+        let mut both = [first, found(&s)].concat();
+        both.sort();
+        assert_eq!(both, ["M15", "M4"]);
+        s.next_round().unwrap();
+        play(&mut s, bug);
+        assert_eq!(s.now.outcome, Some(Outcome::Clear));
+        let mut list = ModList::parse(&s.original, std::path::Path::new("m")).unwrap();
+        let mut off = s.disable_found(&mut list);
+        off.sort();
+        assert_eq!(off, ["M15", "M4"]);
+        assert_eq!(on(&list).len(), 18);
+    }
+
+    #[test]
+    fn a_benchmark_finds_the_heavy_mod() {
+        let names = mods(60);
+        let mut s = Session::start("P", &text(&names), &HashSet::new(), &Graph::new(), true).unwrap();
+        assert_eq!(s.check(), Some(Check::Full));
+        bench(&mut s, |on| if on.contains("M42") { 40.0 } else { 70.0 } - on.len() as f64 * 0.05);
+        assert_eq!(found(&s), ["M42"]);
+        assert_eq!((s.now.fps.full, s.now.fps.clean), (Some(40.0 - 60.0 * 0.05), Some(70.0)));
+    }
+
+    #[test]
+    fn a_benchmark_finds_what_costs_most_together() {
+        let names = mods(30);
+        let heavy = ["M2", "M17", "M25"];
+        let mut s = Session::start("P", &text(&names), &HashSet::new(), &Graph::new(), true).unwrap();
+        bench(&mut s, |on| 90.0 - heavy.iter().filter(|h| on.contains(*h)).count() as f64 * 10.0);
+        let f = found(&s);
+        assert_eq!(f.len(), 2, "{f:?}: two of the three already cost more than half");
+        assert!(f.iter().all(|m| heavy.contains(&m.as_str())));
+    }
+
+    #[test]
+    fn a_benchmark_says_when_mods_cost_nothing() {
+        let mut s = Session::start("P", &text(&mods(30)), &HashSet::new(), &Graph::new(), true).unwrap();
+        let steps = bench(&mut s, |on| 60.0 - on.len() as f64 * 0.01);
+        assert_eq!((s.now.outcome.clone(), steps), (Some(Outcome::Clear), 2));
+    }
+
+    #[test]
+    fn only_switches_mods_that_were_on_and_not_kept() {
+        let original = ModList {
+            entries: vec![
+                Entry::separator("Sep"),
+                Entry::enabled("Core"),
+                Entry::disabled("Off"),
+                Entry::enabled("A"),
+                Entry::enabled("B"),
+                Entry { name: "DLC".into(), state: EntryState::Unmanaged },
+            ],
+        }
+        .render();
+        let keep: HashSet<String> = ["Core".to_owned()].into();
+        let mut s = Session::start("P", &original, &keep, &Graph::new(), false).unwrap();
         assert_eq!(s.pool, ["A", "B"]);
+        s.answer(Verdict::Clean);
         let mut list = ModList::parse(&original, std::path::Path::new("m")).unwrap();
         list.entries.push(Entry::enabled("Installed since"));
         s.apply(&mut list);
@@ -244,11 +592,10 @@ mod tests {
     }
 
     #[test]
-    fn nothing_to_search_is_an_error_and_one_mod_is_found_at_once() {
-        let protected: HashSet<String> = ["A".to_owned()].into();
-        assert!(Session::start("P", &text(vec![Entry::enabled("A"), Entry::disabled("B")]), &protected, &Graph::new()).is_err());
-        let s = Session::start("P", &text(vec![Entry::enabled("A"), Entry::enabled("B")]), &protected, &Graph::new()).unwrap();
-        assert_eq!((s.culprit(), s.steps_left()), (Some("B"), 0));
+    fn nothing_to_search_is_an_error() {
+        let keep: HashSet<String> = ["A".to_owned()].into();
+        let original = ModList { entries: vec![Entry::enabled("A"), Entry::disabled("B")] }.render();
+        assert!(Session::start("P", &original, &keep, &Graph::new(), false).is_err());
     }
 
     #[test]
@@ -256,40 +603,27 @@ mod tests {
         let names: Vec<String> = ["Lib", "A", "B", "C", "Uses lib"].map(str::to_owned).into();
         let graph = graph_of(&[("Uses lib", &["Lib"]), ("A", &["Lib"])]);
         for culprit in &names {
-            let original = text(names.iter().map(Entry::enabled).collect());
-            let mut s = Session::start("P", &original, &HashSet::new(), &graph).unwrap();
-            while s.culprit().is_none() {
-                let enabled = s.enabled();
+            let mut s = manual(&names, &graph);
+            play(&mut s, |enabled| {
                 for (m, deps) in &graph {
                     if enabled.contains(m.as_str()) {
                         assert!(deps.iter().all(|d| enabled.contains(d.as_str())), "{m} on without {deps:?}");
                     }
                 }
-                s.answer(enabled.contains(culprit.as_str()));
-            }
-            assert_eq!(s.culprit(), Some(culprit.as_str()));
+                enabled.contains(culprit.as_str())
+            });
+            assert!(found(&s).contains(culprit), "{culprit}: {:?}", found(&s));
         }
-    }
-
-    #[test]
-    fn back_undoes_an_answer() {
-        let names = mods(8);
-        let mut s = Session::start("P", &text(names.iter().map(Entry::enabled).collect()), &HashSet::new(), &Graph::new()).unwrap();
-        assert!(!s.back());
-        let first = s.testing().to_vec();
-        s.answer(true);
-        assert_eq!(s.suspects, first);
-        assert!(s.back());
-        assert_eq!((s.suspects.len(), s.testing()), (8, first.as_slice()));
     }
 
     #[test]
     fn disabling_the_culprit_takes_its_dependents_along() {
         let names: Vec<String> = ["Lib", "A", "Uses lib", "Uses that"].map(str::to_owned).into();
         let graph = graph_of(&[("Uses lib", &["Lib"]), ("Uses that", &["Uses lib"])]);
-        let (s, _) = find("Lib", &names, &graph);
+        let mut s = manual(&names, &graph);
+        play(&mut s, |on| on.contains("Lib"));
         let mut list = ModList::parse(&s.original, std::path::Path::new("m")).unwrap();
-        let mut off = s.disable_culprit(&mut list);
+        let mut off = s.disable_found(&mut list);
         off.sort();
         assert_eq!(off, ["Lib", "Uses lib", "Uses that"]);
         assert_eq!(on(&list), ["A"]);
@@ -322,11 +656,31 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_fps_of_a_benchmark_run_after_the_launch() {
+        let tmp = tempfile::tempdir().unwrap();
+        let run = |name: &str, json: &str| {
+            let dir = tmp.path().join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("summary.json"), json).unwrap();
+        };
+        let bench = crate::games::cyberpunk().benchmark.as_ref().unwrap();
+        run("benchmark_old", r#"{"Data":{"averageFps":10.0}}"#);
+        let since = std::time::SystemTime::now();
+        assert_eq!(benchmark_fps(bench, tmp.path(), since), None, "a run from before the launch");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        run("benchmark_new", r#"{"Version":1,"Data":{"AverageFPS":57.25,"minFps":31}}"#);
+        assert_eq!(benchmark_fps(bench, tmp.path(), since), Some(57.25));
+        run("benchmark_broken", "{");
+        assert_eq!(benchmark_fps(bench, tmp.path(), since), Some(57.25));
+        assert_eq!(benchmark_fps(bench, &tmp.path().join("missing"), since), None);
+    }
+
+    #[test]
     fn a_session_survives_a_restart() {
         let tmp = tempfile::tempdir().unwrap();
         let inst = Instance::new(tmp.path());
         assert!(load(&inst).is_none());
-        let s = Session::start("P", &text(mods(4).iter().map(Entry::enabled).collect()), &HashSet::new(), &Graph::new()).unwrap();
+        let s = manual(&mods(4), &Graph::new());
         save(&inst, &s).unwrap();
         assert_eq!(load(&inst), Some(s));
         clear(&inst).unwrap();

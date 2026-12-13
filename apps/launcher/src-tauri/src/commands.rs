@@ -1300,24 +1300,65 @@ pub fn modlist_restore(state: TauriState<'_, AppState>, id: u64) -> CmdResult<()
 pub struct BisectView {
     total: usize,
     suspects: usize,
+    kept: Vec<String>,
     enabled: Vec<String>,
+    check: Option<bisect::Check>,
     step: usize,
     steps_left: u32,
-    culprit: Option<String>,
+    outcome: Option<bisect::Outcome>,
+    off: Vec<String>,
     can_back: bool,
+    benchmark: bool,
+    fps: bisect::Fps,
+    running: bool,
+    ready: bool,
 }
 
-fn bisect_view(s: &bisect::Session) -> BisectView {
-    let enabled = s.enabled();
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BisectStatus {
+    session: Option<BisectView>,
+    benchmark: bool,
+    candidates: Vec<String>,
+}
+
+fn bisect_view(s: &bisect::Session, ready: bool) -> BisectView {
+    let enabled = s.enabled().unwrap_or_default();
+    let now = &s.now;
     BisectView {
         total: s.pool.len(),
-        suspects: s.suspects.len(),
+        suspects: now.bug - now.clean.unwrap_or(0).min(now.bug),
+        kept: now.kept.clone(),
         enabled: s.pool.iter().filter(|m| enabled.contains(m.as_str())).cloned().collect(),
+        check: s.check(),
         step: s.past.len() + 1,
         steps_left: s.steps_left(),
-        culprit: s.culprit().map(str::to_owned),
+        outcome: now.outcome.clone(),
+        off: s.off.clone(),
         can_back: !s.past.is_empty(),
+        benchmark: s.benchmark,
+        fps: now.fps.clone(),
+        running: s.run_started.is_some(),
+        ready,
     }
+}
+
+pub(crate) fn known_folder(app: &AppHandle, name: &str) -> Option<PathBuf> {
+    let paths = app.path();
+    match name {
+        "home" => paths.home_dir().ok(),
+        "appdata" => paths.data_dir().ok(),
+        "localappdata" => paths.local_data_dir().ok(),
+        "documents" => paths.document_dir().ok(),
+        _ => None,
+    }
+}
+
+fn benchmark_result(app: &AppHandle, s: &bisect::Session) -> Option<f64> {
+    let started = s.run_started?;
+    let bench = app.state::<AppState>().game().benchmark.as_ref()?;
+    let dir = bench.results_dir(|n| known_folder(app, n))?;
+    bisect::benchmark_fps(bench, &dir, std::time::UNIX_EPOCH + std::time::Duration::from_millis(started))
 }
 
 fn bisect_session(inst: &Instance) -> CmdResult<bisect::Session> {
@@ -1325,7 +1366,7 @@ fn bisect_session(inst: &Instance) -> CmdResult<bisect::Session> {
 }
 
 fn bisect_apply(inst: &Instance, s: &bisect::Session) -> CmdResult<()> {
-    if s.culprit().is_none() {
+    if s.enabled().is_some() {
         let path = inst.modlist_path(&s.profile);
         let mut list = ModList::load(&path).map_err(err)?;
         s.apply(&mut list);
@@ -1334,65 +1375,123 @@ fn bisect_apply(inst: &Instance, s: &bisect::Session) -> CmdResult<()> {
     bisect::save(inst, s).map_err(err)
 }
 
-#[tauri::command]
-pub fn bisect_status(state: TauriState<'_, AppState>) -> Option<BisectView> {
-    let inst = Instance::new(&state.settings.lock().unwrap().instance_dir);
-    bisect::load(&inst).as_ref().map(bisect_view)
-}
-
-#[tauri::command]
-pub fn bisect_start(state: TauriState<'_, AppState>) -> CmdResult<BisectView> {
-    let inst = editable(&state)?;
-    if bisect::load(&inst).is_some() {
-        return Err("Поиск сломанного мода уже идёт".into());
-    }
-    let profile = profile(&inst);
-    let path = inst.modlist_path(&profile);
-    let original = std::fs::read_to_string(&path).map_err(err)?;
-    let installed = State::load(&install::state_path(&inst)).map_err(err)?;
-    let (graph, protected) = match installed_manifest(&inst) {
+fn bisect_protected(inst: &Instance) -> CmdResult<(bisect::Graph, std::collections::HashSet<String>)> {
+    let installed = State::load(&install::state_path(inst)).map_err(err)?;
+    Ok(match installed_manifest(inst) {
         Some(m) => {
             let graph = bisect::graph(&m, &installed);
             let protected = bisect::protected(&m, &installed, &graph);
             (graph, protected)
         }
         None => Default::default(),
-    };
-    let session = bisect::Session::start(&profile, &original, &protected, &graph).map_err(err)?;
+    })
+}
+
+#[tauri::command]
+pub fn bisect_status(app: AppHandle) -> CmdResult<BisectStatus> {
+    let state = app.state::<AppState>();
+    let inst = Instance::new(&state.settings.lock().unwrap().instance_dir);
+    let benchmark = state.game().benchmark.is_some();
+    if let Some(s) = bisect::load(&inst) {
+        let ready = benchmark_result(&app, &s).is_some();
+        return Ok(BisectStatus { session: Some(bisect_view(&s, ready)), benchmark, candidates: vec![] });
+    }
+    let list = ModList::load(&inst.modlist_path(&profile(&inst))).unwrap_or_default();
+    let (_, protected) = bisect_protected(&inst)?;
+    let candidates =
+        list.mods().filter(|e| e.state == EntryState::Enabled && !protected.contains(&e.name)).map(|e| e.name.clone()).collect();
+    Ok(BisectStatus { session: None, benchmark, candidates })
+}
+
+#[tauri::command]
+pub fn bisect_start(app: AppHandle, benchmark: bool, keep: Vec<String>) -> CmdResult<BisectView> {
+    let state = app.state::<AppState>();
+    let inst = editable(&state)?;
+    if bisect::load(&inst).is_some() {
+        return Err("Поиск сломанного мода уже идёт".into());
+    }
+    if benchmark && state.game().benchmark.is_none() {
+        return Err(format!("У {} нет встроенного бенчмарка", state.game().name));
+    }
+    let profile = profile(&inst);
+    let original = std::fs::read_to_string(inst.modlist_path(&profile)).map_err(err)?;
+    let (graph, mut protected) = bisect_protected(&inst)?;
+    protected.extend(keep);
+    let session = bisect::Session::start(&profile, &original, &protected, &graph, benchmark).map_err(err)?;
     snapshot(&inst, &profile, "Перед поиском сломанного мода", false);
     bisect_apply(&inst, &session)?;
-    log::info!("bisect started in {profile:?}: {} suspect(s), {} protected", session.pool.len(), protected.len());
-    Ok(bisect_view(&session))
+    log::info!("bisect started in {profile:?}: {} suspect(s), {} kept, benchmark {benchmark}", session.pool.len(), protected.len());
+    Ok(bisect_view(&session, false))
+}
+
+fn bisect_step(app: &AppHandle, change: impl FnOnce(&mut bisect::Session) -> CmdResult<()>) -> CmdResult<BisectView> {
+    let inst = editable(&app.state::<AppState>())?;
+    let mut session = bisect_session(&inst)?;
+    change(&mut session)?;
+    bisect_apply(&inst, &session)?;
+    log::info!("bisect step {}: {:?}, {:?}", session.past.len() + 1, session.check(), session.now.outcome);
+    Ok(bisect_view(&session, false))
 }
 
 #[tauri::command]
-pub fn bisect_answer(state: TauriState<'_, AppState>, bug: bool) -> CmdResult<BisectView> {
+pub fn bisect_answer(app: AppHandle, verdict: bisect::Verdict) -> CmdResult<BisectView> {
+    bisect_step(&app, |s| {
+        s.answer(verdict);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub fn bisect_back(app: AppHandle) -> CmdResult<BisectView> {
+    bisect_step(&app, |s| {
+        s.back();
+        s.run_started = None;
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub fn bisect_next_round(app: AppHandle) -> CmdResult<BisectView> {
+    bisect_step(&app, |s| s.next_round().map_err(err))
+}
+
+#[tauri::command]
+pub fn bisect_run_benchmark(app: AppHandle) -> CmdResult<()> {
+    let state = app.state::<AppState>();
     let inst = editable(&state)?;
     let mut session = bisect_session(&inst)?;
-    session.answer(bug);
-    bisect_apply(&inst, &session)?;
-    log::info!("bisect: bug {}, {} suspect(s) left", if bug { "stayed" } else { "gone" }, session.suspects.len());
-    Ok(bisect_view(&session))
+    if !session.benchmark || session.check().is_none() {
+        return Err("Сейчас нечего замерять".into());
+    }
+    let bench = state.game().benchmark.as_ref().ok_or("У этой игры нет встроенного бенчмарка")?;
+    session.run_started = Some(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(err)?.as_millis() as u64);
+    bisect::save(&inst, &session).map_err(err)?;
+    launch(&state, None, Some(&bench.args))
 }
 
 #[tauri::command]
-pub fn bisect_back(state: TauriState<'_, AppState>) -> CmdResult<BisectView> {
-    let inst = editable(&state)?;
-    let mut session = bisect_session(&inst)?;
-    session.back();
-    bisect_apply(&inst, &session)?;
-    Ok(bisect_view(&session))
+pub fn bisect_measure(app: AppHandle) -> CmdResult<BisectView> {
+    let fps = {
+        let inst = Instance::new(&app.state::<AppState>().settings.lock().unwrap().instance_dir);
+        benchmark_result(&app, &bisect_session(&inst)?)
+            .ok_or("Результата бенчмарка нет: дождитесь конца прогона, он идёт около минуты")?
+    };
+    bisect_step(&app, |s| {
+        s.measure(fps);
+        s.run_started = None;
+        Ok(())
+    })
 }
 
 #[tauri::command]
-pub fn bisect_finish(state: TauriState<'_, AppState>, disable_culprit: bool) -> CmdResult<Vec<String>> {
+pub fn bisect_finish(state: TauriState<'_, AppState>, disable: bool) -> CmdResult<Vec<String>> {
     let inst = editable(&state)?;
     let session = bisect_session(&inst)?;
     let author = state.settings.lock().unwrap().author_mode;
     let installed = State::load(&install::state_path(&inst)).map_err(err)?;
     let manifest = (install::has_build(&inst) && !author).then(|| installed_manifest(&inst)).flatten();
     let mut list = history::fit(&inst, &session.profile, &session.original, manifest.as_ref().map(|m| (m, &installed))).map_err(err)?;
-    let off = if disable_culprit { session.disable_culprit(&mut list) } else { vec![] };
+    let off = if disable { session.disable_found(&mut list) } else { vec![] };
     list.save(&inst.modlist_path(&session.profile)).map_err(err)?;
     bisect::clear(&inst).map_err(err)?;
     log::info!("bisect finished in {:?}, switched off {off:?}", session.profile);
@@ -1661,15 +1760,7 @@ pub fn open_folder(app: AppHandle, folder: Folder) -> CmdResult<()> {
         Folder::Game => settings.game_dir().map(Path::to_owned).ok_or("Папка игры не указана")?,
         Folder::Saves => {
             let game = app.state::<AppState>().game();
-            let paths = app.path();
-            let known = |name: &str| match name {
-                "home" => paths.home_dir().ok(),
-                "appdata" => paths.data_dir().ok(),
-                "localappdata" => paths.local_data_dir().ok(),
-                "documents" => paths.document_dir().ok(),
-                _ => None,
-            };
-            game.detect.saves_dir(known).ok_or_else(|| format!("Папка сохранений {} неизвестна", game.name))?
+            game.detect.saves_dir(|name| known_folder(&app, name)).ok_or_else(|| format!("Папка сохранений {} неизвестна", game.name))?
         }
         Folder::Logs => app.path().app_log_dir().map_err(err)?,
         Folder::Downloads => {
@@ -1733,12 +1824,16 @@ fn switch_coop(state: &AppState, active: bool) -> CmdResult<()> {
 /// Starts the game through MO2, or another of its executables (`executable`, a title).
 #[tauri::command]
 pub fn launch_game(state: TauriState<'_, AppState>, executable: Option<String>) -> CmdResult<()> {
+    launch(&state, executable, None)
+}
+
+fn launch(state: &AppState, executable: Option<String>, benchmark: Option<&str>) -> CmdResult<()> {
     let settings = state.settings.lock().unwrap().clone();
     if state.author_job.lock().unwrap().is_some() {
         return Err(AUTHOR_JOB_RUNNING.into());
     }
     let game = state.game();
-    if executable.is_none() && running_processes(&state).0 {
+    if executable.is_none() && running_processes(state).0 {
         return Err(format!("{} уже запущен", game.name));
     }
     let Some(game_dir) = settings.game_dir().filter(|d| game.detect.is_game_dir(d)) else {
@@ -1766,15 +1861,22 @@ pub fn launch_game(state: TauriState<'_, AppState>, executable: Option<String>) 
         coop::prepare(&inst, manifest, &installed).map_err(|e| format!("Не удалось подготовить профиль Coop: {e}"))?;
     }
     let profile = profile(&inst);
-    if !coop {
+    if !coop && benchmark.is_none() {
         snapshot(&inst, &profile, "Перед запуском игры", false);
     }
     let executable = executable.unwrap_or_else(|| mo2::game_executable(game, redmod).to_owned());
+    let args = match benchmark {
+        Some(extra) => {
+            let current = inst.executables().into_iter().find(|e| e.title == executable).map(|e| e.arguments).unwrap_or_default();
+            mo2::run_args_with(&profile, &executable, format!("{current} {extra}").trim())
+        }
+        None => mo2::run_args(&profile, &executable),
+    };
     log::info!("launching {executable:?} (profile {profile}, REDmod {redmod})");
     let is_game = executable == mo2::game_executable(game, redmod);
     // A window the player opened on their own is not the "locked" one.
-    let mo2_was_open = running_processes(&state).1;
-    spawn_mo2(&inst, &mo2::run_args(&profile, &executable))?;
+    let mo2_was_open = running_processes(state).1;
+    spawn_mo2(&inst, &args)?;
     if is_game {
         *state.last_launch.lock().unwrap() = Some(std::time::SystemTime::now());
         if !mo2_was_open {

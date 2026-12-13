@@ -35,6 +35,8 @@ pub struct Game {
     pub modpack: Option<Modpack>,
     #[serde(default)]
     pub requires: Vec<crate::requires::Require>,
+    #[serde(default)]
+    pub benchmark: Option<Benchmark>,
     /// The folder of `plugins/` the game came from; none for a built-in one.
     #[serde(skip)]
     pub plugin_dir: Option<PathBuf>,
@@ -53,6 +55,21 @@ pub struct Modpack {
     pub name: String,
     /// The release channel's `manifest.json`; the beta one is `manifest-beta.json` next to it.
     pub manifest: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Benchmark {
+    pub args: String,
+    pub results: String,
+    pub summary: String,
+    pub fps: String,
+}
+
+impl Benchmark {
+    pub fn results_dir(&self, known: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+        crate::game::known_path(&self.results, known)
+    }
 }
 
 const COVERS: &[(&str, &str)] = &[("cover.jpg", "image/jpeg"), ("cover.png", "image/png"), ("cover.webp", "image/webp")];
@@ -299,6 +316,15 @@ private_profile_files = []
         remove_plugin(&plugins, &installed).unwrap();
         assert!(!installed.exists());
         assert!(remove_plugin(&plugins, dir.path()).is_err(), "only folders of plugins/");
+    }
+
+    #[test]
+    fn a_game_may_have_a_benchmark() {
+        let bench = cyberpunk().benchmark.as_ref().unwrap();
+        assert_eq!((bench.args.as_str(), bench.summary.as_str(), bench.fps.as_str()), ("-benchmark", "summary.json", "averageFps"));
+        let documents = |name: &str| (name == "documents").then(|| PathBuf::from("C:/Users/V/Documents"));
+        assert_eq!(bench.results_dir(documents), Some(PathBuf::from("C:/Users/V/Documents/CD Projekt Red/Cyberpunk 2077/benchmarkResults")));
+        assert!(stardew().benchmark.is_none());
     }
 
     #[test]

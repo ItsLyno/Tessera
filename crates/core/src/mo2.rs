@@ -204,6 +204,7 @@ pub struct Executable {
     /// What `run -e` takes.
     pub title: String,
     pub binary: String,
+    pub arguments: String,
 }
 
 impl Instance {
@@ -215,7 +216,7 @@ impl Instance {
 
 fn parse_executables(ini: &str) -> Vec<Executable> {
     let mut section = false;
-    let mut by_index: BTreeMap<u32, (Option<String>, Option<String>, bool)> = BTreeMap::new();
+    let mut by_index: BTreeMap<u32, (Option<String>, Option<String>, bool, String)> = BTreeMap::new();
     for line in ini.lines() {
         let t = line.trim();
         if let Some(name) = t.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
@@ -232,13 +233,14 @@ fn parse_executables(ini: &str) -> Vec<Executable> {
             "title" => e.0 = Some(value),
             "binary" => e.1 = Some(value),
             "hide" => e.2 = value == "true",
+            "arguments" => e.3 = value,
             _ => {}
         }
     }
     by_index
         .into_values()
-        .filter(|(_, _, hide)| !hide)
-        .filter_map(|(title, binary, _)| Some(Executable { title: title.filter(|t| !t.is_empty())?, binary: binary? }))
+        .filter(|(_, _, hide, _)| !hide)
+        .filter_map(|(title, binary, _, arguments)| Some(Executable { title: title.filter(|t| !t.is_empty())?, binary: binary?, arguments }))
         .collect()
 }
 
@@ -329,6 +331,12 @@ fn rewrite_game_path(ini: &str, new: &str) -> String {
 /// open the command is forwarded to the running instance.
 pub fn run_args(profile: &str, executable: &str) -> Vec<String> {
     vec!["-p".into(), profile.into(), "run".into(), "-e".into(), executable.into()]
+}
+
+pub fn run_args_with(profile: &str, executable: &str, arguments: &str) -> Vec<String> {
+    let mut args = run_args(profile, executable);
+    args.extend(["-a".into(), arguments.into()]);
+    args
 }
 
 /// Arguments to open MO2's own window on the given profile.
@@ -472,17 +480,26 @@ mod tests {
     }
 
     #[test]
+    fn runs_an_executable_with_other_arguments() {
+        assert_eq!(run_args_with("P", "Cyberpunk 2077", "--launcher-skip -benchmark"), ["-p", "P", "run", "-e", "Cyberpunk 2077", "-a", "--launcher-skip -benchmark"]);
+    }
+
+    #[test]
     fn reads_executables() {
         let ini = "[General]\r\n1\\title=Not this\r\n[customExecutables]\r\nsize=3\r\n\
-            1\\binary=C:/G/bin/x64/Cyberpunk2077.exe\r\n1\\title=Cyberpunk 2077\r\n\
+            1\\binary=C:/G/bin/x64/Cyberpunk2077.exe\r\n1\\title=Cyberpunk 2077\r\n1\\arguments=--launcher-skip -modded\r\n\
             2\\binary=C:/Tools/WolvenKit.exe\r\n2\\hide=true\r\n2\\title=WolvenKit\r\n\
             10\\binary=C:\\\\Tools\\\\a.exe\r\n10\\title=\"Tool, two\"\r\n[Settings]\r\nx=1\r\n";
         let exes = parse_executables(ini);
         assert_eq!(
             exes,
             [
-                Executable { title: "Cyberpunk 2077".into(), binary: "C:/G/bin/x64/Cyberpunk2077.exe".into() },
-                Executable { title: "Tool, two".into(), binary: "C:\\Tools\\a.exe".into() },
+                Executable {
+                    title: "Cyberpunk 2077".into(),
+                    binary: "C:/G/bin/x64/Cyberpunk2077.exe".into(),
+                    arguments: "--launcher-skip -modded".into()
+                },
+                Executable { title: "Tool, two".into(), binary: "C:\\Tools\\a.exe".into(), arguments: String::new() },
             ]
         );
     }

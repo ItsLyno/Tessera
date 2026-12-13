@@ -24,6 +24,12 @@ steam_id = 1091500
 epic_name = "Cyberpunk 2077"
 saves = "{home}/Saved Games/CD Projekt Red/Cyberpunk 2077"
 
+[benchmark]
+args = "-benchmark"
+results = "{documents}/CD Projekt Red/Cyberpunk 2077/benchmarkResults"
+summary = "summary.json"
+fps = "averageFps"
+
 # MO2's `CyberpunkModDataChecker` (docs/reference/mo2-basic-games/game_cyberpunk2077.py).
 [archive]
 data_dirs = ["archive", "engine", "r6", "mods", "red4ext", "bin"]
