@@ -5,11 +5,14 @@ import type {
   CatalogPeriod,
   CatalogSort,
   DownloadItem,
+  FileDownload,
   ModRow,
+  ModUpdateRow,
   NexusJob,
   NexusUser,
   UpdatesView,
   UserRow,
+  WebDownloadItem,
 } from "./api";
 import { isJobActive } from "./store";
 
@@ -18,6 +21,19 @@ export type DownloadWay = "direct" | "popup" | "page";
 export function downloadWay(account: NexusUser | null): DownloadWay {
   if (account?.premium) return "direct";
   return account ? "popup" : "page";
+}
+
+export function updateDownloads(rows: ModUpdateRow[], premium: boolean): { direct: FileDownload[]; popup: WebDownloadItem[] } {
+  const direct: FileDownload[] = [];
+  const popup: WebDownloadItem[] = [];
+  for (const r of rows) {
+    if (r.status.kind !== "update" || !r.canUpdate) continue;
+    const fileId = r.status.file?.fileId ?? null;
+    const item = { game: r.game, modId: r.modId, title: r.folder, install: true };
+    if (premium && fileId !== null) direct.push({ ...item, fileId });
+    else popup.push({ ...item, fileId });
+  }
+  return { direct, popup };
 }
 
 export function fileDownloadUrl(game: string, modId: number, fileId: number): string {

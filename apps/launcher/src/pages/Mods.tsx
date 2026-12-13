@@ -4,6 +4,7 @@ import {
   ArrowUp,
   ChevronRight,
   CircleArrowUp,
+  Download,
   Eraser,
   ExternalLink,
   FolderInput,
@@ -46,7 +47,8 @@ import {
   type ReactNode,
 } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { api, OVERWRITE, type Need, type UserRow } from "../api";
+import { api, OVERWRITE, type ModUpdateRow, type Need, type UserRow } from "../api";
+import { updateDownloads } from "../catalog";
 import { registerDropTarget } from "../dropZone";
 import { formatBytes, plural } from "../format";
 import {
@@ -210,7 +212,7 @@ export function Mods() {
     const map = new Map<string, NexusUpdate>();
     for (const m of nexusUpdates?.mods ?? []) {
       if (m.status.kind === "update" && m.canUpdate) {
-        map.set(m.folder, { version: m.status.version, url: m.pageUrl });
+        map.set(m.folder, { version: m.status.version, url: m.pageUrl, row: m });
       }
     }
     return map;
@@ -300,6 +302,7 @@ export function Mods() {
 
   const shown = useMemo(() => groups.reduce((n, g) => n + g.mods.length, 0), [groups]);
   const updateCount = nexusUpdate.size;
+  const account = nexus?.account ?? null;
   const locked = !!progress || !!backupProgress || !!status?.backingUp || !!status?.gameRunning || !!status?.mo2Running;
   const lockReason = progress
     ? "Дождитесь окончания обновления"
@@ -959,6 +962,15 @@ export function Mods() {
                 },
               ]}
             />
+            {updateCount > 0 && account && (
+              <Button
+                title="Открыть страницы скачивания по очереди: каждое обновление встанет на место старой версии"
+                onClick={() => run(() => startModUpdates([...nexusUpdate.values()].map((u) => u.row), account.premium))}
+              >
+                <Download size={15} />
+                Обновить все
+              </Button>
+            )}
             <Button
               title="Установить мод из архива (zip, 7z, rar), как в MO2. Архив можно и перетащить на список"
               onClick={async () => {
@@ -1816,12 +1828,19 @@ const NeedsBadge = memo(function NeedsBadge({ needs }: { needs?: Need[] }) {
   );
 });
 
-type NexusUpdate = { version: string | null; url: string };
+type NexusUpdate = { version: string | null; url: string; row: ModUpdateRow };
+
+async function startModUpdates(rows: ModUpdateRow[], premium: boolean) {
+  const { direct, popup } = updateDownloads(rows, premium);
+  for (const d of direct) await api.nexusDownload(d.game, d.modId, d.fileId, true);
+  await api.nexusOpenDownload(popup);
+}
 
 const TOOLTIP_WIDTH = 288;
 
 const VersionCell = memo(function VersionCell({ version, update }: { version: string | null; update?: NexusUpdate }) {
   const run = useApp((s) => s.run);
+  const account = useApp((s) => s.nexus?.account ?? null);
   const [tip, setTip] = useState<{ left: number; top: number } | null>(null);
   useEffect(() => {
     if (!tip) return;
@@ -1839,7 +1858,7 @@ const VersionCell = memo(function VersionCell({ version, update }: { version: st
       <Badge
         render={<button type="button" />}
         variant="warning"
-        onClick={() => run(() => api.openUrl(update.url))}
+        onClick={() => run(() => (account ? startModUpdates([update.row], account.premium) : api.openUrl(update.url)))}
         onMouseEnter={show}
         onMouseLeave={() => setTip(null)}
         onFocus={show}
@@ -1856,8 +1875,8 @@ const VersionCell = memo(function VersionCell({ version, update }: { version: st
             <span className="font-mono text-xs text-warn tabular-nums">{update.version ?? "без номера"}</span>
           </div>
           <div className="mt-1 flex items-center gap-1.5 text-[11px] text-faint">
-            <ExternalLink size={11} />
-            Нажмите, чтобы открыть на Nexus Mods
+            {account ? <Download size={11} /> : <ExternalLink size={11} />}
+            {account ? "Нажмите, чтобы скачать и поставить вместо старой" : "Нажмите, чтобы открыть на Nexus Mods"}
           </div>
         </div>
       )}

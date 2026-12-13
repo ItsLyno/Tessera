@@ -648,9 +648,12 @@ export interface ResolveMod {
 export interface WebDownloadItem {
   game: string;
   modId: number;
-  fileId: number;
+  fileId: number | null;
   title: string;
+  install?: boolean;
 }
+
+export type FileDownload = WebDownloadItem & { fileId: number };
 
 export interface NxmHandler {
   /** Registering is possible here (Windows). */
@@ -1043,12 +1046,13 @@ export const api = !import.meta.env.DEV || isTauri()
       nexusCancelJob: (id: number) => invoke<void>("nexus_cancel_job", { id }),
       nexusClearJobs: () => invoke<void>("nexus_clear_jobs"),
       /** Premium only: downloads the file without a visit to the site. */
-      nexusDownload: (game: string, modId: number, fileId: number) => invoke<number>("nexus_download", { game, modId, fileId }),
+      nexusDownload: (game: string, modId: number, fileId: number, install = false) =>
+        invoke<number>("nexus_download", { game, modId, fileId, install }),
       nexusCatalog: (query: CatalogQuery) => invoke<CatalogPage>("nexus_catalog", { query }),
       nexusCatalogFacets: (adult: boolean) => invoke<CatalogFacets>("nexus_catalog_facets", { adult }),
       nexusCatalogMod: (modId: number) => invoke<CatalogDetails>("nexus_catalog_mod", { modId }),
       translateText: (text: string, targetLang: string) => invoke<string>("translate_text", { text, targetLang }),
-      nexusResolveDownloads: (mods: ResolveMod[]) => invoke<WebDownloadItem[]>("nexus_resolve_downloads", { mods }),
+      nexusResolveDownloads: (mods: ResolveMod[]) => invoke<FileDownload[]>("nexus_resolve_downloads", { mods }),
       nexusOpenDownload: (items: WebDownloadItem[]) => invoke<void>("nexus_open_download", { items }),
       nexusWebQueue: () => invoke<WebDownloadItem[]>("nexus_web_queue"),
       nexusLimits: () => invoke<RateLimit | null>("nexus_limits"),

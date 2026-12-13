@@ -64,13 +64,18 @@ impl WebDownloadQueue {
         if was_empty { self.items.first().cloned() } else { None }
     }
 
-    fn advance(&mut self, mod_id: u64, file_id: u64) -> Option<WebDownloadItem> {
-        if let Some(pos) = self.items.iter().position(|x| x.mod_id == mod_id && x.file_id == file_id) {
-            self.items.remove(pos);
-        } else if !self.items.is_empty() {
-            self.items.remove(0);
-        }
-        self.items.first().cloned()
+    fn take(&mut self, mod_id: u64, file_id: u64) -> (bool, Option<WebDownloadItem>) {
+        let pos = self
+            .items
+            .iter()
+            .position(|x| x.mod_id == mod_id && x.file_id == Some(file_id))
+            .or_else(|| self.items.iter().position(|x| x.mod_id == mod_id && x.file_id.is_none()))
+            .or((!self.items.is_empty()).then_some(0));
+        let install = pos.is_some_and(|p| {
+            let item = self.items.remove(p);
+            item.install && item.mod_id == mod_id
+        });
+        (install, self.items.first().cloned())
     }
 
     fn clear(&mut self) {
@@ -460,7 +465,7 @@ impl JobState {
 #[derive(Clone)]
 enum Work {
     /// Download the file of an nxm link into MO2's downloads.
-    Fetch(NxmLink),
+    Fetch { link: NxmLink, install: bool },
     /// Install an archive from MO2's downloads or the player's disk.
     Install { archive: PathBuf, after: Option<String>, dest: Dest },
     /// Install the parked archive as it is (it waited for MO2 to close).
@@ -567,11 +572,11 @@ fn push_job(app: &AppHandle, f: impl FnOnce(u64) -> Job) -> u64 {
     id
 }
 
-fn enqueue(app: &AppHandle, link: NxmLink) -> u64 {
+fn enqueue(app: &AppHandle, link: NxmLink, install: bool) -> u64 {
     push_job(app, |id| {
         let mut job = Job::new(id, Source::Nexus, None, JobState::Queued);
         (job.game, job.mod_id, job.file_id) = (link.game.clone(), link.mod_id, link.file_id);
-        job.work = Some(Work::Fetch(link));
+        job.work = Some(Work::Fetch { link, install });
         job
     })
 }
@@ -625,9 +630,8 @@ pub fn receive(app: &AppHandle, url: &str) {
             let state = app.state::<AppState>();
             match other_game(&state.games, state.game(), &link.game) {
                 None => {
-                    let (mod_id, file_id) = (link.mod_id, link.file_id);
-                    enqueue(app, link);
-                    advance_popup_queue(app, mod_id, file_id);
+                    let install = advance_popup_queue(app, link.mod_id, link.file_id);
+                    enqueue(app, link, install);
                 }
                 Some(error) => {
                     let id = push_job(app, |id| Job::new(id, Source::Nexus, None, JobState::Failed { error }));
@@ -793,7 +797,7 @@ fn run_job(app: &AppHandle, job: &Job) -> lyno_core::Result<Result<Next, BuildMo
 
     let parked = || app.state::<AppState>().nexus.parked.lock().unwrap().get(&id).cloned().ok_or(lyno_core::Error::Cancelled);
     let outcome = match work {
-        Work::Fetch(link) => {
+        Work::Fetch { link, install } => {
             let key = secrets::get(Secret::NexusKey).ok_or_else(|| lyno_core::Error::Nexus { status: 401, message: String::new() })?;
             let api = NexusApi::new(&key);
             let installed = installed_manifest(&inst);
@@ -822,7 +826,7 @@ fn run_job(app: &AppHandle, job: &Job) -> lyno_core::Result<Result<Next, BuildMo
             record_limit(app, api.rate_limit());
             match result? {
                 Ok((download, outcome)) => {
-                    let mode = settings.auto_install();
+                    let mode = if install { AutoInstallMode::ReplaceUpdates } else { settings.auto_install() };
                     if mode != AutoInstallMode::Off {
                         let archive = inst.downloads_dir().join(mod_install::folder_name(&download.file_name));
                         let target = match mod_install::target_for(&inst, game, &profile, &download, settings.author_mode, installed.as_ref(), None)? {
@@ -965,12 +969,12 @@ pub fn nexus_clear_jobs(state: TauriState<'_, AppState>) {
 /// Downloads an update for a Premium account: the API gives the link without
 /// a visit to the site. Free accounts get the files page instead (UI).
 #[tauri::command]
-pub fn nexus_download(app: AppHandle, game: String, mod_id: u64, file_id: u64) -> CmdResult<u64> {
+pub fn nexus_download(app: AppHandle, game: String, mod_id: u64, file_id: u64, install: bool) -> CmdResult<u64> {
     let premium = app.state::<AppState>().nexus.account.lock().unwrap().as_ref().is_some_and(|a| a.premium);
     if !premium {
         return Err("Без Premium Nexus отдаёт файлы только по кнопке «Mod Manager Download» на сайте".into());
     }
-    Ok(enqueue(&app, NxmLink { game, mod_id, file_id, key: None, expires: None }))
+    Ok(enqueue(&app, NxmLink { game, mod_id, file_id, key: None, expires: None }, install))
 }
 
 fn catalog_api() -> NexusApi {
@@ -1113,8 +1117,10 @@ pub struct ResolveMod {
 pub struct WebDownloadItem {
     pub game: String,
     pub mod_id: u64,
-    pub file_id: u64,
+    pub file_id: Option<u64>,
     pub title: String,
+    #[serde(default)]
+    pub install: bool,
 }
 
 #[tauri::command]
@@ -1127,7 +1133,7 @@ pub async fn nexus_resolve_downloads(app: AppHandle, mods: Vec<ResolveMod>) -> C
             let game_id = if api.has_key() { None } else { api.mod_details(&game, m.mod_id)?.game_id };
             let files = api.catalog_files(&game, m.mod_id, game_id)?;
             if let Some(first) = files.first() {
-                out.push(WebDownloadItem { game: game.clone(), mod_id: m.mod_id, file_id: first.file_id, title: m.title });
+                out.push(WebDownloadItem { game: game.clone(), mod_id: m.mod_id, file_id: Some(first.file_id), title: m.title, install: false });
             }
         }
         Ok((out, api.rate_limit()))
@@ -1140,7 +1146,10 @@ pub async fn nexus_resolve_downloads(app: AppHandle, mods: Vec<ResolveMod>) -> C
 }
 
 fn open_popup_for(app: &AppHandle, item: &WebDownloadItem) -> CmdResult<()> {
-    let url = nxm::file_download_page(&item.game, item.mod_id, item.file_id);
+    let url = match item.file_id {
+        Some(file_id) => nxm::file_download_page(&item.game, item.mod_id, file_id),
+        None => nxm::file_page(&item.game, item.mod_id),
+    };
     let app_close = app.clone();
     app.state::<AppState>().nexus.popup.open(app, &url, move || {
         app_close.state::<AppState>().nexus.web_queue.lock().unwrap().clear();
@@ -1148,17 +1157,17 @@ fn open_popup_for(app: &AppHandle, item: &WebDownloadItem) -> CmdResult<()> {
     })
 }
 
-fn advance_popup_queue(app: &AppHandle, mod_id: u64, file_id: u64) {
+fn advance_popup_queue(app: &AppHandle, mod_id: u64, file_id: u64) -> bool {
     let state = app.state::<AppState>();
     let had_items = !state.nexus.web_queue.lock().unwrap().items.is_empty();
     if !had_items && !state.nexus.popup.is_open() {
-        return;
+        return false;
     }
     state.nexus.popup.close();
-    let (next, snap) = {
+    let (install, next, snap) = {
         let mut q = state.nexus.web_queue.lock().unwrap();
-        let next = q.advance(mod_id, file_id);
-        (next, q.items.clone())
+        let (install, next) = q.take(mod_id, file_id);
+        (install, next, q.items.clone())
     };
     let _ = app.emit("nexus-web-queue", &snap);
     if let Some(item) = next {
@@ -1169,6 +1178,7 @@ fn advance_popup_queue(app: &AppHandle, mod_id: u64, file_id: u64) {
         let _ = main.unminimize();
         let _ = main.set_focus();
     }
+    install
 }
 
 #[tauri::command]
@@ -1462,12 +1472,23 @@ mod tests {
 
     #[test]
     fn web_download_queue_deduplicates_and_advances() {
-        let item = |mod_id, file_id, title: &str| WebDownloadItem { game: "cyberpunk2077".into(), mod_id, file_id, title: title.into() };
+        let item = |mod_id, file_id, title: &str| WebDownloadItem { game: "cyberpunk2077".into(), mod_id, file_id: Some(file_id), title: title.into(), install: false };
         let mut q = WebDownloadQueue::default();
         assert_eq!(q.enqueue(vec![item(1, 10, "A"), item(2, 20, "B"), item(1, 10, "A dup")]), Some(item(1, 10, "A")));
         assert_eq!(q.enqueue(vec![item(3, 30, "C")]), None);
-        assert_eq!(q.advance(1, 10), Some(item(2, 20, "B")));
-        assert_eq!(q.advance(2, 20), Some(item(3, 30, "C")));
-        assert_eq!(q.advance(3, 30), None);
+        assert_eq!(q.take(1, 10).1, Some(item(2, 20, "B")));
+        assert_eq!(q.take(2, 20).1, Some(item(3, 30, "C")));
+        assert_eq!(q.take(3, 30).1, None);
+    }
+
+    #[test]
+    fn web_download_queue_tells_which_links_install_as_updates() {
+        let item = |mod_id, file_id, install| WebDownloadItem { game: "cyberpunk2077".into(), mod_id, file_id: Some(file_id).filter(|&f| f != 0), title: String::new(), install };
+        let mut q = WebDownloadQueue::default();
+        q.enqueue(vec![item(1, 10, true), item(2, 0, true), item(3, 30, false), item(4, 40, true)]);
+        assert_eq!(q.take(1, 10), (true, Some(item(2, 0, true))));
+        assert_eq!(q.take(2, 25), (true, Some(item(3, 30, false))));
+        assert_eq!(q.take(3, 30), (false, Some(item(4, 40, true))));
+        assert_eq!(q.take(9, 90), (false, None));
     }
 }

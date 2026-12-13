@@ -142,4 +142,33 @@ describe("Mods page virtualization", () => {
       state.overwrite = prevOverwrite;
     }
   });
+  it("offers to update every Nexus update at once only with a Nexus account", () => {
+    const prev = { nexus: state.nexus, nexusUpdates: state.nexusUpdates };
+    try {
+      state.nexusUpdates = {
+        mods: [
+          {
+            folder: "User Mod A",
+            game: "cyberpunk2077",
+            modId: 7,
+            version: "1.0",
+            personal: true,
+            managed: false,
+            canUpdate: true,
+            status: { kind: "update", file: { fileId: 70, name: "", fileName: "", size: null }, version: "2.0" },
+            pageUrl: "",
+            needs: [],
+          },
+        ],
+        untracked: [],
+        checkedAt: 1,
+        rateLimit: null,
+      } as never;
+      expect(renderToStaticMarkup(<Mods />)).not.toContain("Обновить все");
+      state.nexus = { account: { name: "player", premium: false } } as never;
+      expect(renderToStaticMarkup(<Mods />)).toContain("Обновить все");
+    } finally {
+      Object.assign(state, prev);
+    }
+  });
 });

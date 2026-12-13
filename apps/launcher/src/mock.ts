@@ -63,6 +63,7 @@ import type {
   InstanceProfiles,
   ProfileRow,
   ResolveMod,
+  FileDownload,
   WebDownloadItem,
 } from "./api";
 // Read only inside calls, after api.ts (which imports this file) has run.
@@ -1329,7 +1330,7 @@ export const mock = {
     await delay(250);
     return text;
   },
-  nexusResolveDownloads: async (mods: ResolveMod[]): Promise<WebDownloadItem[]> => {
+  nexusResolveDownloads: async (mods: ResolveMod[]): Promise<FileDownload[]> => {
     await delay(200);
     return mods.map((m) => ({ game: "cyberpunk2077", modId: m.modId, fileId: 2, title: m.title }));
   },
@@ -1337,7 +1338,8 @@ export const mock = {
     if (items.length === 0) return;
     nexusHandlers?.webQueue(items);
     const first = items[0];
-    window.open(`https://www.nexusmods.com/${first.game}/mods/${first.modId}?tab=files&file_id=${first.fileId}&nmm=1`, "_blank");
+    const file = first.fileId === null ? "" : `&file_id=${first.fileId}&nmm=1`;
+    window.open(`https://www.nexusmods.com/${first.game}/mods/${first.modId}?tab=files${file}`, "_blank");
     await delay(1500);
     nexusHandlers?.webQueue([]);
   },

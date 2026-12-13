@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CatalogMod, CatalogPage } from "./api";
+import type { CatalogMod, CatalogPage, ModUpdateRow } from "./api";
 import {
   activePreset,
   buildInstalledIndex,
@@ -18,6 +18,7 @@ import {
   NO_FILTERS,
   parseCatalogModInput,
   presetById,
+  updateDownloads,
   primaryFile,
   toggleTag,
 } from "./catalog";
@@ -286,5 +287,44 @@ describe("catalog filters", () => {
 
   it("defaults launcher language to ru when document is unavailable", () => {
     expect(launcherLanguage()).toBe("ru");
+  });
+});
+
+describe("updateDownloads", () => {
+  const row = (modId: number, status: ModUpdateRow["status"], canUpdate = true): ModUpdateRow => ({
+    folder: `Mod ${modId}`,
+    game: "cyberpunk2077",
+    modId,
+    version: "1.0",
+    personal: true,
+    managed: false,
+    canUpdate,
+    status,
+    pageUrl: "",
+    needs: [],
+  });
+  const file = (fileId: number) => ({ fileId, name: "", fileName: "", size: null });
+  const rows = [
+    row(1, { kind: "update", file: file(11), version: "2.0" }),
+    row(2, { kind: "update", file: null, version: "2.0" }),
+    row(3, { kind: "update", file: file(33), version: "2.0" }, false),
+    row(4, { kind: "upToDate" }),
+  ];
+
+  it("opens every update the player may take as a download page that installs over the old version", () => {
+    expect(updateDownloads(rows, false)).toEqual({
+      direct: [],
+      popup: [
+        { game: "cyberpunk2077", modId: 1, fileId: 11, title: "Mod 1", install: true },
+        { game: "cyberpunk2077", modId: 2, fileId: null, title: "Mod 2", install: true },
+      ],
+    });
+  });
+
+  it("downloads known files directly for Premium and leaves only the unknown ones to the site", () => {
+    expect(updateDownloads(rows, true)).toEqual({
+      direct: [{ game: "cyberpunk2077", modId: 1, fileId: 11, title: "Mod 1", install: true }],
+      popup: [{ game: "cyberpunk2077", modId: 2, fileId: null, title: "Mod 2", install: true }],
+    });
   });
 });

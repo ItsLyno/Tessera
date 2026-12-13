@@ -26,6 +26,7 @@ import {
   type CatalogSort,
   type DownloadItem,
   type Facet,
+  type FileDownload,
   type NexusJob,
   type WebDownloadItem,
 } from "../api";
@@ -985,7 +986,7 @@ function ModCard(props: {
         const toResolve = missingReqs
           .filter((r): r is CatalogRequirement & { modId: number } => r.modId !== null)
           .map((r) => ({ modId: r.modId, title: r.name }));
-        const queue: WebDownloadItem[] = await api.nexusResolveDownloads(toResolve);
+        const queue: FileDownload[] = await api.nexusResolveDownloads(toResolve);
         if (main && !findDownloadedFile(downloads, entry.modId, main.file_id)) {
           queue.push({ game, modId: entry.modId, fileId: main.file_id, title });
         }
