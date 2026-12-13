@@ -1,4 +1,5 @@
 import "@fontsource-variable/inter";
+import "@fontsource-variable/tektur";
 import "./style.css";
 import logo from "../../launcher/src/assets/tessera-logo.svg?raw";
 import { mountDither } from "./dither";
@@ -40,6 +41,18 @@ const reveal = new IntersectionObserver(
   { rootMargin: "0px 0px -12% 0px" },
 );
 for (const el of document.querySelectorAll("[data-reveal]")) reveal.observe(el);
+
+const navLinks = [...document.querySelectorAll<HTMLAnchorElement>("nav a[href^='#']:not([href='#top'])")];
+const spy = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      for (const link of navLinks) link.setAttribute("aria-current", String(link.hash === `#${entry.target.id}`));
+    }
+  },
+  { rootMargin: "-45% 0px -50% 0px" },
+);
+for (const section of document.querySelectorAll("main > section")) spy.observe(section);
 
 for (const group of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
   const tabs = [...group.querySelectorAll<HTMLButtonElement>("[role=tab]")];

@@ -16,31 +16,31 @@
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body class="overflow-x-hidden">
-    <header class="fixed inset-x-0 top-0 z-50 border-b border-line bg-bg/70 backdrop-blur-xl">
-      <nav class="mx-auto flex h-14 max-w-[1240px] items-center gap-6 px-5">
-        <a href="#top" aria-label="Tessera" class="flex items-center">
-          <span data-logo class="block h-4 text-accent [&>svg]:h-full [&>svg]:w-auto"></span>
+    <header class="fixed inset-x-0 top-0 z-50 bg-linear-to-b from-bg/85 via-bg/50 to-transparent">
+      <nav class="mx-auto flex h-16 max-w-[1240px] items-center gap-2 px-5">
+        <a href="#top" aria-label="Tessera" class="toolbar gap-3 px-3.5 transition-colors hover:border-input">
+          <span data-logo class="block h-3.5 text-accent [&>svg]:h-full [&>svg]:w-auto"></span>
+          <span data-version class="hidden font-mono text-[13px] text-muted sm:inline">лаунчер</span>
         </a>
-        <div class="mx-auto hidden items-center gap-7 text-[13px] text-muted lg:flex">
-          <a href="#updates" class="transition-colors hover:text-fg">Обновления</a>
-          <a href="#yours" class="transition-colors hover:text-fg">Ваши моды</a>
-          <a href="#more" class="transition-colors hover:text-fg">Возможности</a>
-          <a href="#authors" class="transition-colors hover:text-fg">Авторам</a>
-          <a href="#faq" class="transition-colors hover:text-fg">Вопросы</a>
+        <div class="toolbar mx-auto hidden lg:flex">
+          <a href="#updates" class="btn btn-ghost btn-sm">Обновления</a>
+          <a href="#yours" class="btn btn-ghost btn-sm">Ваши моды</a>
+          <a href="#more" class="btn btn-ghost btn-sm">Возможности</a>
+          <a href="#authors" class="btn btn-ghost btn-sm">Авторам</a>
+          <a href="#faq" class="btn btn-ghost btn-sm">Вопросы</a>
         </div>
-        <div class="ml-auto flex items-center gap-4 lg:ml-0">
-          <a href="https://github.com/ItsLyno/Tessera" aria-label="GitHub" class="text-muted transition-colors hover:text-fg">
-            <svg viewBox="0 0 16 16" class="size-[18px]" fill="currentColor" aria-hidden="true">
+        <div class="toolbar ml-auto lg:ml-0">
+          <a href="https://github.com/ItsLyno/Tessera" aria-label="GitHub" class="btn btn-ghost btn-sm size-7 px-0">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path
                 d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
               />
             </svg>
           </a>
-          <a
-            data-download
-            href="https://github.com/ItsLyno/Tessera/releases"
-            class="flex h-8 items-center rounded-full bg-accent px-4 text-[13px] font-medium text-accent-fg transition-colors hover:bg-accent/90"
-          >
+          <a data-download href="https://github.com/ItsLyno/Tessera/releases" class="btn btn-primary btn-sm ml-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
+            </svg>
             Скачать
           </a>
         </div>
@@ -48,10 +48,29 @@
     </header>
 
     <main id="top">
-      <section class="pt-36 pb-8 sm:pt-44">
+      <section class="relative isolate pt-32 pb-8 sm:pt-40">
+        <div
+          data-dither
+          data-fade
+          data-zoom="1"
+          data-focus="0.5,0.35"
+          class="absolute inset-x-0 top-0 -z-10 h-[760px] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)] sm:h-[880px]"
+          style="--dither-opacity: 0.65"
+        ></div>
+        <div class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[760px] bg-[radial-gradient(ellipse_42%_38%_at_50%_42%,rgb(0_0_0/0.82),transparent)] sm:h-[880px]"></div>
         <div class="mx-auto max-w-[1240px] px-5 text-center">
-          <h1 data-reveal class="headline mx-auto max-w-4xl text-5xl sm:text-6xl lg:text-[76px]">
-            Лаунчер модов на&nbsp;базе <span class="text-accent">Mod&nbsp;Organizer&nbsp;2</span>
+          <p data-reveal class="mx-auto mb-7 inline-flex h-8 items-center gap-2 rounded-lg border border-line bg-bg/70 pr-3 pl-1 text-[13px] text-muted backdrop-blur-md">
+            <span class="inline-flex h-6 items-center rounded-md bg-accent/16 px-2 text-xs font-medium text-accent">Windows</span>
+            Бесплатно · открытый исходный код
+          </p>
+          <h1 data-reveal style="--delay: 40ms" class="headline mx-auto max-w-4xl text-5xl sm:text-6xl lg:text-[76px]">
+            Лаунчер модов на&nbsp;базе <span class="whitespace-nowrap"><img
+              src="./mo2.webp"
+              width="248"
+              height="141"
+              alt=""
+              class="mr-[0.18em] inline-block h-[0.78em] w-auto align-[-0.06em] drop-shadow-[0_6px_18px_rgb(0_0_0/0.6)]"
+            /><span class="glitch text-accent" data-text="Mod Organizer 2">Mod&nbsp;Organizer&nbsp;2</span></span>
           </h1>
           <p data-reveal style="--delay: 80ms" class="mx-auto mt-6 max-w-[600px] text-lg leading-relaxed text-muted sm:text-xl">
             Готовые сборки одной кнопкой, обновления только того, что изменилось, и ваши моды в&nbsp;целости.
@@ -63,23 +82,25 @@
                 <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
               </svg>
             </a>
-            <a href="https://github.com/ItsLyno/Tessera" class="btn btn-secondary">Исходники на GitHub</a>
+            <a href="https://github.com/ItsLyno/Tessera" class="btn btn-secondary">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+                />
+              </svg>
+              Исходники на GitHub
+            </a>
           </div>
-          <p data-reveal style="--delay: 180ms" class="mt-5 text-[13px] text-faint">
-            Бесплатно · Windows · <span data-version>последняя версия</span>
-          </p>
         </div>
 
-        <div data-reveal style="--delay: 240ms" class="mx-auto mt-16 max-w-[1240px] px-5">
-          <div class="stage px-4 py-10 sm:px-14 sm:py-16">
-            <div data-dither data-zoom="1" data-focus="0.5,0.4" class="absolute inset-0 -z-10" style="--dither-opacity: 0.6"></div>
-            <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_65%_60%_at_50%_50%,rgb(0_0_0/0.85),transparent)]"></div>
+        <div data-reveal style="--delay: 220ms" class="mx-auto mt-16 max-w-[1240px] px-5 sm:mt-20">
+          <div class="frame hud mx-auto max-w-[1120px]">
             <img
               src="./screens/window.webp"
               width="2560"
               height="1600"
               alt="Список модов сборки в Tessera"
-              class="shot mx-auto w-full max-w-[1040px] rounded-xl"
+              class="block h-auto w-full rounded-[9px] sm:rounded-xl"
               fetchpriority="high"
             />
           </div>
@@ -124,11 +145,11 @@
           </div>
 
           <div class="mt-8 flex justify-center">
-            <div role="tablist" class="flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 text-[14px] text-muted">
-              <button role="tab" class="shrink-0 cursor-pointer rounded-full px-4 py-1.5 font-medium transition-colors hover:text-fg">Что нового</button>
-              <button role="tab" class="shrink-0 cursor-pointer rounded-full px-4 py-1.5 font-medium transition-colors hover:text-fg">Загрузка</button>
-              <button role="tab" class="shrink-0 cursor-pointer rounded-full px-4 py-1.5 font-medium transition-colors hover:text-fg">Игры</button>
-              <button role="tab" class="shrink-0 cursor-pointer rounded-full px-4 py-1.5 font-medium transition-colors hover:text-fg">MO2</button>
+            <div role="tablist" class="flex max-w-full gap-0.5 overflow-x-auto rounded-lg bg-input/40 p-0.5 text-[13px] text-muted">
+              <button role="tab" class="h-7 shrink-0 cursor-pointer rounded-md px-3 font-medium transition-colors hover:bg-input/32 hover:text-fg">Что нового</button>
+              <button role="tab" class="h-7 shrink-0 cursor-pointer rounded-md px-3 font-medium transition-colors hover:bg-input/32 hover:text-fg">Загрузка</button>
+              <button role="tab" class="h-7 shrink-0 cursor-pointer rounded-md px-3 font-medium transition-colors hover:bg-input/32 hover:text-fg">Игры</button>
+              <button role="tab" class="h-7 shrink-0 cursor-pointer rounded-md px-3 font-medium transition-colors hover:bg-input/32 hover:text-fg">MO2</button>
             </div>
           </div>
           <div class="mx-auto mt-5 max-w-xl text-center">
@@ -242,7 +263,7 @@
           </article>
         </div>
         <div class="mx-auto mt-8 flex max-w-[1240px] items-center justify-between px-5">
-          <div class="flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-4">
+          <div class="flex h-9 items-center gap-2 rounded-control border border-line bg-surface px-4">
             <button data-dot aria-label="FOMOD-установщики" class="cursor-pointer"></button>
             <button data-dot aria-label="Разбор логов" class="cursor-pointer"></button>
             <button data-dot aria-label="Конфликты модов" class="cursor-pointer"></button>
@@ -250,10 +271,10 @@
             <button data-dot aria-label="Программы из MO2" class="cursor-pointer"></button>
           </div>
           <div class="flex gap-2">
-            <button data-prev aria-label="Назад" class="flex size-9 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-muted transition-colors hover:text-fg">
+            <button data-prev aria-label="Назад" class="btn btn-secondary size-9 px-0 text-muted hover:text-fg">
               <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
             </button>
-            <button data-next aria-label="Вперёд" class="flex size-9 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-muted transition-colors hover:text-fg">
+            <button data-next aria-label="Вперёд" class="btn btn-secondary size-9 px-0 text-muted hover:text-fg">
               <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
             </button>
           </div>
