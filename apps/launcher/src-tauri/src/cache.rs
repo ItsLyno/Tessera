@@ -61,6 +61,10 @@ impl<T: Clone> FileCache<T> {
         }
         Ok(value)
     }
+
+    fn clear(&self) {
+        self.entries.lock().unwrap().clear();
+    }
 }
 
 #[derive(Default)]
@@ -200,6 +204,14 @@ impl DiskCache {
     pub fn scan_mods(&self, inst: &Instance) -> Result<BTreeMap<String, ModMeta>> {
         self.metas.scan_mods(inst)
     }
+
+    pub fn clear(&self) {
+        self.manifests.clear();
+        self.states.clear();
+        self.modlists.clear();
+        self.nexus_caches.clear();
+        self.metas.entries.lock().unwrap().clear();
+    }
 }
 
 pub fn disk() -> &'static DiskCache {
@@ -272,5 +284,20 @@ mod tests {
         std::fs::write(mod_a.join("meta.ini"), "[General]\nversion=2.34\n").unwrap();
         let third = cache.scan_mods(&inst).unwrap();
         assert_eq!(third["ModA"].version.as_deref(), Some("2.34"));
+    }
+
+    #[test]
+    fn disk_cache_clear_forces_reload() {
+        let tmp = TempDir::new("clear");
+        let inst = Instance::new(&tmp.0);
+        std::fs::create_dir_all(inst.profile_dir("P")).unwrap();
+        let p = inst.modlist_path("P");
+        std::fs::write(&p, "+A\r\n").unwrap();
+
+        let cache = DiskCache::default();
+        assert_eq!(cache.modlist(&p).unwrap().entries.len(), 1);
+        cache.clear();
+        assert!(cache.modlists.entries.lock().unwrap().is_empty());
+        assert_eq!(cache.modlist(&p).unwrap().entries.len(), 1);
     }
 }

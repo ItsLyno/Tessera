@@ -1,4 +1,5 @@
 mod author;
+mod backup;
 mod browser;
 mod cache;
 mod commands;
@@ -30,6 +31,7 @@ pub struct AppState {
     verify: Mutex<Option<Arc<AtomicBool>>>,
     /// Cancel flag of the running author build or publish, if any.
     author_job: Mutex<Option<Arc<AtomicBool>>>,
+    backup: Mutex<Option<Arc<AtomicBool>>>,
     /// Build of this session waiting to be published.
     built: Mutex<Option<author::BuiltRelease>>,
     /// Launcher release found by the last update check.
@@ -108,6 +110,7 @@ pub fn run() {
                 update: Mutex::new(None),
                 verify: Mutex::new(None),
                 author_job: Mutex::new(None),
+                backup: Mutex::new(None),
                 built: Mutex::new(None),
                 last_launch: Mutex::new(None),
                 launcher_update: Mutex::new(None),
@@ -152,6 +155,11 @@ pub fn run() {
             commands::mod_conflicts,
             commands::modlist_history,
             commands::modlist_restore,
+            backup::backup_list,
+            backup::backup_create,
+            backup::backup_restore,
+            backup::backup_delete,
+            backup::backup_cancel,
             author::author_metadata,
             author::author_save_metadata,
             author::author_changes,

@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use lyno_core::backup::BackupScope;
 use lyno_core::games::Game;
 
 
@@ -28,6 +29,39 @@ pub enum AutoInstallMode {
     Off,
     NewOnly,
     ReplaceUpdates,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupSettings {
+    #[serde(default = "default_auto_backup")]
+    pub auto_before_update: bool,
+    #[serde(default = "default_auto_scope")]
+    pub auto_scope: BackupScope,
+    #[serde(default = "default_auto_keep")]
+    pub auto_keep: u32,
+}
+
+fn default_auto_backup() -> bool {
+    true
+}
+
+fn default_auto_scope() -> BackupScope {
+    BackupScope::Full
+}
+
+fn default_auto_keep() -> u32 {
+    3
+}
+
+impl Default for BackupSettings {
+    fn default() -> Self {
+        Self {
+            auto_before_update: default_auto_backup(),
+            auto_scope: default_auto_scope(),
+            auto_keep: default_auto_keep(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -70,6 +104,8 @@ pub struct Settings {
     pub update_check_hours: u32,
     #[serde(default)]
     pub auto_install: BTreeMap<String, AutoInstallMode>,
+    #[serde(default)]
+    pub backup: BTreeMap<String, BackupSettings>,
 }
 
 /// The only game of launchers before 1.3.
@@ -90,6 +126,10 @@ pub fn build_dir(data_dir: &Path, game: &str) -> PathBuf {
 /// Where an official portable MO2 for `game` is installed by default.
 pub fn mo2_dir(data_dir: &Path, game: &str) -> PathBuf {
     data_dir.join("games").join(game).join("mo2")
+}
+
+pub fn backups_dir(data_dir: &Path, game: &str) -> PathBuf {
+    data_dir.join("backups").join(game)
 }
 
 /// Normalizes an optional user-picked install folder, falling back to the default when empty.
@@ -127,6 +167,7 @@ impl Settings {
             author_out_dir: None,
             update_check_hours: default_update_check_hours(),
             auto_install: BTreeMap::new(),
+            backup: BTreeMap::new(),
         }
     }
 
@@ -172,6 +213,10 @@ impl Settings {
 
     pub fn auto_install(&self) -> AutoInstallMode {
         self.auto_install.get(&self.active_game).copied().unwrap_or_default()
+    }
+
+    pub fn backup_settings(&self) -> BackupSettings {
+        self.backup.get(&self.active_game).cloned().unwrap_or_default()
     }
 
     /// Fills in the active game's folder when there is none and the game is installed.
@@ -443,5 +488,31 @@ mod tests {
         let loaded = Settings::parse(&saved).unwrap();
         assert_eq!(loaded.auto_install.get("cyberpunk2077"), Some(&AutoInstallMode::ReplaceUpdates));
         assert_eq!(loaded.auto_install.get("stardewvalley"), Some(&AutoInstallMode::NewOnly));
+    }
+
+    #[test]
+    fn backup_settings_default_and_persist_per_game() {
+        let mut s = Settings::defaults(Path::new("data"));
+        assert_eq!(
+            s.backup_settings(),
+            BackupSettings { auto_before_update: true, auto_scope: BackupScope::Full, auto_keep: 3 }
+        );
+        assert_eq!(backups_dir(Path::new("d"), "cyberpunk2077"), Path::new("d/backups/cyberpunk2077"));
+        assert_eq!(backups_dir(Path::new("d"), "witcher3"), Path::new("d/backups/witcher3"));
+
+        s.backup.insert(
+            "cyberpunk2077".into(),
+            BackupSettings { auto_before_update: false, auto_scope: BackupScope::UserAndConfig, auto_keep: 5 },
+        );
+        assert!(!s.backup_settings().auto_before_update);
+        assert_eq!(s.backup_settings().auto_scope, BackupScope::UserAndConfig);
+        assert_eq!(s.backup_settings().auto_keep, 5);
+
+        s.select_game("witcher3");
+        assert_eq!(s.backup_settings(), BackupSettings::default());
+
+        let saved = serde_json::to_string(&s).unwrap();
+        let loaded = Settings::parse(&saved).unwrap();
+        assert_eq!(loaded.backup.get("cyberpunk2077").unwrap().auto_keep, 5);
     }
 }

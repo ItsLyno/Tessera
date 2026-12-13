@@ -131,6 +131,7 @@ pub struct Status {
     game_started: Option<u64>,
     mo2_running: bool,
     updating: bool,
+    backing_up: bool,
     /// The patch of the player's `Cyberpunk2077.exe`.
     game_patch: Option<String>,
     /// The installed build was made for another patch.
@@ -162,6 +163,7 @@ pub async fn get_status(app: AppHandle) -> CmdResult<Status> {
     let settings = state.settings.lock().unwrap().clone();
     let game = state.game();
     let updating = state.update.lock().unwrap().is_some();
+    let backing_up = state.backup.lock().unwrap().is_some();
     let (status, game_running) = tauri::async_runtime::spawn_blocking(move || {
         let inst = Instance::new(&settings.instance_dir);
         let cache = crate::cache::disk();
@@ -198,6 +200,7 @@ pub async fn get_status(app: AppHandle) -> CmdResult<Status> {
             game_running,
             mo2_running,
             updating,
+            backing_up,
         };
         (status, game_running)
     })
@@ -643,7 +646,10 @@ pub fn start_update(app: AppHandle) -> CmdResult<()> {
     if state.verify.lock().unwrap().is_some() {
         return Err("Дождитесь окончания проверки файлов".into());
     }
-    spawn_update(app, manifest, settings, |_| Ok(()))
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
+    }
+    spawn_update(app, manifest, settings, Some(lyno_core::backup::BackupTrigger::AutoUpdate), |_| Ok(()))
 }
 
 /// Earlier released builds a player can switch to, newest first, without the
@@ -679,6 +685,9 @@ pub async fn switch_build(app: AppHandle, commit: String) -> CmdResult<()> {
     if app.state::<AppState>().verify.lock().unwrap().is_some() {
         return Err("Дождитесь окончания проверки файлов".into());
     }
+    if app.state::<AppState>().backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
+    }
     let repo = build_repo(&app.state::<AppState>())?;
     let text = tauri::async_runtime::spawn_blocking(move || GitHub::new(&repo, "").manifest_at(&commit, lyno_core::release::Channel::Release))
         .await
@@ -686,7 +695,7 @@ pub async fn switch_build(app: AppHandle, commit: String) -> CmdResult<()> {
         .map_err(|e| format!("Не удалось загрузить эту версию: {e}"))?;
     let manifest = Manifest::from_json(&text).map_err(|e| format!("Эту версию лаунчер прочитать не может: {e}"))?;
     log::info!("player switches to build {}", manifest.build_version);
-    spawn_update(app, manifest, settings, |_| Ok(()))
+    spawn_update(app, manifest, settings, Some(lyno_core::backup::BackupTrigger::AutoSwitch), |_| Ok(()))
 }
 
 /// Installs `manifest` in the background; `done` runs after a successful
@@ -696,9 +705,13 @@ pub(crate) fn spawn_update(
     app: AppHandle,
     manifest: Manifest,
     settings: Settings,
+    auto_backup: Option<lyno_core::backup::BackupTrigger>,
     done: impl FnOnce(&Instance) -> lyno_core::Result<()> + Send + 'static,
 ) -> CmdResult<()> {
     let state = app.state::<AppState>();
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
+    }
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut slot = state.update.lock().unwrap();
@@ -710,7 +723,7 @@ pub(crate) fn spawn_update(
 
     std::thread::spawn(move || {
         log::info!("update to build {} started", manifest.build_version);
-        let result = run_update(&app, &manifest, &settings, &cancel).and_then(|()| done(&Instance::new(&settings.instance_dir)));
+        let result = run_update(&app, &manifest, &settings, auto_backup, &cancel).and_then(|()| done(&Instance::new(&settings.instance_dir)));
         *app.state::<AppState>().update.lock().unwrap() = None;
         let finished = match result {
             Ok(()) => {
@@ -737,10 +750,15 @@ pub(crate) fn spawn_update(
     Ok(())
 }
 
-fn run_update(app: &AppHandle, manifest: &Manifest, settings: &Settings, cancel: &AtomicBool) -> lyno_core::Result<()> {
+fn run_update(
+    app: &AppHandle,
+    manifest: &Manifest,
+    settings: &Settings,
+    auto_backup: Option<lyno_core::backup::BackupTrigger>,
+    cancel: &AtomicBool,
+) -> lyno_core::Result<()> {
     let inst = Instance::new(&settings.instance_dir);
     let current = ModList::load(&inst.modlist_path(&manifest.profile)).unwrap_or_default();
-    // The author goes back to an older build: a build mod they deleted comes back with it.
     let state = match settings.author_mode {
         true => State::load(&install::state_path(&inst))?,
         false => install::load_state(&inst, manifest, &current)?,
@@ -751,6 +769,29 @@ fn run_update(app: &AppHandle, manifest: &Manifest, settings: &Settings, cancel:
         None => "Перед установкой сборки".to_owned(),
     };
     snapshot(&inst, &manifest.profile, &label, false);
+    if let Some(trigger) = auto_backup {
+        let game = app.state::<AppState>().game();
+        if let Ok(store) = crate::backup::store_for(app, &game.id) {
+            let mut last_emit = std::time::Instant::now() - std::time::Duration::from_secs(1);
+            crate::backup::run_auto_backup_if_needed(
+                &store,
+                &inst,
+                game,
+                settings,
+                state.build_version.as_deref(),
+                &manifest.build_version,
+                trigger,
+                cancel,
+                &mut |event| {
+                    let is_bytes = matches!(event, install::Event::Bytes { .. });
+                    if !is_bytes || last_emit.elapsed().as_millis() >= 100 {
+                        last_emit = std::time::Instant::now();
+                        let _ = app.emit("update-progress", event);
+                    }
+                },
+            )?;
+        }
+    }
     // The author's list is the build: going to another one switches its mods as that build has them.
     // Saved, since the installer reads the list again after renaming a folder of theirs.
     let current = match settings.author_mode {
@@ -816,6 +857,9 @@ pub async fn verify_build(app: AppHandle) -> CmdResult<Option<verify::Report>> {
         }
         if state.author_job.lock().unwrap().is_some() {
             return Err(AUTHOR_JOB_RUNNING.into());
+        }
+        if state.backup.lock().unwrap().is_some() {
+            return Err(crate::backup::BACKUP_RUNNING.into());
         }
         let mut slot = state.verify.lock().unwrap();
         if slot.is_some() {
@@ -913,6 +957,9 @@ const AUTHOR_MODE_NO_UPDATE: &str =
 pub fn set_mod_enabled(state: TauriState<'_, AppState>, id: String, enabled: bool) -> CmdResult<()> {
     if state.update.lock().unwrap().is_some() {
         return Err("Дождитесь окончания обновления сборки".into());
+    }
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
     }
     if running_processes(&state) != (false, false) {
         return Err("Закройте игру и Mod Organizer 2, чтобы включать и выключать моды".into());
@@ -1092,6 +1139,9 @@ pub async fn set_mods_enabled(app: AppHandle, changes: Vec<ModSwitch>) -> CmdRes
     if state.update.lock().unwrap().is_some() {
         return Err("Дождитесь окончания обновления сборки".into());
     }
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
+    }
     let settings = state.settings.lock().unwrap().clone();
     let cached_manifest = state.manifest.lock().unwrap().clone();
     let game_proc = state.game().detect.process_name().to_owned();
@@ -1151,6 +1201,9 @@ pub async fn set_mods_enabled(app: AppHandle, changes: Vec<ModSwitch>) -> CmdRes
 pub fn set_user_mod_enabled(state: TauriState<'_, AppState>, folder: String, enabled: bool) -> CmdResult<()> {
     if state.update.lock().unwrap().is_some() {
         return Err("Дождитесь окончания обновления сборки".into());
+    }
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
     }
     if running_processes(&state) != (false, false) {
         return Err("Закройте игру и Mod Organizer 2, чтобы включать и выключать моды".into());
@@ -1212,6 +1265,9 @@ fn own_mod(state: &AppState, folder: &str) -> CmdResult<Instance> {
 fn editable(state: &AppState) -> CmdResult<Instance> {
     if state.update.lock().unwrap().is_some() {
         return Err("Дождитесь окончания обновления сборки".into());
+    }
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
     }
     if running_processes(state) != (false, false) {
         return Err("Закройте игру и Mod Organizer 2, чтобы менять моды".into());
@@ -1557,6 +1613,9 @@ pub async fn move_user_mods(app: AppHandle, folders: Vec<String>, after: Option<
     if state.update.lock().unwrap().is_some() {
         return Err("Дождитесь окончания обновления сборки".into());
     }
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
+    }
     let settings = state.settings.lock().unwrap().clone();
     let game_proc = state.game().detect.process_name().to_owned();
     tauri::async_runtime::spawn_blocking(move || {
@@ -1739,6 +1798,7 @@ pub enum Folder {
     Overwrite,
     /// Game plugins: a folder each, with its `game.toml`.
     Plugins,
+    Backups,
 }
 
 /// Opens one picture to the webview's asset protocol (its scope is empty otherwise): the player's background.
@@ -1771,6 +1831,11 @@ pub fn open_folder(app: AppHandle, folder: Folder) -> CmdResult<()> {
         Folder::Overwrite => Instance::new(&settings.instance_dir).overwrite_dir(),
         Folder::Plugins => {
             let dir = plugins_dir(&app)?;
+            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            dir
+        }
+        Folder::Backups => {
+            let dir = crate::backup::store_for(&app, &settings.active_game)?.root().to_path_buf();
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             dir
         }
@@ -1807,6 +1872,9 @@ fn switch_coop(state: &AppState, active: bool) -> CmdResult<()> {
     if state.update.lock().unwrap().is_some() {
         return Err("Дождитесь окончания обновления сборки".into());
     }
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
+    }
     if running_processes(state) != (false, false) {
         return Err("Закройте игру и Mod Organizer 2, чтобы переключить профиль".into());
     }
@@ -1831,6 +1899,9 @@ fn launch(state: &AppState, executable: Option<String>, benchmark: Option<&str>)
     let settings = state.settings.lock().unwrap().clone();
     if state.author_job.lock().unwrap().is_some() {
         return Err(AUTHOR_JOB_RUNNING.into());
+    }
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
     }
     let game = state.game();
     if executable.is_none() && running_processes(state).0 {
@@ -1926,6 +1997,9 @@ pub fn open_mo2(state: TauriState<'_, AppState>) -> CmdResult<()> {
     let settings = state.settings.lock().unwrap().clone();
     if state.author_job.lock().unwrap().is_some() {
         return Err(AUTHOR_JOB_RUNNING.into());
+    }
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
     }
     let inst = Instance::new(&settings.instance_dir);
     spawn_mo2(&inst, &mo2::open_args(&profile(&inst)))
@@ -2636,6 +2710,9 @@ pub async fn install_launcher_update(app: AppHandle) -> CmdResult<()> {
     let state = app.state::<AppState>();
     if state.update.lock().unwrap().is_some() {
         return Err("Дождитесь окончания обновления сборки".into());
+    }
+    if state.backup.lock().unwrap().is_some() {
+        return Err(crate::backup::BACKUP_RUNNING.into());
     }
     let update = state.launcher_update.lock().unwrap().clone().ok_or("Обновление лаунчера не найдено")?;
     log::info!("installing launcher {}", update.version);

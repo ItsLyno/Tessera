@@ -227,7 +227,7 @@ pub async fn author_revert(app: AppHandle, commit: String, beta: bool, edited: V
     log::info!("author goes back from build {} to {}, edited mods: {edited:?}", published.build_version, manifest.build_version);
     lyno_core::install::mark_for_reset(&Instance::new(&settings.instance_dir), &edited).map_err(err)?;
     let (to, from) = (manifest.build_version.clone(), published.build_version);
-    crate::commands::spawn_update(app, manifest, settings, move |inst| {
+    crate::commands::spawn_update(app, manifest, settings, None, move |inst| {
         let path = revert_marker(inst);
         if to == from {
             let _ = std::fs::remove_file(&path);
