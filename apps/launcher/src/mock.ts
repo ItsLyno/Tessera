@@ -26,6 +26,10 @@ import type {
   UpdatesView,
   Pending,
   Versions,
+  BisectCheck,
+  BisectOutcome,
+  BisectStatus,
+  BisectVerdict,
   BisectView,
   HistoryRow,
   Conflicts,
@@ -230,16 +234,80 @@ const secrets = { github: false, nexus: false };
 const publishedBuilds = ["1.4.0", "1.3.9", "1.3.8"].map((version, i) => ({ version, commit: `c${i}`, beta: false }));
 let revertedFrom: string | null = null;
 let built: BuiltRelease | null = null;
-let bisect: { suspects: string[]; past: string[][] } | null = null;
-const bisectView = (b: { suspects: string[]; past: string[][] }): BisectView => ({
-  total: 23,
-  suspects: b.suspects.length,
-  enabled: b.suspects.slice(0, Math.floor(b.suspects.length / 2)),
-  step: b.past.length + 1,
-  stepsLeft: Math.ceil(Math.log2(b.suspects.length)),
-  culprit: b.suspects.length === 1 ? b.suspects[0] : null,
-  canBack: b.past.length > 0,
-});
+type MockBisect = {
+  benchmark: boolean;
+  kept: string[];
+  suspects: string[];
+  full: boolean;
+  lo: number | null;
+  hi: number;
+  skipped: number[];
+  outcome: BisectOutcome | null;
+  fps: BisectView["fps"];
+  runAt: number | null;
+};
+let bisect: (MockBisect & { past: MockBisect[] }) | null = null;
+const MOCK_CULPRIT = "Mod 7";
+const bisectTest = (b: MockBisect): [BisectCheck, number] | null => {
+  if (b.outcome) return null;
+  if (!b.full) return ["full", b.suspects.length];
+  if (b.lo === null) return [b.kept.length ? "verify" : "control", 0];
+  const mid = Math.floor((b.lo + b.hi) / 2);
+  const free = Array.from({ length: b.hi - b.lo - 1 }, (_, i) => b.lo! + 1 + i).filter((k) => !b.skipped.includes(k));
+  free.sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid));
+  return free.length ? ["split", free[0]] : null;
+};
+const bisectEnabled = (b: MockBisect) => {
+  const t = bisectTest(b);
+  return t ? [...b.kept, ...b.suspects.slice(0, t[1])] : [];
+};
+const bisectSettle = (b: MockBisect) => {
+  while (!b.outcome && b.full && b.lo !== null) {
+    if (b.hi <= b.lo) b.outcome = { kind: "unclear", mods: [...b.kept, ...b.suspects] };
+    else if (b.hi === b.lo + 1) {
+      b.kept = [...b.kept, b.suspects[b.lo]];
+      b.suspects = b.suspects.slice(0, b.lo);
+      b.hi = b.suspects.length;
+      b.lo = null;
+      b.skipped = [];
+    } else if (!bisectTest(b)) b.outcome = { kind: "unclear", mods: [...b.kept, ...b.suspects.slice(b.lo, b.hi)] };
+    else return;
+  }
+};
+const bisectAnswerMock = (verdict: BisectVerdict) => {
+  if (!bisect) throw new Error("Поиск сломанного мода не идёт");
+  const t = bisectTest(bisect);
+  if (!t || (verdict === "skip" && t[0] !== "split")) return;
+  const { past, ...now } = bisect;
+  bisect = { ...structuredClone(now), past: [...past, structuredClone(now)] };
+  const b = bisect;
+  if (t[0] === "full") verdict === "bug" ? (b.full = true) : (b.outcome = { kind: "clear" });
+  else if (t[0] !== "split") verdict === "bug" ? (b.outcome = b.kept.length ? { kind: "found", mods: b.kept } : { kind: "notMods" }) : (b.lo = 0);
+  else if (verdict === "bug") b.hi = t[1];
+  else if (verdict === "clean") b.lo = t[1];
+  else b.skipped.push(t[1]);
+  bisectSettle(b);
+};
+const bisectView = (b: MockBisect & { past: MockBisect[] }): BisectView => {
+  const t = bisectTest(b);
+  const steps = (n: number) => (n > 1 ? Math.ceil(Math.log2(n)) : 0);
+  return {
+    total: 23,
+    suspects: b.hi - Math.min(b.lo ?? 0, b.hi),
+    kept: b.kept,
+    enabled: bisectEnabled(b),
+    check: t?.[0] ?? null,
+    step: b.past.length + 1,
+    stepsLeft: b.outcome ? 0 : Number(!b.full) + Number(b.lo === null) + (b.hi > (b.lo ?? 0) ? steps(b.hi - (b.lo ?? 0)) + 1 : 0),
+    outcome: b.outcome,
+    off: [],
+    canBack: b.past.length > 0,
+    benchmark: b.benchmark,
+    fps: b.fps,
+    running: b.runAt !== null,
+    ready: b.runAt !== null && Date.now() - b.runAt > 6000,
+  };
+};
 let author: ((e: AuthorEvent) => void) | null = null;
 let authorCancelled = false;
 
@@ -874,28 +942,52 @@ export const mock = {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
     await delay(300);
   },
-  bisectStatus: async (): Promise<BisectView | null> => bisect && bisectView(bisect),
-  bisectStart: async (): Promise<BisectView> => {
+  bisectStatus: async (): Promise<BisectStatus> => ({
+    session: bisect && bisectView(bisect),
+    benchmark: true,
+    candidates: bisect ? [] : Array.from({ length: 23 }, (_, i) => `Mod ${i + 1}`),
+  }),
+  bisectStart: async (benchmark: boolean, keep: string[]): Promise<BisectView> => {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
-    bisect = { suspects: Array.from({ length: 23 }, (_, i) => `Mod ${i + 1}`), past: [] };
+    const suspects = Array.from({ length: 23 }, (_, i) => `Mod ${i + 1}`).filter((m) => !keep.includes(m));
+    bisect = { benchmark, kept: [], suspects, full: !benchmark, lo: null, hi: suspects.length, skipped: [], outcome: null, fps: { full: null, clean: null, last: null }, runAt: null, past: [] };
     return bisectView(bisect);
   },
-  bisectAnswer: async (bug: boolean): Promise<BisectView> => {
-    if (!bisect) throw new Error("Поиск сломанного мода не идёт");
-    const half = Math.floor(bisect.suspects.length / 2);
-    bisect.past.push(bisect.suspects);
-    bisect.suspects = bug ? bisect.suspects.slice(0, half) : bisect.suspects.slice(half);
-    return bisectView(bisect);
+  bisectAnswer: async (verdict: BisectVerdict): Promise<BisectView> => {
+    bisectAnswerMock(verdict);
+    return bisectView(bisect!);
   },
   bisectBack: async (): Promise<BisectView> => {
     if (!bisect) throw new Error("Поиск сломанного мода не идёт");
-    bisect.suspects = bisect.past.pop() ?? bisect.suspects;
+    const prev = bisect.past.at(-1);
+    if (prev) bisect = { ...prev, runAt: null, past: bisect.past.slice(0, -1) };
     return bisectView(bisect);
   },
-  bisectFinish: async (disableCulprit: boolean): Promise<string[]> => {
-    const culprit = bisect?.suspects.length === 1 ? bisect.suspects[0] : null;
+  bisectNextRound: async (): Promise<BisectView> => {
+    throw new Error("В демо второй круг не показывается");
+  },
+  bisectRunBenchmark: async () => {
+    if (!bisect) throw new Error("Поиск сломанного мода не идёт");
+    bisect.runAt = Date.now();
+    status = { ...status, gameRunning: true, gameStarted: Math.floor(Date.now() / 1000) };
+  },
+  bisectMeasure: async (): Promise<BisectView> => {
+    if (!bisect?.runAt) throw new Error("Результата бенчмарка нет");
+    const t = bisectTest(bisect);
+    const fps = bisectEnabled(bisect).includes(MOCK_CULPRIT) ? 41.5 : 71.8;
+    const seen = { ...bisect.fps, last: fps };
+    if (t?.[0] === "full") seen.full = fps;
+    if (t?.[0] === "control" && seen.clean === null) seen.clean = fps;
+    const slow = seen.full !== null && seen.clean !== null && fps < (seen.full + seen.clean) / 2;
+    bisect.runAt = null;
+    bisectAnswerMock(t?.[0] === "full" || slow ? "bug" : "clean");
+    bisect.fps = seen;
+    return bisectView(bisect);
+  },
+  bisectFinish: async (disable: boolean): Promise<string[]> => {
+    const found = bisect?.outcome?.kind === "found" ? bisect.outcome.mods : [];
     bisect = null;
-    return disableCulprit && culprit ? [culprit] : [];
+    return disable ? found : [];
   },
   modConflicts: async (): Promise<Conflicts> => {
     await delay(400);

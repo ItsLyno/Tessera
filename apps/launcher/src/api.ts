@@ -181,14 +181,35 @@ export interface HistoryRow {
   blocked: string | null;
 }
 
+export type BisectCheck = "full" | "control" | "split" | "verify";
+export type BisectVerdict = "bug" | "clean" | "skip";
+export type BisectOutcome =
+  | { kind: "found"; mods: string[] }
+  | { kind: "notMods" }
+  | { kind: "clear" }
+  | { kind: "unclear"; mods: string[] };
+
 export interface BisectView {
   total: number;
   suspects: number;
+  kept: string[];
   enabled: string[];
+  check: BisectCheck | null;
   step: number;
   stepsLeft: number;
-  culprit: string | null;
+  outcome: BisectOutcome | null;
+  off: string[];
   canBack: boolean;
+  benchmark: boolean;
+  fps: { full: number | null; clean: number | null; last: number | null };
+  running: boolean;
+  ready: boolean;
+}
+
+export interface BisectStatus {
+  session: BisectView | null;
+  benchmark: boolean;
+  candidates: string[];
 }
 
 export interface ChangelogEntry {
@@ -903,11 +924,14 @@ export const api = !import.meta.env.DEV || isTauri()
       modlistHistory: () => invoke<HistoryRow[]>("modlist_history"),
       /** Order and on/off of the snapshot back into the profile's list; needs MO2 closed. */
       modlistRestore: (id: number) => invoke<void>("modlist_restore", { id }),
-      bisectStatus: () => invoke<BisectView | null>("bisect_status"),
-      bisectStart: () => invoke<BisectView>("bisect_start"),
-      bisectAnswer: (bug: boolean) => invoke<BisectView>("bisect_answer", { bug }),
+      bisectStatus: () => invoke<BisectStatus>("bisect_status"),
+      bisectStart: (benchmark: boolean, keep: string[]) => invoke<BisectView>("bisect_start", { benchmark, keep }),
+      bisectAnswer: (verdict: BisectVerdict) => invoke<BisectView>("bisect_answer", { verdict }),
       bisectBack: () => invoke<BisectView>("bisect_back"),
-      bisectFinish: (disableCulprit: boolean) => invoke<string[]>("bisect_finish", { disableCulprit }),
+      bisectNextRound: () => invoke<BisectView>("bisect_next_round"),
+      bisectRunBenchmark: () => invoke<void>("bisect_run_benchmark"),
+      bisectMeasure: () => invoke<BisectView>("bisect_measure"),
+      bisectFinish: (disable: boolean) => invoke<string[]>("bisect_finish", { disable }),
       /** Another of MO2's executables, by title. */
       launchExecutable: (executable: string) => invoke<void>("launch_game", { executable }),
       /** MO2's executables besides the game the play button starts. */
