@@ -8,6 +8,12 @@ import type {
   CatalogQuery,
   ArchiveTarget,
   AuthorMetadata,
+  BackupEvent,
+  BackupFinished,
+  BackupList,
+  BackupScope,
+  BackupSummary,
+  GcReport,
   MetadataRow,
   AuthorEvent,
   BuildInfo,
@@ -157,6 +163,7 @@ let settings: Settings = {
   updateCheckHours: 6,
   beta: false,
   autoInstall: {},
+  backup: {},
 };
 
 const AUTHOR_MODE_NO_UPDATE =
@@ -188,6 +195,7 @@ let status: Status = {
   coopAvailable: true,
   coopActive: false,
   updating: false,
+  backingUp: false,
 };
 
 let build: BuildInfo = {
@@ -228,6 +236,28 @@ let progress: ((e: UpdateEvent) => void) | null = null;
 let finished: ((f: UpdateFinished) => void) | null = null;
 let cancelled = false;
 let verifyProgress: ((e: UpdateEvent) => void) | null = null;
+let backupProgress: ((e: BackupEvent) => void) | null = null;
+let backupFinished: ((f: BackupFinished) => void) | null = null;
+let backupCancelled = false;
+let backupsByGame: Record<string, BackupSummary[]> = {
+  cyberpunk2077: [
+    {
+      id: Date.now() - 3 * 3_600_000,
+      name: "Автобекап перед обновлением до 2.4.0",
+      game: "cyberpunk2077",
+      instanceName: "LYNO//HARDWIRED",
+      instanceDir: "C:\\Users\\V\\AppData\\Local\\dev.lyno.hardwired\\instance",
+      buildVersion: "2.3.0",
+      scope: "full",
+      trigger: "autoUpdate",
+      createdAt: Date.now() - 3 * 3_600_000,
+      totalFiles: 1420,
+      totalBytes: 18 * GB,
+      storedBytes: 18 * GB,
+      modsCount: 164,
+    },
+  ],
+};
 let verifyCancelled = false;
 
 const secrets = { github: false, nexus: false };
@@ -942,6 +972,95 @@ export const mock = {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
     await delay(300);
   },
+  backupList: async (): Promise<BackupList> => {
+    const list = backupsByGame[settings.activeGame] ?? [];
+    const storeBytes = list.reduce((sum, b) => sum + b.storedBytes, 0);
+    return {
+      backups: list,
+      storeBytes,
+      storeDir: `C:\\Users\\V\\AppData\\Local\\dev.lyno.hardwired\\backups\\${settings.activeGame}`,
+    };
+  },
+  backupCreate: async (name: string | null, scope: BackupScope) => {
+    if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2 перед созданием бекапа");
+    backupCancelled = false;
+    status = { ...status, backingUp: true };
+    const total = scope === "configOnly" ? 12 * MB : scope === "userAndConfig" ? 800 * MB : 18 * GB;
+    backupProgress?.({ kind: "step", index: 1, total: 3, label: "Сканирование файлов" });
+    await delay(100);
+    backupProgress?.({ kind: "step", index: 2, total: 3, label: "Сохранение файлов" });
+    for (let i = 1; i <= 4; i++) {
+      if (backupCancelled) {
+        status = { ...status, backingUp: false };
+        backupFinished?.({ ok: false, action: "create", error: null });
+        return;
+      }
+      await delay(80);
+      backupProgress?.({ kind: "bytes", done: (total * i) / 4, total });
+    }
+    const now = Date.now();
+    const list = backupsByGame[settings.activeGame] ?? [];
+    const active = settings.instances.find((i) => i.dir === settings.instanceDir);
+    const created: BackupSummary = {
+      id: now,
+      name: name?.trim() || `${active?.name ?? settings.activeGame} (ручной)`,
+      game: settings.activeGame,
+      instanceName: active?.name ?? settings.activeGame,
+      instanceDir: settings.instanceDir,
+      buildVersion: status.installedVersion,
+      scope,
+      trigger: "manual",
+      createdAt: now,
+      totalFiles: scope === "configOnly" ? 42 : 1420,
+      totalBytes: total,
+      storedBytes: list.length === 0 ? total : Math.round(total * 0.05),
+      modsCount: scope === "configOnly" ? 0 : scope === "userAndConfig" ? 12 : 164,
+    };
+    backupsByGame = { ...backupsByGame, [settings.activeGame]: [created, ...list] };
+    status = { ...status, backingUp: false };
+    backupProgress?.({ kind: "done" });
+    backupFinished?.({ ok: true, action: "create", error: null });
+  },
+  backupRestore: async (_id: number, backupBefore: boolean) => {
+    if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2 перед восстановлением бекапа");
+    backupCancelled = false;
+    status = { ...status, backingUp: true };
+    if (backupBefore) {
+      const now = Date.now();
+      const list = backupsByGame[settings.activeGame] ?? [];
+      const active = settings.instances.find((i) => i.dir === settings.instanceDir);
+      const safety: BackupSummary = {
+        id: now,
+        name: "Перед восстановлением бекапа",
+        game: settings.activeGame,
+        instanceName: active?.name ?? settings.activeGame,
+        instanceDir: settings.instanceDir,
+        buildVersion: status.installedVersion,
+        scope: "full",
+        trigger: "autoBeforeRestore",
+        createdAt: now,
+        totalFiles: 1420,
+        totalBytes: 18 * GB,
+        storedBytes: 300 * MB,
+        modsCount: 164,
+      };
+      backupsByGame = { ...backupsByGame, [settings.activeGame]: [safety, ...list] };
+    }
+    backupProgress?.({ kind: "step", index: 2, total: 3, label: "Восстановление файлов" });
+    await delay(200);
+    status = { ...status, backingUp: false };
+    backupProgress?.({ kind: "done" });
+    backupFinished?.({ ok: true, action: "restore", error: null });
+  },
+  backupDelete: async (id: number): Promise<GcReport> => {
+    const list = backupsByGame[settings.activeGame] ?? [];
+    const target = list.find((b) => b.id === id);
+    backupsByGame = { ...backupsByGame, [settings.activeGame]: list.filter((b) => b.id !== id) };
+    return { removedBlobs: target ? 4 : 0, freedBytes: target?.storedBytes ?? 0 };
+  },
+  backupCancel: async () => {
+    backupCancelled = true;
+  },
   bisectStatus: async (): Promise<BisectStatus> => ({
     session: bisect && bisectView(bisect),
     benchmark: true,
@@ -1464,6 +1583,15 @@ export const mock = {
     verifyProgress = mine;
     return () => {
       if (verifyProgress === mine) verifyProgress = null;
+    };
+  },
+  onBackup: async (p: (e: BackupEvent) => void, f: (r: BackupFinished) => void) => {
+    const [mineP, mineF] = [(e: BackupEvent) => p(e), (r: BackupFinished) => f(r)];
+    backupProgress = mineP;
+    backupFinished = mineF;
+    return () => {
+      if (backupProgress === mineP) backupProgress = null;
+      if (backupFinished === mineF) backupFinished = null;
     };
   },
   onUpdate: async (p: (e: UpdateEvent) => void, f: (r: UpdateFinished) => void) => {

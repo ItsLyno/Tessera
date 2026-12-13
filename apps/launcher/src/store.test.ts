@@ -71,6 +71,7 @@ describe("refreshLocalMods", () => {
       gameStarted: null,
       mo2Running: false,
       updating: false,
+      backingUp: false,
       gamePatch: "2.2",
       gameMismatch: null,
       coopAvailable: false,
@@ -92,5 +93,52 @@ describe("refreshLocalMods", () => {
     unsub();
 
     expect(updates).toBe(0);
+  });
+
+  it("reloads backups and local mods after backup restore finishes", async () => {
+    const backupsSpy = vi.spyOn(api, "backupList").mockResolvedValue({
+      backups: [],
+      storeBytes: 0,
+      storeDir: "/backups/cyberpunk2077",
+    });
+    const statusSpy = vi.spyOn(api, "getStatus").mockResolvedValue({
+      mo2Installed: true,
+      gameDir: "/game",
+      gameFound: true,
+      installedVersion: "2.0",
+      modsTotal: 10,
+      modsEnabled: 10,
+      gameRunning: false,
+      gameStarted: null,
+      mo2Running: false,
+      updating: false,
+      backingUp: false,
+      gamePatch: null,
+      gameMismatch: null,
+      coopAvailable: false,
+      coopActive: false,
+    });
+    vi.spyOn(api, "getSettings").mockResolvedValue({
+      activeGame: "cyberpunk2077",
+      instanceDir: "/inst",
+      instances: [{ name: "LYNO", dir: "/inst", game: "cyberpunk2077", build: true }],
+      authorMode: false,
+    } as never);
+    vi.spyOn(api, "profiles").mockResolvedValue([]);
+    const localBuildSpy = vi.spyOn(api, "localBuild").mockResolvedValue(null);
+    const fetchBuildSpy = vi.spyOn(api, "fetchBuild").mockResolvedValue(null);
+    vi.spyOn(api, "userMods").mockResolvedValue([]);
+    vi.spyOn(api, "overwriteInfo").mockResolvedValue({ files: 0, size: 0 });
+
+    useApp.setState({ backupProgress: { step: null, bytes: null, retry: null }, backupAction: "restore" });
+    useApp.getState().onBackupFinished({ ok: true, action: "restore", error: null });
+
+    await Promise.resolve();
+    expect(useApp.getState().backupProgress).toBeNull();
+    expect(useApp.getState().notice).toBe("Бекап восстановлен");
+    expect(backupsSpy).toHaveBeenCalledTimes(1);
+    expect(statusSpy).toHaveBeenCalledTimes(1);
+    expect(localBuildSpy).toHaveBeenCalledTimes(1);
+    expect(fetchBuildSpy).toHaveBeenCalledTimes(1);
   });
 });

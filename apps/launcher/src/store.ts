@@ -4,6 +4,10 @@ import {
   type ArchiveTarget,
   type AuthorEvent,
   type AuthorJob,
+  type BackupEvent,
+  type BackupFinished,
+  type BackupList,
+  type BackupScope,
   type BuildInfo,
   type BuiltRelease,
   type DownloadItem,
@@ -27,7 +31,7 @@ import {
 } from "./api";
 
 export type Page = "mods" | "catalog" | "release";
-export type SettingsTab = "game" | "games" | "background" | "updates" | "nexus" | "tools";
+export type SettingsTab = "game" | "backups" | "games" | "background" | "updates" | "nexus" | "tools";
 
 export interface Progress {
   step: { index: number; total: number; label: string } | null;
@@ -57,6 +61,9 @@ interface AppStore {
   build: BuildInfo | null;
   buildError: string | null;
   progress: Progress | null;
+  backups: BackupList | null;
+  backupProgress: Progress | null;
+  backupAction: "create" | "restore" | null;
   /** Integrity check in progress; kept here so it survives switching pages. */
   verifyProgress: Progress | null;
   verifyReport: VerifyReport | null;
@@ -131,6 +138,12 @@ interface AppStore {
   onUpdateEvent: (e: UpdateEvent) => void;
   onVerifyEvent: (e: UpdateEvent) => void;
   onUpdateFinished: (ok: boolean, error: string | null) => void;
+  refreshBackups: () => Promise<void>;
+  startBackupCreate: (name: string | null, scope: BackupScope) => Promise<void>;
+  startBackupRestore: (id: number, backupBefore: boolean) => Promise<void>;
+  deleteBackup: (id: number) => Promise<void>;
+  onBackupEvent: (e: BackupEvent) => void;
+  onBackupFinished: (f: BackupFinished) => void;
   run: (action: () => Promise<void>) => Promise<void>;
   checkLauncherUpdate: () => Promise<void>;
   refreshBuilt: () => Promise<void>;
@@ -209,6 +222,9 @@ export const useApp = create<AppStore>((set, get) => ({
   build: null,
   buildError: null,
   progress: null,
+  backups: null,
+  backupProgress: null,
+  backupAction: null,
   verifyProgress: null,
   verifyReport: null,
   error: null,
@@ -419,6 +435,59 @@ export const useApp = create<AppStore>((set, get) => ({
     else void get().refreshUserMods();
     void get().refreshStatus();
     void get().refreshRequires();
+    if (ok) void get().refreshBackups();
+  },
+  refreshBackups: async () => {
+    try {
+      set({ backups: await api.backupList() });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+  startBackupCreate: async (name, scope) => {
+    set({ backupProgress: noProgress, backupAction: "create", error: null });
+    try {
+      await api.backupCreate(name, scope);
+      await get().refreshStatus();
+    } catch (e) {
+      set({ backupProgress: null, backupAction: null, error: String(e) });
+    }
+  },
+  startBackupRestore: async (id, backupBefore) => {
+    set({ backupProgress: noProgress, backupAction: "restore", error: null });
+    try {
+      await api.backupRestore(id, backupBefore);
+      await get().refreshStatus();
+    } catch (e) {
+      set({ backupProgress: null, backupAction: null, error: String(e) });
+    }
+  },
+  deleteBackup: async (id) => {
+    try {
+      await api.backupDelete(id);
+      await get().refreshBackups();
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+  onBackupEvent: (e) => {
+    const p = get().backupProgress ?? noProgress;
+    if (e.kind === "step") set({ backupProgress: { ...p, step: e } });
+    if (e.kind === "bytes") set({ backupProgress: { ...p, bytes: e } });
+  },
+  onBackupFinished: (f) => {
+    set({
+      backupProgress: null,
+      backupAction: null,
+      error: f.error,
+      notice: f.ok ? (f.action === "restore" ? "Бекап восстановлен" : "Бекап создан") : get().notice,
+    });
+    void get().refreshBackups();
+    void get().refreshStatus();
+    if (f.ok && f.action === "restore") {
+      void get().refreshLocalMods();
+      void get().refreshBuild();
+    }
   },
   run: async (action) => {
     try {
@@ -606,7 +675,7 @@ export const useApp = create<AppStore>((set, get) => ({
       set({ error: String(e) });
       return false;
     }
-    set({ build: null, buildError: null, verifyReport: null, nexusUpdates: null, requires: null });
+    set({ build: null, buildError: null, verifyReport: null, nexusUpdates: null, requires: null, backups: null });
     await get().refreshStatus();
     void get().refreshBuild();
     void get().refreshNexus();

@@ -1,5 +1,6 @@
 import {
   Anchor,
+  Archive,
   ArrowUp,
   ChevronRight,
   CircleArrowUp,
@@ -136,6 +137,8 @@ export function Mods() {
     buildError,
     status,
     progress,
+    backupProgress,
+    openSettings,
     setModEnabled,
     settings,
     nexus,
@@ -157,6 +160,8 @@ export function Mods() {
       buildError: s.buildError,
       status: s.status,
       progress: s.progress,
+      backupProgress: s.backupProgress,
+      openSettings: s.openSettings,
       setModEnabled: s.setModEnabled,
       settings: s.settings,
       nexus: s.nexus,
@@ -290,10 +295,12 @@ export function Mods() {
 
   const shown = useMemo(() => groups.reduce((n, g) => n + g.mods.length, 0), [groups]);
   const updateCount = nexusUpdate.size;
-  const locked = !!progress || !!status?.gameRunning || !!status?.mo2Running;
+  const locked = !!progress || !!backupProgress || !!status?.backingUp || !!status?.gameRunning || !!status?.mo2Running;
   const lockReason = progress
     ? "Дождитесь окончания обновления"
-    : "Закройте игру и Mod Organizer 2, чтобы включать и выключать моды";
+    : backupProgress || status?.backingUp
+      ? "Дождитесь окончания резервного копирования"
+      : "Закройте игру и Mod Organizer 2, чтобы включать и выключать моды";
   const author = !!settings?.authorMode;
 
   const buildTarget = useCallback(
@@ -916,6 +923,7 @@ export function Mods() {
               items={[
                 { label: "Перечитать с диска", hint: "F5", icon: RotateCw, disabled: reloading, onClick: () => void reload() },
                 { label: "История списка", icon: History, title: "Вернуть порядок и включённость модов, как было раньше", onClick: () => setHistory(true) },
+                { label: "Бекапы…", icon: Archive, title: "Снимки сборки, модов и настроек для этой игры", onClick: () => openSettings("backups") },
                 { label: "Найти сломанный мод", icon: SearchCheck, title: "Найти мод, из-за которого вылетает или ломается игра, выключая половину модов за шаг", onClick: () => setBisecting(true) },
                 { label: "Конфликты модов", icon: Layers, title: "Какие моды заменяют файлы и ресурсы друг друга и что попадает в игру", onClick: () => setAllConflicts(true) },
                 {

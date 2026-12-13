@@ -86,6 +86,8 @@ export default function App() {
       onUpdateFinished,
       onVerifyEvent,
       onAuthorEvent,
+      onBackupEvent,
+      onBackupFinished,
       refreshNexus,
       onNexusJob,
       refreshDownloads,
@@ -119,6 +121,7 @@ export default function App() {
     const unlisten = api.onUpdate(onUpdateEvent, (f) => onUpdateFinished(f.ok, f.error));
     const unlistenVerify = api.onVerifyProgress(onVerifyEvent);
     const unlistenAuthor = api.onAuthorEvent(onAuthorEvent);
+    const unlistenBackup = api.onBackup(onBackupEvent, onBackupFinished);
     const unlistenCovers = api.onCoversChanged(() => void useApp.getState().refreshGames());
     const unlistenNexus = api.onNexus({
       job: onNexusJob,
@@ -158,6 +161,7 @@ export default function App() {
       void unlisten.then((f) => f());
       void unlistenVerify.then((f) => f());
       void unlistenAuthor.then((f) => f());
+      void unlistenBackup.then((f) => f());
       void unlistenNexus.then((f) => f());
       void unlistenCovers.then((f) => f());
       void unlistenDrop.then((f) => f());

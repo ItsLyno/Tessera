@@ -1,4 +1,4 @@
-import { AppWindow, Check, ChevronDown, FileArchive, FolderOpen, Gamepad2, Globe, History, Image, Layers, Library, Loader2, Puzzle, RotateCw, Search, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { AppWindow, Archive, Check, ChevronDown, FileArchive, FolderOpen, Gamepad2, Globe, History, Image, Layers, Library, Loader2, Puzzle, RotateCw, Search, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { SegmentedItem, segmentedGroupClassName } from "../components/SegmentedControl";
 import {
@@ -14,6 +14,7 @@ import {
   type Settings as SettingsT,
 } from "../api";
 import { Button } from "../components/Button";
+import { Backups } from "../components/Backups";
 import { Changelog, noteLines, upcoming } from "../components/Changelog";
 import { Checkbox } from "../components/Checkbox";
 import { InstanceSetup } from "../components/InstanceSetup";
@@ -42,7 +43,7 @@ export function Settings() {
   if (!draft) return null;
 
   const editable = (s: SettingsT | null) =>
-    s && { ...s, activeGame: null, instanceDir: null, instances: null, updateCheckHours: null, beta: null, autoInstall: null };
+    s && { ...s, activeGame: null, instanceDir: null, instances: null, updateCheckHours: null, beta: null, autoInstall: null, backup: null };
   const dirty = JSON.stringify(editable(draft)) !== JSON.stringify(editable(settings));
   const isBuild = !!activeInstance(settings)?.build;
   const currentAutoInstall = settings ? autoInstallMode(settings) : "off";
@@ -89,7 +90,7 @@ export function Settings() {
     });
 
   const [, label] = SETTINGS_TABS.find(([id]) => id === tab)!;
-  const title = tab === "game" ? (game?.name ?? label) : label;
+  const title = tab === "game" ? (game?.name ?? label) : tab === "backups" && game ? `${label} · ${game.name}` : label;
   return (
     <Dialog onClose={closeSettings} label="Настройки" className="h-[min(780px,100%)] max-w-5xl flex-row">
       <SettingsNav />
@@ -152,7 +153,7 @@ export function Settings() {
           variant="primary"
           disabled={!dirty}
           onClick={async () => {
-            if (settings && (await saveSettings({ ...draft, updateCheckHours: settings.updateCheckHours, beta: settings.beta, autoInstall: settings.autoInstall }))) setSaved(true);
+            if (settings && (await saveSettings({ ...draft, updateCheckHours: settings.updateCheckHours, beta: settings.beta, autoInstall: settings.autoInstall, backup: settings.backup }))) setSaved(true);
           }}
         >
           Сохранить
@@ -215,6 +216,7 @@ export function Settings() {
       </section>
         </>
       )}
+      {tab === "backups" && <Backups />}
       {tab === "games" && <GamePlugins />}
       {tab === "background" && (
         <>
@@ -326,6 +328,7 @@ function SettingsNav() {
 
 export const SETTINGS_TABS: [SettingsTab, string, LucideIcon][] = [
   ["game", "Игра", Gamepad2],
+  ["backups", "Бекапы", Archive],
   ["games", "Игры", Library],
   ["background", "Фон", Image],
   ["updates", "Обновления", RotateCw],
@@ -684,6 +687,7 @@ const folders: [Folder, string][] = [
   ["saves", "Сохранения"],
   ["instance", "Mod Organizer 2"],
   ["game", "Игра"],
+  ["backups", "Бекапы"],
   ["logs", "Логи лаунчера"],
 ];
 

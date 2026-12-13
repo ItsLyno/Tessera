@@ -17,6 +17,21 @@ export interface InstanceEntry {
 
 export type AutoInstallMode = "off" | "newOnly" | "replaceUpdates";
 
+export type BackupScope = "full" | "userAndConfig" | "configOnly";
+export type BackupTrigger = "manual" | "autoUpdate" | "autoSwitch" | "autoBeforeRestore";
+
+export interface BackupSettings {
+  autoBeforeUpdate: boolean;
+  autoScope: BackupScope;
+  autoKeep: number;
+}
+
+export const DEFAULT_BACKUP_SETTINGS: BackupSettings = {
+  autoBeforeUpdate: true,
+  autoScope: "full",
+  autoKeep: 3,
+};
+
 export interface Settings {
   /** Id of the game the launcher shows. */
   activeGame: string;
@@ -39,6 +54,21 @@ export interface Settings {
   /** Follow the beta channel: builds arrive before they are released to everyone. */
   beta: boolean;
   autoInstall: Record<string, AutoInstallMode>;
+  backup?: Record<string, BackupSettings>;
+}
+
+export function backupSettings(s: Settings): BackupSettings {
+  const cfg = s.backup?.[s.activeGame];
+  if (!cfg) return DEFAULT_BACKUP_SETTINGS;
+  return {
+    autoBeforeUpdate: cfg.autoBeforeUpdate ?? DEFAULT_BACKUP_SETTINGS.autoBeforeUpdate,
+    autoScope: cfg.autoScope ?? DEFAULT_BACKUP_SETTINGS.autoScope,
+    autoKeep: cfg.autoKeep ?? DEFAULT_BACKUP_SETTINGS.autoKeep,
+  };
+}
+
+export function setBackupSettings(s: Settings, cfg: BackupSettings): Pick<Settings, "backup"> {
+  return { backup: { ...(s.backup ?? {}), [s.activeGame]: cfg } };
 }
 
 export function autoInstallMode(s: Settings): AutoInstallMode {
@@ -71,6 +101,7 @@ export interface Status {
   gameStarted: number | null;
   mo2Running: boolean;
   updating: boolean;
+  backingUp: boolean;
   /** Patch of the player's Cyberpunk2077.exe. */
   gamePatch: string | null;
   /** The installed build was made for another patch. */
@@ -278,7 +309,45 @@ export interface OwnCopy {
   renamedFrom: string | null;
 }
 
-export type Folder = "instance" | "game" | "saves" | "logs" | "downloads" | "overwrite" | "plugins";
+export interface BackupSummary {
+  id: number;
+  name: string;
+  game: string;
+  instanceName: string;
+  instanceDir: string;
+  buildVersion: string | null;
+  scope: BackupScope;
+  trigger: BackupTrigger;
+  createdAt: number;
+  totalFiles: number;
+  totalBytes: number;
+  storedBytes: number;
+  modsCount: number;
+}
+
+export interface BackupList {
+  backups: BackupSummary[];
+  storeBytes: number;
+  storeDir: string;
+}
+
+export interface GcReport {
+  removedBlobs: number;
+  freedBytes: number;
+}
+
+export type BackupEvent =
+  | { kind: "step"; index: number; total: number; label: string }
+  | { kind: "bytes"; done: number; total: number }
+  | { kind: "done" };
+
+export interface BackupFinished {
+  ok: boolean;
+  action: "create" | "restore";
+  error: string | null;
+}
+
+export type Folder = "instance" | "game" | "saves" | "logs" | "downloads" | "overwrite" | "plugins" | "backups";
 
 export interface BuildInfo {
   name: string;
@@ -924,6 +993,11 @@ export const api = !import.meta.env.DEV || isTauri()
       modlistHistory: () => invoke<HistoryRow[]>("modlist_history"),
       /** Order and on/off of the snapshot back into the profile's list; needs MO2 closed. */
       modlistRestore: (id: number) => invoke<void>("modlist_restore", { id }),
+      backupList: () => invoke<BackupList>("backup_list"),
+      backupCreate: (name: string | null, scope: BackupScope) => invoke<void>("backup_create", { name, scope }),
+      backupRestore: (id: number, backupBefore: boolean) => invoke<void>("backup_restore", { id, backupBefore }),
+      backupDelete: (id: number) => invoke<GcReport>("backup_delete", { id }),
+      backupCancel: () => invoke<void>("backup_cancel"),
       bisectStatus: () => invoke<BisectStatus>("bisect_status"),
       bisectStart: (benchmark: boolean, keep: string[]) => invoke<BisectView>("bisect_start", { benchmark, keep }),
       bisectAnswer: (verdict: BisectVerdict) => invoke<BisectView>("bisect_answer", { verdict }),
@@ -1057,6 +1131,14 @@ export const api = !import.meta.env.DEV || isTauri()
         ]).then((fns) => () => fns.forEach((f) => f())),
       onVerifyProgress: (progress: (e: UpdateEvent) => void): Promise<UnlistenFn> =>
         listen<UpdateEvent>("verify-progress", (e) => progress(e.payload)),
+      onBackup: (
+        progress: (e: BackupEvent) => void,
+        finished: (f: BackupFinished) => void,
+      ): Promise<UnlistenFn> =>
+        Promise.all([
+          listen<BackupEvent>("backup-progress", (e) => progress(e.payload)),
+          listen<BackupFinished>("backup-finished", (e) => finished(e.payload)),
+        ]).then((fns) => () => fns.forEach((f) => f())),
     }
   : mock;
 
