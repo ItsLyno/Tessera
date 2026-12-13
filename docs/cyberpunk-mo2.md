@@ -78,6 +78,9 @@ mod) is changed in place in that mod's folder.
 | `bin/x64/plugins/cyber_engine_tweaks/mods/<mod>/<mod>.log` | CET mods | Never (log) |
 | `tools/redmod/bin/REDmodLog.txt` | REDmod deploy | Never (log) |
 | `bin/x64/plugins/AdvancedCrashReporter/{reports/**,*.cache,mod-inventory.txt}` | Advanced Crash Reporter: crash reports, `watch-NN.txt` snapshots, engine symbol caches, list of installed mods | Never — rewritten on every launch |
+| `bin/x64/plugins/address_library/**` | Address Library binary cache per game exe version | Never — generated per game build |
+| `red4ext/plugins/UltraTool/*.cache` | UltraTool (`light_decisions.cache`, `sector_bounds.cache`) | Never — runtime cache |
+| `r6/storages/RedscriptConfigFramework/**/*.{cached,defaults}.json` | RedscriptConfigFramework caches and generated defaults | Never — regenerated on launch |
 | `bin/x64/plugins/cyber_engine_tweaks/{config,persistent,bindings}.json`, `layout.ini` | CET: settings, overlay hotkey, window layout | Yes — build settings |
 | `bin/x64/plugins/cyber_engine_tweaks/mods/<mod>/db.sqlite3`, `*.json` | CET mods (AMM favorites, mod settings) | Yes |
 | `red4ext/plugins/mod_settings/user.ini` | Mod Settings | Yes |

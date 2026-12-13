@@ -79,7 +79,11 @@ mod tests {
             "bin/x64/plugins/AdvancedCrashReporter/reports/watch/watch-00.txt",
             "r6/storages/RedIMGRetriever/5a11629badbcc0b9.bin",
             "r6/storages/RedscriptConfigFramework/TraumaTeam.cached.json",
+            "r6/storages/RedscriptConfigFramework/CombatEvolved.defaults.json",
             "r6/storages/LynoEconomy/items.tsv",
+            "bin/x64/plugins/address_library/version-844424935426776.bin",
+            "red4ext/plugins/UltraTool/sector_bounds.cache",
+            "red4ext/plugins/UltraTool/light_decisions.cache",
         ] {
             assert!(rules().is_generated(p), "{p}");
         }

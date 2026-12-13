@@ -24,6 +24,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
+use serde::Serialize;
 
 use crate::archive::{self, Kind, Layout};
 use crate::download::{Downloader, PartEvent};
@@ -37,7 +38,9 @@ use crate::nexus::NexusApi;
 use crate::nxm::NxmLink;
 use crate::package;
 use crate::plan::USER_SEPARATOR;
+use crate::rules::Rules;
 use crate::tracking::{self, Cache};
+use crate::tree;
 use crate::{Error, Result};
 
 /// A file from Nexus, as MO2 records it.
@@ -1090,6 +1093,134 @@ pub fn overwrite_to_mod(inst: &Instance, profile: &str, name: &str) -> Result<()
     list.save(&path)
 }
 
+const OVERWRITE_SAMPLE_LIMIT: usize = 10;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverwriteSummary {
+    pub files: usize,
+    pub size: u64,
+    pub runtime_files: usize,
+    pub runtime_size: u64,
+    pub keep_files: usize,
+    pub keep_size: u64,
+    pub keep_sample: Vec<String>,
+}
+
+pub fn overwrite_summary(inst: &Instance, rules: &Rules) -> Result<OverwriteSummary> {
+    let mut summary = OverwriteSummary::default();
+    for f in overwrite_files(inst)? {
+        summary.files += 1;
+        summary.size += f.size;
+        if rules.is_generated(&f.path) {
+            summary.runtime_files += 1;
+            summary.runtime_size += f.size;
+        } else {
+            summary.keep_files += 1;
+            summary.keep_size += f.size;
+            if summary.keep_sample.len() < OVERWRITE_SAMPLE_LIMIT {
+                summary.keep_sample.push(f.path);
+            }
+        }
+    }
+    Ok(summary)
+}
+
+pub fn clear_overwrite_runtime(inst: &Instance, rules: &Rules) -> Result<usize> {
+    let dir = inst.overwrite_dir();
+    if !dir.is_dir() {
+        return Ok(0);
+    }
+    let mut removed = 0;
+    for f in tree::list_files(&dir)? {
+        if !rules.is_generated(&f.path) {
+            continue;
+        }
+        let path = tree::from_slash(&dir, &f.path);
+        std::fs::remove_file(&path).map_err(|e| Error::io(&path, e))?;
+        removed += 1;
+    }
+    prune_empty_dirs(&dir, &dir)?;
+    Ok(removed)
+}
+
+pub fn move_overwrite_to_mod(inst: &Instance, rules: &Rules, folder: &str) -> Result<usize> {
+    if folder.is_empty() || folder.contains(['/', '\\', ':']) || folder == "." || folder == ".." {
+        return Err(Error::Manifest("Недопустимая папка мода".into()));
+    }
+    if Entry::enabled(folder).is_separator() {
+        return Err(Error::Manifest("В разделитель нельзя переносить файлы".into()));
+    }
+    let target = inst.mods_dir().join(folder);
+    if !target.is_dir() {
+        return Err(Error::Manifest(format!("Мод «{folder}» не найден")));
+    }
+    let dir = inst.overwrite_dir();
+    if !dir.is_dir() {
+        return Ok(0);
+    }
+    let mut moved = 0;
+    for f in tree::list_files(&dir)? {
+        if rules.is_generated(&f.path) {
+            continue;
+        }
+        let from = tree::from_slash(&dir, &f.path);
+        let to = tree::from_slash(&target, &f.path);
+        move_file_replace(&from, &to)?;
+        moved += 1;
+    }
+    prune_empty_dirs(&dir, &dir)?;
+    Ok(moved)
+}
+
+fn move_file_replace(from: &Path, to: &Path) -> Result<()> {
+    if let Some(parent) = to.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+    }
+    if std::fs::rename(from, to).is_ok() {
+        return Ok(());
+    }
+    let backup = to.with_file_name(format!(".lyno-replace-{}.tmp", uuid::Uuid::new_v4()));
+    let had_existing = to.exists();
+    if had_existing {
+        std::fs::rename(to, &backup).map_err(|e| Error::io(to, e))?;
+    }
+    let moved = std::fs::rename(from, to).or_else(|_| std::fs::copy(from, to).and_then(|_| std::fs::remove_file(from)));
+    match moved {
+        Ok(()) => {
+            if had_existing {
+                let _ = std::fs::remove_file(&backup);
+            }
+            Ok(())
+        }
+        Err(e) => {
+            if had_existing {
+                let _ = std::fs::rename(&backup, to);
+            }
+            Err(Error::io(to, e))
+        }
+    }
+}
+
+fn prune_empty_dirs(root: &Path, dir: &Path) -> Result<bool> {
+    let mut empty = true;
+    for entry in std::fs::read_dir(dir).map_err(|e| Error::io(dir, e))? {
+        let entry = entry.map_err(|e| Error::io(dir, e))?;
+        let path = entry.path();
+        if entry.file_type().map_err(|e| Error::io(&path, e))?.is_dir() {
+            if !prune_empty_dirs(root, &path)? {
+                empty = false;
+            }
+        } else {
+            empty = false;
+        }
+    }
+    if empty && dir != root {
+        std::fs::remove_dir(dir).map_err(|e| Error::io(dir, e))?;
+    }
+    Ok(empty)
+}
+
 /// Empties `overwrite/`. Moved aside first, like [`remove`]: a file held open
 /// fails the whole clear instead of leaving half of it.
 pub fn clear_overwrite(inst: &Instance) -> Result<()> {
@@ -1631,6 +1762,99 @@ mod tests {
         std::fs::write(inst.overwrite_dir().join("b.ini"), b"x").unwrap();
         clear_overwrite(&inst).unwrap();
         assert!(overwrite_files(&inst).unwrap().is_empty() && inst.overwrite_dir().is_dir());
+    }
+
+    #[test]
+    fn overwrite_summary_separates_runtime_and_settings() {
+        let (_d, inst) = instance("+LYNO Settings\n");
+        let rules = &games::cyberpunk().rules;
+        for (rel, data) in [
+            ("r6/cache/final.redscripts", &b"cache"[..]),
+            ("red4ext/logs/red4ext.log", &b"log"[..]),
+            ("red4ext/plugins/mod_settings/user.ini", &b"[Mod]\nx=1\n"[..]),
+            ("bin/x64/plugins/cyber_engine_tweaks/config.json", &b"{}"[..]),
+        ] {
+            let p = crate::tree::from_slash(&inst.overwrite_dir(), rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, data).unwrap();
+        }
+
+        let summary = overwrite_summary(&inst, rules).unwrap();
+        assert_eq!(summary.files, 4);
+        assert_eq!(summary.size, 5 + 3 + 10 + 2);
+        assert_eq!(summary.runtime_files, 2);
+        assert_eq!(summary.runtime_size, 8);
+        assert_eq!(summary.keep_files, 2);
+        assert_eq!(summary.keep_size, 12);
+        assert_eq!(
+            summary.keep_sample,
+            vec![
+                "bin/x64/plugins/cyber_engine_tweaks/config.json",
+                "red4ext/plugins/mod_settings/user.ini",
+            ]
+        );
+    }
+
+    #[test]
+    fn clear_overwrite_runtime_keeps_settings_and_prunes_empty_dirs() {
+        let (_d, inst) = instance("+LYNO Settings\n");
+        let rules = &games::cyberpunk().rules;
+        for (rel, data) in [
+            ("r6/cache/final.redscripts", &b"cache"[..]),
+            ("red4ext/logs/red4ext.log", &b"log"[..]),
+            ("bin/x64/plugins/address_library/version-1.bin", &b"addr"[..]),
+            ("red4ext/plugins/mod_settings/user.ini", &b"[Mod]\nx=2\n"[..]),
+        ] {
+            let p = crate::tree::from_slash(&inst.overwrite_dir(), rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, data).unwrap();
+        }
+
+        let removed = clear_overwrite_runtime(&inst, rules).unwrap();
+        assert_eq!(removed, 3);
+        assert_eq!(clear_overwrite_runtime(&inst, rules).unwrap(), 0);
+        assert!(inst.overwrite_dir().is_dir());
+        assert!(!inst.overwrite_dir().join("r6").exists());
+        assert!(!inst.overwrite_dir().join("red4ext/logs").exists());
+        assert!(!inst.overwrite_dir().join("bin").exists());
+        assert_eq!(
+            std::fs::read(inst.overwrite_dir().join("red4ext/plugins/mod_settings/user.ini")).unwrap(),
+            b"[Mod]\nx=2\n"
+        );
+    }
+
+    #[test]
+    fn move_overwrite_to_mod_moves_only_non_runtime_and_overwrites_existing() {
+        let (_d, inst) = instance("+LYNO Settings\n");
+        let rules = &games::cyberpunk().rules;
+        let target = inst.mods_dir().join("LYNO Settings");
+        let existing = target.join("red4ext/plugins/mod_settings/user.ini");
+        std::fs::create_dir_all(existing.parent().unwrap()).unwrap();
+        std::fs::write(&existing, b"[Mod]\nx=old\n").unwrap();
+        std::fs::create_dir_all(inst.mods_dir().join("Cat_separator")).unwrap();
+
+        for (rel, data) in [
+            ("r6/cache/final.redscripts", &b"cache"[..]),
+            ("red4ext/plugins/mod_settings/user.ini", &b"[Mod]\nx=new\n"[..]),
+            ("r6/storages/NewMod/config.json", &b"{\"a\":1}"[..]),
+        ] {
+            let p = crate::tree::from_slash(&inst.overwrite_dir(), rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, data).unwrap();
+        }
+
+        assert!(move_overwrite_to_mod(&inst, rules, "../escape").is_err());
+        assert!(move_overwrite_to_mod(&inst, rules, "Missing").is_err());
+        assert!(move_overwrite_to_mod(&inst, rules, "Cat_separator").is_err());
+
+        let moved = move_overwrite_to_mod(&inst, rules, "LYNO Settings").unwrap();
+        assert_eq!(moved, 2);
+        assert_eq!(move_overwrite_to_mod(&inst, rules, "LYNO Settings").unwrap(), 0);
+        assert_eq!(std::fs::read(&existing).unwrap(), b"[Mod]\nx=new\n");
+        assert_eq!(std::fs::read(target.join("r6/storages/NewMod/config.json")).unwrap(), b"{\"a\":1}");
+        assert!(inst.overwrite_dir().join("r6/cache/final.redscripts").is_file());
+        assert!(!inst.overwrite_dir().join("r6/storages").exists());
+        assert!(!inst.overwrite_dir().join("red4ext").exists());
     }
 
     const USER_SEPARATOR_FOLDER: &str = "LYNO USER MODS_separator";
