@@ -51,6 +51,7 @@ import { formatBytes, plural } from "../format";
 import {
   activeGroupAt,
   buildFlatList,
+  clampScrollTop,
   computePriority,
   findDropSpot,
   groupMods,
@@ -586,6 +587,15 @@ export function Mods() {
   const scrollRaf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(scrollRaf.current), []);
 
+  useEffect(() => {
+    if (scrollRaf.current) {
+      cancelAnimationFrame(scrollRaf.current);
+      scrollRaf.current = 0;
+    }
+    if (listRef.current) listRef.current.scrollTop = 0;
+    setScrollTop(0);
+  }, [q, filter]);
+
   const handleScroll = useCallback(() => {
     if (scrollRaf.current) return;
     scrollRaf.current = requestAnimationFrame(() => {
@@ -708,15 +718,17 @@ export function Mods() {
     [groups, showUser, isBuild, userModsShown, userSeps],
   );
 
+  const effectiveScrollTop = clampScrollTop(scrollTop, flatList.totalHeight, viewportHeight);
+
   const { groupKey: current, stickySeparator } = useMemo(
-    () => activeGroupAt(flatList.items, scrollTop),
-    [flatList.items, scrollTop],
+    () => activeGroupAt(flatList.items, effectiveScrollTop),
+    [flatList.items, effectiveScrollTop],
   );
 
   const visibleSlice = useMemo(() => {
-    const { start, end } = visibleRange(flatList.items, scrollTop, viewportHeight, OVERSCAN_ROWS);
+    const { start, end } = visibleRange(flatList.items, effectiveScrollTop, viewportHeight, OVERSCAN_ROWS);
     return flatList.items.slice(start, end);
-  }, [flatList.items, scrollTop, viewportHeight]);
+  }, [flatList.items, effectiveScrollTop, viewportHeight]);
 
   const active = nav.some((n) => n.key === current) ? current : nav[0]?.key;
   const allFolded = nav.length > 0 && nav.every((n) => collapsed.has(n.key));

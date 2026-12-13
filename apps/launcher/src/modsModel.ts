@@ -434,6 +434,11 @@ function indexAtOffset(items: readonly { top: number; height: number }[], y: num
   return result;
 }
 
+export function clampScrollTop(scrollTop: number, totalHeight: number, viewportHeight: number): number {
+  const maxScroll = Math.max(0, totalHeight - Math.max(viewportHeight, 0));
+  return Math.max(0, Math.min(scrollTop, maxScroll));
+}
+
 export function visibleRange(
   items: readonly { top: number; height: number }[],
   scrollTop: number,
@@ -441,15 +446,17 @@ export function visibleRange(
   overscan = 8,
 ): { start: number; end: number } {
   if (items.length === 0) return { start: 0, end: 0 };
+  const last = items[items.length - 1];
+  const offset = clampScrollTop(scrollTop, last.top + last.height, viewportHeight);
   let lo = 0;
   let hi = items.length - 1;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (items[mid].top + items[mid].height <= scrollTop) lo = mid + 1;
+    if (items[mid].top + items[mid].height <= offset) lo = mid + 1;
     else hi = mid;
   }
   const first = lo;
-  const bottom = scrollTop + Math.max(viewportHeight, 0);
+  const bottom = offset + Math.max(viewportHeight, 0);
   lo = first;
   hi = items.length;
   while (lo < hi) {

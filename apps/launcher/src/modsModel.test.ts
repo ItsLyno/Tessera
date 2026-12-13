@@ -171,6 +171,13 @@ describe("modsModel", () => {
       "U1",
     ]);
 
+    const shrunkRange = visibleRange(list.items.slice(0, 3), 5000, 600, 0);
+    expect(list.items.slice(shrunkRange.start, shrunkRange.end).map((r) => r.key)).toEqual([
+      "G1",
+      "M1",
+      "M2",
+    ]);
+
     expect(activeGroupAt(list.items, 0)).toEqual({ groupKey: "G1", stickySeparator: null });
     expect(activeGroupAt(list.items, 40)?.groupKey).toBe("G1");
     expect(activeGroupAt(list.items, 40)?.stickySeparator?.key).toBe("G1");
