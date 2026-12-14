@@ -1,22 +1,30 @@
-import { CircleCheck, Hammer, ListPlus, Rocket, TriangleAlert } from "lucide-react";
+import { CircleCheck, Hammer, ListPlus, Rocket, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type BuildInfo, type BuiltRelease, type Files, type Pending, type VerifyReport } from "../api";
+import { api, type BuildInfo, type BuiltRelease, type Pending, type VerifyReport } from "../api";
 import { formatBytes, plural } from "../format";
 import { activeInstance, useApp } from "../store";
+import { Badge } from "./Badge";
 import { Button } from "./Button";
-import { list } from "./Integrity";
+import { Chip } from "./Chip";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./Collapsible";
+import { FileDetailsPanel, FileSummaryInline, ReleaseWarnings } from "./ReleaseFileRows";
+import { segmentedGroupClassName } from "./SegmentedControl";
 import { UpdateProgress } from "./UpdateProgress";
+import {
+  buildFileGroups,
+  classifyRepacked,
+  countRepacked,
+  filterRepacked,
+  sortRepacked,
+  type RepackedFilter,
+  type RepackedKind,
+} from "./releaseReview";
 
-/** "1.3.2" → "1.3.3"; empty when the last part isn't a number. */
 function nextVersion(v: string | null): string {
   const m = v?.match(/^(.*?)(\d+)$/);
   return m ? `${m[1]}${Number(m[2]) + 1}` : "";
 }
 
-/**
- * Players read the notes: mods by title, only what they notice. Edited files are known once
- * "Файлы модов" has been checked.
- */
 function draftNotes(pending: Pending, report: VerifyReport | null, mods: BuildInfo["mods"]): string[] {
   const title = (folder: string, id?: string) => {
     const row = mods.find((m) => m.kind === "mod" && (id ? m.id === id : m.name === folder));
@@ -30,7 +38,12 @@ function draftNotes(pending: Pending, report: VerifyReport | null, mods: BuildIn
   ];
 }
 
-/** Build form → packing progress → review → publish progress. */
+const REPACKED_BADGE: Record<RepackedKind, { text: string; variant: "warning" | "secondary" | "success" }> = {
+  settings: { text: "только настройки", variant: "warning" },
+  changed: { text: "изменён", variant: "secondary" },
+  new: { text: "новый", variant: "success" },
+};
+
 export function ReleaseBuilder({
   canPublish,
   pending,
@@ -59,7 +72,6 @@ export function ReleaseBuilder({
   useEffect(() => {
     void refreshBuilt();
   }, [refreshBuilt, repo]);
-  // Re-checked as the game version is typed (it is compared with the game's exe) and with the mod list.
   useEffect(() => {
     const timer = setTimeout(() => {
       api.authorPreflight(form.gameVersion).then(setPreflight, () => setPreflight([]));
@@ -101,75 +113,12 @@ export function ReleaseBuilder({
 
   if (built && !editing) {
     return (
-      <div className="space-y-4">
-        <div>
-          <div className="text-sm">Версия {built.version} собрана</div>
-          <div className="mt-0.5 font-mono text-xs text-muted tabular-nums">
-            {built.restored
-              ? `собрана в прошлый раз · ${built.mods} ${plural(built.mods, "мод", "мода", "модов")}`
-              : `${built.mods} ${plural(built.mods, "мод", "мода", "модов")} · патч игры ${built.gameVersion} · к загрузке ${formatBytes(built.uploadSize)}`}
-          </div>
-        </div>
-
-        {built.repacked.length > 0 && (
-          <ul className="divide-y divide-line/60 overflow-hidden rounded-xl bg-bg/60">
-            {built.repacked.map((r) => {
-              const settingsOnly =
-                r.files && r.files.changed.count + r.files.added.count + r.files.missing.count === 0;
-              return (
-                <li key={r.name} className="px-4 py-2 text-[13px]">
-                  <div className="flex items-baseline gap-3">
-                    <span className="min-w-0 flex-1 truncate">{r.name === "base" ? "Mod Organizer 2 и профиль" : r.name}</span>
-                    <span className={settingsOnly ? "text-warn" : r.changed ? "text-muted" : "text-accent"}>
-                      {settingsOnly ? "только настройки" : r.changed ? "изменён" : "новый"}
-                    </span>
-                    <span className="w-20 text-right font-mono text-xs text-muted tabular-nums">{formatBytes(r.size)}</span>
-                  </div>
-                  {r.files &&
-                    fileLines(r.files).map((line) => (
-                      <span key={line} className="block break-words text-muted">
-                        {line}
-                      </span>
-                    ))}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {!built.restored && built.repacked.length === 0 && (
-          <div className="text-[13px] text-muted">Все моды взяты из прошлых версий: изменится только список модов и описание.</div>
-        )}
-        {built.repacked.some((r) => r.changed) && (
-          <p className="text-[13px] text-faint">
-            «Только настройки» обычно значит, что игра переписала конфиг мода. Если не хотите отдавать его игрокам, верните
-            опубликованную версию в меню мода на странице модов и соберите заново. Где файлов не видно, их покажет «Файлы
-            модов» выше.
-          </p>
-        )}
-
-        <Warnings items={built.warnings} />
-
-        {built.notes.length > 0 && (
-          <ul className="list-inside list-disc text-[13px] text-muted">
-            {built.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="primary" disabled={!canPublish} onClick={() => startAuthorJob("publish", api.authorPublish)}>
-            <Rocket size={15} />
-            Опубликовать {built.version} в бету
-          </Button>
-          <Button onClick={() => setEditing(true)}>Собрать заново</Button>
-          {!canPublish && <span className="text-[13px] text-muted">Сначала сохраните токен GitHub ниже</span>}
-        </div>
-        <p className="text-[13px] text-faint">
-          Сначала загрузятся новые части и лаунчер проверит, что скачивается каждая часть сборки. Только после этого
-          версию увидят игроки с бетой; остальным её откроет «Выпустить в релиз».
-        </p>
-      </div>
+      <BuiltReleaseReview
+        built={built}
+        canPublish={canPublish}
+        onPublish={() => startAuthorJob("publish", api.authorPublish)}
+        onRebuild={() => setEditing(true)}
+      />
     );
   }
 
@@ -220,7 +169,7 @@ export function ReleaseBuilder({
           Добавить из изменений: {draft.length}
         </Button>
       )}
-      <Warnings items={preflight} />
+      <ReleaseWarnings items={preflight} />
       <div className="flex items-center gap-3">
         <Button variant="primary" onClick={submit} disabled={!form.version.trim() || !form.gameVersion.trim() || (firstRelease && !form.name.trim())}>
           <Hammer size={15} />
@@ -241,28 +190,181 @@ export function ReleaseBuilder({
   );
 }
 
-function fileLines(f: NonNullable<BuiltRelease["repacked"][number]["files"]>): string[] {
-  const count = (files: Files, verb: string) =>
-    files.count > 0 ? [`${verb} ${files.count} ${plural(files.count, "файл", "файла", "файлов")}: ${list(files)}`] : [];
-  return [
-    ...count(f.changed, "Изменено"),
-    ...count(f.added, "Добавлено"),
-    ...count(f.missing, "Удалено"),
-    ...(f.settings.count > 0 ? [`Настройки уйдут игрокам: ${list(f.settings)}`] : []),
-  ];
-}
+function BuiltReleaseReview({
+  built,
+  canPublish,
+  onPublish,
+  onRebuild,
+}: {
+  built: BuiltRelease;
+  canPublish: boolean;
+  onPublish: () => void;
+  onRebuild: () => void;
+}) {
+  const [filter, setFilter] = useState<RepackedFilter>("all");
+  const [query, setQuery] = useState("");
+  const sorted = sortRepacked(built.repacked);
+  const counts = countRepacked(sorted);
+  const categoryCount = Number(counts.settings > 0) + Number(counts.changed > 0) + Number(counts.new > 0);
+  const activeFilter: RepackedFilter = filter !== "all" && counts[filter] === 0 ? "all" : filter;
+  const visible = filterRepacked(sorted, activeFilter, query);
 
-function Warnings({ items }: { items: string[] }) {
-  if (items.length === 0) return null;
   return (
-    <ul className="space-y-1">
-      {items.map((w) => (
-        <li key={w} className="flex gap-2 text-[13px] break-words text-warn">
-          <TriangleAlert size={14} className="mt-0.5 shrink-0" />
-          {w}
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-4">
+      <div className="space-y-3 rounded-xl border border-line bg-surface/60 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[15px] font-medium">Версия {built.version} собрана</span>
+              <Badge variant="success" size="sm">готово</Badge>
+            </div>
+            <div className="mt-1 font-mono text-xs text-muted tabular-nums">
+              {built.restored
+                ? `собрана в прошлый раз · ${built.mods} ${plural(built.mods, "мод", "мода", "модов")}`
+                : `${built.mods} ${plural(built.mods, "мод", "мода", "модов")} · патч игры ${built.gameVersion} · к загрузке ${formatBytes(built.uploadSize)}`}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="primary" disabled={!canPublish} onClick={onPublish}>
+              <Rocket size={15} />
+              Опубликовать {built.version} в бету
+            </Button>
+            <Button onClick={onRebuild}>Собрать заново</Button>
+          </div>
+        </div>
+        {!canPublish && <div className="text-[13px] text-warn">Сначала сохраните токен GitHub в разделе «Доступ» ниже.</div>}
+        <p className="text-[12.5px] text-faint">
+          Сначала загрузятся новые части и лаунчер проверит их скачивание. Затем версию увидят игроки с бетой; остальным
+          её откроет «Выпустить в релиз».
+        </p>
+      </div>
+
+      <ReleaseWarnings items={built.warnings} />
+
+      {built.notes.length > 0 && (
+        <div className="rounded-xl border border-line/60 bg-bg/60 px-3.5 py-2.5">
+          <Collapsible defaultOpen={built.notes.length <= 5}>
+            <CollapsibleTrigger className="text-[13px] text-muted hover:text-fg">
+              <span className="font-medium text-fg">Описание для игроков</span>
+              <Badge variant="secondary" size="sm" className="ml-auto font-mono tabular-nums">
+                {built.notes.length}
+              </Badge>
+            </CollapsibleTrigger>
+            <CollapsiblePanel>
+              <ul className="mt-2 max-h-48 list-inside list-disc space-y-1 overflow-y-auto border-t border-line/50 pt-2 pl-5 text-[13px] text-muted">
+                {built.notes.map((n, i) => (
+                  <li key={`${n}-${i}`}>{n}</li>
+                ))}
+              </ul>
+            </CollapsiblePanel>
+          </Collapsible>
+        </div>
+      )}
+
+      {counts.total > 0 && (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {categoryCount > 1 ? (
+              <div role="group" aria-label="Фильтр изменений выпуска" className={segmentedGroupClassName}>
+                <Chip active={activeFilter === "all"} onClick={() => setFilter("all")} count={counts.total}>
+                  Все
+                </Chip>
+                {counts.settings > 0 && (
+                  <Chip active={activeFilter === "settings"} onClick={() => setFilter("settings")} count={counts.settings}>
+                    Только настройки
+                  </Chip>
+                )}
+                {counts.changed > 0 && (
+                  <Chip active={activeFilter === "changed"} onClick={() => setFilter("changed")} count={counts.changed}>
+                    Изменены
+                  </Chip>
+                )}
+                {counts.new > 0 && (
+                  <Chip active={activeFilter === "new"} onClick={() => setFilter("new")} count={counts.new}>
+                    Новые
+                  </Chip>
+                )}
+              </div>
+            ) : (
+              <span className="text-xs font-medium text-muted">
+                Войдёт в выпуск: {counts.total} {plural(counts.total, "пакет", "пакета", "пакетов")}
+              </span>
+            )}
+            {counts.total > 6 && (
+              <label className="relative min-w-44 flex-1 sm:max-w-56">
+                <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Поиск мода или файла"
+                  spellCheck={false}
+                  className="h-7 w-full rounded-control border border-input bg-input/32 pr-2.5 pl-8 text-xs outline-none placeholder:text-faint focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
+                />
+              </label>
+            )}
+          </div>
+
+          <ul className="max-h-[420px] divide-y divide-line/60 overflow-y-auto rounded-xl border border-line/60 bg-bg/60">
+            {visible.length === 0 ? (
+              <li className="px-4 py-3 text-[13px] text-muted">Ничего не найдено</li>
+            ) : (
+              visible.map((r) => {
+                const kind = classifyRepacked(r);
+                const badge = REPACKED_BADGE[kind];
+                const label = r.name === "base" ? "Mod Organizer 2 и профиль" : r.name;
+                const groups = r.files ? buildFileGroups(r.files) : [];
+                if (groups.length === 0) {
+                  return (
+                    <li key={r.name} className="flex items-center gap-2.5 px-3.5 py-2 pl-9 text-[13px]">
+                      <span className="min-w-0 flex-1 truncate" title={label}>
+                        {label}
+                      </span>
+                      <Badge variant={badge.variant} size="sm">
+                        {badge.text}
+                      </Badge>
+                      <span className="w-20 shrink-0 text-right font-mono text-xs text-muted tabular-nums">
+                        {formatBytes(r.size)}
+                      </span>
+                    </li>
+                  );
+                }
+                return (
+                  <li key={r.name}>
+                    <Collapsible>
+                      <CollapsibleTrigger className="gap-2.5 rounded-none px-3.5 py-2 text-[13px] hover:bg-raised/50">
+                        <span className="min-w-0 flex-1 truncate" title={label}>
+                          {label}
+                        </span>
+                        <FileSummaryInline groups={groups} />
+                        <Badge variant={badge.variant} size="sm">
+                          {badge.text}
+                        </Badge>
+                        <span className="w-20 shrink-0 text-right font-mono text-xs text-muted tabular-nums">
+                          {formatBytes(r.size)}
+                        </span>
+                      </CollapsibleTrigger>
+                      <CollapsiblePanel>
+                        <FileDetailsPanel groups={groups} />
+                      </CollapsiblePanel>
+                    </Collapsible>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        </div>
+      )}
+
+      {!built.restored && counts.total === 0 && (
+        <div className="text-[13px] text-muted">Все моды взяты из прошлых версий: изменится только список модов и описание.</div>
+      )}
+      {counts.settings > 0 && (
+        <p className="text-[12.5px] text-faint">
+          «Только настройки» обычно значит, что игра переписала конфиг мода. Если не хотите отдавать его игрокам, верните
+          опубликованную версию в меню мода на странице модов и соберите заново.
+        </p>
+      )}
+    </div>
   );
 }
 
