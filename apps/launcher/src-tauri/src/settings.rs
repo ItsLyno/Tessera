@@ -118,6 +118,10 @@ fn legacy_game() -> String {
 const FORMER_MANIFEST: &str = "https://raw.githubusercontent.com/ItsLyno/LYNO-HARDWIRED/main/build/manifest.json";
 const FORMER_REPO: &str = "ItsLyno/LYNO-HARDWIRED";
 
+pub fn github_manifest_url(repo: &str) -> String {
+    format!("https://raw.githubusercontent.com/{repo}/main/{}", lyno_core::release::PUBLISHED_MANIFEST)
+}
+
 /// Where a game's modpack is installed by default; Cyberpunk's where launchers before 0.8 had it.
 pub fn build_dir(data_dir: &Path, game: &str) -> PathBuf {
     match game {
@@ -271,12 +275,25 @@ impl Settings {
 
     /// The `owner/repo` the author publishes `game`'s modpack to: set by hand, else the one its manifest is in.
     pub fn author_repo(&self, game: &Game) -> Option<String> {
-        if let Some(repo) = self.author_repos.get(&game.id) {
-            return Some(repo.clone());
-        }
+        self.author_repos.get(&game.id).cloned().or_else(|| self.default_repo(game))
+    }
+
+    fn default_repo(&self, game: &Game) -> Option<String> {
         let url = self.manifest_url(game)?;
         let mut parts = url.strip_prefix("https://raw.githubusercontent.com/")?.split('/');
         Some(format!("{}/{}", parts.next()?, parts.next()?))
+    }
+
+    pub fn set_author_repo(&mut self, game: &Game, repo: Option<&str>) {
+        let matches_default = repo.is_some_and(|r| self.default_repo(game).is_some_and(|d| d.eq_ignore_ascii_case(r)));
+        match repo {
+            Some(r) if !matches_default => {
+                self.author_repos.insert(game.id.clone(), r.to_owned());
+            }
+            _ => {
+                self.author_repos.remove(&game.id);
+            }
+        }
     }
 
     /// What the modpack of `game` is called, if it has one: by its `[modpack]`, or a URL set by hand.
@@ -285,10 +302,19 @@ impl Settings {
         Some(game.modpack.as_ref().map_or_else(|| game.name.clone(), |m| m.name.clone()))
     }
 
+    fn active_manifest_url(&self, game: &Game) -> Option<String> {
+        if self.author_mode {
+            if let Some(repo) = self.author_repos.get(&game.id) {
+                return Some(github_manifest_url(repo));
+            }
+        }
+        self.manifest_url(game)
+    }
+
     /// Manifest of the channel the player follows: `manifest-beta.json` next to `manifest.json`.
     /// The author follows beta, where their releases land first.
     pub fn channel_url(&self, game: &Game) -> Option<String> {
-        let url = self.manifest_url(game)?;
+        let url = self.active_manifest_url(game)?;
         Some(match url.strip_suffix("manifest.json") {
             Some(dir) if self.beta || self.author_mode => format!("{dir}manifest-beta.json"),
             _ => url,
@@ -298,7 +324,7 @@ impl Settings {
     /// `channel_url`, then the release manifest: before the first beta there is no `manifest-beta.json`,
     /// and the release build is what is published then. Empty for a game without a modpack.
     pub fn channel_urls(&self, game: &Game) -> Vec<String> {
-        let (Some(channel), Some(release)) = (self.channel_url(game), self.manifest_url(game)) else { return Vec::new() };
+        let (Some(channel), Some(release)) = (self.channel_url(game), self.active_manifest_url(game)) else { return Vec::new() };
         if channel == release {
             vec![channel]
         } else {
@@ -388,6 +414,38 @@ mod tests {
         assert!(parsed.manifest_urls.is_empty());
         assert_eq!(parsed.author_repo(cyberpunk()).as_deref(), Some("ItsLyno/Tessera"));
         assert_eq!(parsed.manifest_url(cyberpunk()).as_deref(), Some(LYNO));
+    }
+
+    #[test]
+    fn author_mode_channel_follows_custom_author_repo() {
+        let mut s = Settings::defaults(Path::new("data"));
+        let cp = cyberpunk();
+        let stardew = lyno_core::games::built_in_game("stardewvalley").unwrap();
+        s.author_mode = true;
+        s.set_author_repo(cp, Some("alice/my-cp-pack"));
+        assert_eq!(s.author_repos.get("cyberpunk2077").map(String::as_str), Some("alice/my-cp-pack"));
+        assert_eq!(
+            s.channel_url(cp).as_deref(),
+            Some("https://raw.githubusercontent.com/alice/my-cp-pack/main/build/manifest-beta.json")
+        );
+        assert_eq!(
+            s.channel_urls(cp),
+            [
+                "https://raw.githubusercontent.com/alice/my-cp-pack/main/build/manifest-beta.json",
+                "https://raw.githubusercontent.com/alice/my-cp-pack/main/build/manifest.json",
+            ]
+        );
+        s.author_mode = false;
+        assert_eq!(s.channel_url(cp).as_deref(), Some(LYNO));
+
+        s.author_mode = true;
+        s.set_author_repo(stardew, Some("alice/my-farm"));
+        assert_eq!(
+            s.channel_url(stardew).as_deref(),
+            Some("https://raw.githubusercontent.com/alice/my-farm/main/build/manifest-beta.json")
+        );
+        s.set_author_repo(cp, Some("itslyno/tessera"));
+        assert!(!s.author_repos.contains_key("cyberpunk2077"));
     }
 
     #[test]

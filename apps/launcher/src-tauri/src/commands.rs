@@ -84,18 +84,27 @@ pub fn get_settings(state: TauriState<'_, AppState>) -> Settings {
 
 #[tauri::command]
 pub fn save_settings(state: TauriState<'_, AppState>, mut settings: Settings) -> CmdResult<()> {
-    // Instances change only through the `instance_*` commands.
-    {
+    let mut normalized = std::collections::BTreeMap::new();
+    for (game_id, repo) in &settings.author_repos {
+        let trimmed = repo.trim();
+        if !trimmed.is_empty() {
+            normalized.insert(game_id.clone(), lyno_core::github::normalize_repo(trimmed).map_err(err)?);
+        }
+    }
+    settings.author_repos = normalized;
+    let clear_manifest = {
         let current = state.settings.lock().unwrap();
         settings.instance_dir = current.instance_dir.clone();
         settings.instances = current.instances.clone();
         settings.games = current.games.clone();
         settings.active_game = current.active_game.clone();
-    }
-    // Turning author mode on goes through `author_enable`, which checks the token.
-    if settings.author_mode && !state.settings.lock().unwrap().author_mode {
-        return Err("Режим автора включается по токену GitHub: «Я автор сборки» внизу настроек".into());
-    }
+        if settings.author_mode && !current.author_mode {
+            return Err("Режим автора включается по токену GitHub: «Я автор сборки» внизу настроек".into());
+        }
+        settings.author_repos != current.author_repos
+            || settings.manifest_urls != current.manifest_urls
+            || settings.author_mode != current.author_mode
+    };
     let game = state.game();
     if let Some(dir) = settings.game_dir() {
         if !game.detect.is_game_dir(dir) {
@@ -109,6 +118,9 @@ pub fn save_settings(state: TauriState<'_, AppState>, mut settings: Settings) ->
     settings.save(&state.settings_path).map_err(err)?;
     log::info!("settings saved: instance {:?}, game {:?}, manifest {:?}", settings.instance_dir, settings.game_dir(), settings.channel_url(state.game()));
     *state.settings.lock().unwrap() = settings;
+    if clear_manifest {
+        *state.manifest.lock().unwrap() = None;
+    }
     Ok(())
 }
 
@@ -1159,7 +1171,7 @@ pub async fn user_mods(app: AppHandle) -> CmdResult<Vec<UserRow>> {
         }
         let list = cache.modlist(&path).map_err(err)?;
         let installed = cache.state(&inst).map_err(err)?;
-        let has_build = installed.build_version.is_some();
+        let has_build = settings.build() && installed.build_version.is_some();
         let (build, user) = match has_build {
             true => {
                 let (build, user) = lyno_core::publish::split_user_section(&list);
@@ -1745,7 +1757,7 @@ pub async fn move_user_mods(app: AppHandle, folders: Vec<String>, after: Option<
         let path = inst.modlist_path(&prof);
         let mut list = ModList::load(&path).map_err(err)?;
         let installed = State::load(&install::state_path(&inst)).map_err(err)?;
-        let has_build = installed.build_version.is_some();
+        let has_build = settings.build() && installed.build_version.is_some();
         let moved = match settings.author_mode {
             true => mod_install::move_many_any(&mut list, &folders, after.as_deref()),
             false => mod_install::move_entries(
@@ -2444,6 +2456,7 @@ pub async fn profiles(app: AppHandle) -> CmdResult<Vec<InstanceProfiles>> {
                 let manifest = cache.installed_manifest(&inst);
                 let current = manifest
                     .as_ref()
+                    .filter(|_| i.build)
                     .map(|m| if m.has_coop() && coop::is_active(&inst) { COOP_PROFILE.to_owned() } else { m.profile.clone() })
                     .or_else(|| inst.selected_profile())
                     .unwrap_or_else(|| DEFAULT_PROFILE.to_owned());
