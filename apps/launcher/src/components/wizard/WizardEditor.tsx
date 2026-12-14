@@ -19,7 +19,7 @@ const PICKS: [WizardPick, string][] = [
 type Mod = { id: string; title: string; folder: string };
 
 export function WizardEditor() {
-  const { build, run, previewWizard } = useApp();
+  const { build, userMods, run, previewWizard } = useApp();
   const [mods, setMods] = useState<Mod[]>([]);
   const [all, setAll] = useState<Mod[]>([]);
   const [fomodFolders, setFomodFolders] = useState<string[] | null>(null);
@@ -44,7 +44,15 @@ export function WizardEditor() {
   const dirty = saved !== null && JSON.stringify(saved) !== JSON.stringify(draft);
   const enabled = () => {
     const asked = new Set(wizardMods(draft));
-    return (build?.mods ?? []).flatMap((m) => (m.kind === "mod" && m.enabled && asked.has(m.id) ? [m.id] : []));
+    if (build) {
+      return build.mods.flatMap((m) => (m.kind === "mod" && m.enabled && asked.has(m.id) ? [m.id] : []));
+    }
+    const byFolder = new Map(mods.map((m) => [m.folder, m.id]));
+    return (userMods ?? []).flatMap((r) => {
+      if (r.kind !== "mod" || !r.enabled) return [];
+      const id = byFolder.get(r.name);
+      return id && asked.has(id) ? [id] : [];
+    });
   };
 
   const setPages = (pages: WizardPage[]) => setDraft({ ...draft, pages });

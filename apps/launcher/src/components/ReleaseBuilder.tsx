@@ -2,7 +2,7 @@ import { CircleCheck, Hammer, ListPlus, Rocket, TriangleAlert } from "lucide-rea
 import { useEffect, useState } from "react";
 import { api, type BuildInfo, type BuiltRelease, type Files, type Pending, type VerifyReport } from "../api";
 import { formatBytes, plural } from "../format";
-import { useApp } from "../store";
+import { activeInstance, useApp } from "../store";
 import { Button } from "./Button";
 import { list } from "./Integrity";
 import { UpdateProgress } from "./UpdateProgress";
@@ -31,17 +31,34 @@ function draftNotes(pending: Pending, report: VerifyReport | null, mods: BuildIn
 }
 
 /** Build form → packing progress → review → publish progress. */
-export function ReleaseBuilder({ canPublish, pending }: { canPublish: boolean; pending: Pending | null }) {
-  const { status, build, verifyReport, authorRun, built, published, refreshBuilt, startAuthorJob } = useApp();
+export function ReleaseBuilder({
+  canPublish,
+  pending,
+  firstRelease = false,
+  publishedVersion = null,
+  repo = null,
+}: {
+  canPublish: boolean;
+  pending: Pending | null;
+  firstRelease?: boolean;
+  publishedVersion?: string | null;
+  repo?: string | null;
+}) {
+  const { status, settings, games, build, verifyReport, authorRun, built, published, refreshBuilt, startAuthorJob } = useApp();
   const installed = status?.installedVersion ?? null;
-  // After going back to an older build the next version still follows the published one.
-  const [form, setForm] = useState({ version: nextVersion(build?.latestVersion ?? installed), gameVersion: build?.gameVersion ?? "", notes: "" });
+  const defaultName = activeInstance(settings)?.name || repo?.split("/")[1] || games?.games.find((g) => g.id === settings?.activeGame)?.name || "";
+  const [form, setForm] = useState({
+    name: firstRelease ? defaultName : "",
+    version: firstRelease ? "1.0.0" : nextVersion(publishedVersion ?? build?.latestVersion ?? installed),
+    gameVersion: build?.gameVersion ?? status?.gamePatch ?? "",
+    notes: "",
+  });
   const [editing, setEditing] = useState(false);
   const [preflight, setPreflight] = useState<string[]>([]);
 
   useEffect(() => {
     void refreshBuilt();
-  }, [refreshBuilt]);
+  }, [refreshBuilt, repo]);
   // Re-checked as the game version is typed (it is compared with the game's exe) and with the mod list.
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -50,8 +67,13 @@ export function ReleaseBuilder({ canPublish, pending }: { canPublish: boolean; p
     return () => clearTimeout(timer);
   }, [form.gameVersion, pending]);
   useEffect(() => {
-    setForm((f) => ({ ...f, gameVersion: f.gameVersion || build?.gameVersion || "" }));
-  }, [build?.gameVersion]);
+    const patch = build?.gameVersion || status?.gamePatch || "";
+    setForm((f) => ({
+      ...f,
+      name: f.name || (firstRelease ? defaultName : ""),
+      gameVersion: f.gameVersion || patch,
+    }));
+  }, [build?.gameVersion, status?.gamePatch, firstRelease, defaultName]);
 
   if (authorRun) {
     return (
@@ -155,7 +177,9 @@ export function ReleaseBuilder({ canPublish, pending }: { canPublish: boolean; p
   const draft = pending ? draftNotes(pending, verifyReport, build?.mods ?? []).filter((n) => !notes.includes(n)) : [];
   const submit = () => {
     setEditing(false);
-    void startAuthorJob("build", () => api.authorBuild(form.version, form.gameVersion, notes));
+    void startAuthorJob("build", () =>
+      api.authorBuild(form.version, form.gameVersion, notes, firstRelease ? form.name.trim() : null),
+    );
   };
 
   return (
@@ -168,6 +192,11 @@ export function ReleaseBuilder({ canPublish, pending }: { canPublish: boolean; p
             «Выпустить в релиз» ниже. GitHub может несколько минут отдавать старый манифест.
           </span>
         </div>
+      )}
+      {firstRelease && (
+        <Labeled label="Название сборки">
+          <TextInput value={form.name} onChange={(name) => setForm({ ...form, name })} />
+        </Labeled>
       )}
       <div className="grid grid-cols-2 gap-3">
         <Labeled label="Версия сборки">
@@ -193,7 +222,7 @@ export function ReleaseBuilder({ canPublish, pending }: { canPublish: boolean; p
       )}
       <Warnings items={preflight} />
       <div className="flex items-center gap-3">
-        <Button variant="primary" onClick={submit} disabled={!form.version.trim() || !form.gameVersion.trim()}>
+        <Button variant="primary" onClick={submit} disabled={!form.version.trim() || !form.gameVersion.trim() || (firstRelease && !form.name.trim())}>
           <Hammer size={15} />
           Собрать {form.version}
         </Button>
@@ -204,7 +233,9 @@ export function ReleaseBuilder({ canPublish, pending }: { canPublish: boolean; p
         )}
       </div>
       <p className="text-[13px] text-faint">
-        Закройте игру и MO2. Сборка упаковывает только новые и изменённые моды; моды под LYNO USER MODS в неё не попадают.
+        {firstRelease
+          ? "Закройте игру и MO2. Первый выпуск упакует активный профиль MO2 и все моды выше разделителя LYNO USER MODS (если он есть)."
+          : "Закройте игру и MO2. Сборка упаковывает только новые и изменённые моды; моды под LYNO USER MODS в неё не попадают."}
       </p>
     </div>
   );

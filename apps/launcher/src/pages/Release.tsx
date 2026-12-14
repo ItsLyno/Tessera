@@ -1,6 +1,6 @@
 import { Check, FileSearch, History, ListTree, PackageCheck, RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type Damaged, type Pending, type Versions } from "../api";
+import { api, type Channels, type Damaged, type Pending, type Versions } from "../api";
 import { Button } from "../components/Button";
 import { ChannelPromote } from "../components/ChannelPromote";
 import { Credentials } from "../components/Credentials";
@@ -19,13 +19,16 @@ import { useApp } from "../store";
  * The mod list is compared right away; edited files need the full integrity check.
  */
 export function Release() {
-  const { status, build, progress, verifyProgress, verifyReport, verify, run, refreshStatus, refreshBuild, startRevert } = useApp();
+  const { settings, games, status, build, progress, verifyProgress, verifyReport, authorRun, verify, run, refreshStatus, refreshBuild, startRevert } = useApp();
   const [pending, setPending] = useState<Pending | null>(null);
   const [canPublish, setCanPublish] = useState(false);
+  const [channels, setChannels] = useState<Channels | null>(null);
+  const [channelsError, setChannelsError] = useState<string | null>(null);
   const [versions, setVersions] = useState<Versions | null>(null);
   const [revertTo, setRevertTo] = useState("");
   const [confirmRevert, setConfirmRevert] = useState(false);
   const installed = status?.installedVersion ?? null;
+  const repo = games?.games.find((g) => g.id === settings?.activeGame)?.repo ?? null;
 
   const refresh = () => run(async () => setPending(await api.authorChanges()));
   const adopt = () =>
@@ -35,14 +38,39 @@ export function Release() {
       await Promise.all([refreshStatus(), refreshBuild()]);
     });
   const revertedFrom = versions?.revertedFrom ?? null;
-  const published = build?.online && build.latestVersion !== installed && !revertedFrom ? build.latestVersion : null;
+  const remoteVersion = channels?.beta ?? channels?.release ?? (build?.online ? build.latestVersion : null);
+  const published = remoteVersion && remoteVersion !== installed && !revertedFrom ? remoteVersion : null;
+  const firstRelease = !installed && !remoteVersion;
   useEffect(() => {
     if (installed) void refresh();
   }, [installed]);
   useEffect(() => {
+    if (!canPublish) {
+      setChannels(null);
+      setChannelsError(null);
+      return;
+    }
+    if (authorRun) return;
+    let cancelled = false;
+    void api.authorChannels().then(
+      (c) => {
+        if (cancelled) return;
+        setChannels(c);
+        setChannelsError(null);
+      },
+      (e) => {
+        if (cancelled) return;
+        setChannelsError(String(e));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [canPublish, authorRun, repo]);
+  useEffect(() => {
     setConfirmRevert(false);
     if (installed && canPublish) void run(async () => setVersions(await api.authorVersions()));
-  }, [installed, canPublish]);
+  }, [installed, canPublish, repo]);
   const edited = verifyReport?.damaged.filter((d) => d.id !== null).map((d) => d.folder) ?? [];
   const revertBuild = versions?.builds.find((b) => b.commit === revertTo) ?? versions?.builds[0] ?? null;
 
@@ -52,30 +80,35 @@ export function Release() {
     return row?.kind === "mod" ? (row.title ?? row.name) : folder;
   };
 
-  if (!installed) {
+  if (!status?.mo2Installed) {
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <PageTitle>Выпуск</PageTitle>
         <p className="text-[13px] text-muted">
-          Сборка не установлена. Выключите режим автора, установите опубликованную версию и включите его снова.
+          Сначала установите или подключите Mod Organizer 2 в настройках.
         </p>
       </div>
     );
   }
 
   const listChanges = pending ? listLines(pending) : [];
+  const baseSub = installed ? `изменения с версии ${installed}` : "первый выпуск";
+  const sub = repo ? `${baseSub} · ${repo}` : baseSub;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageTitle sub={`изменения с версии ${installed}`}>Выпуск</PageTitle>
+      <PageTitle sub={sub}>Выпуск</PageTitle>
 
       {published && (
         <div className="panel flex items-center gap-4 px-5 py-4">
           <div className="flex-1 text-[13px]">
-            Опубликована версия {published}, а установленной считается {installed}.
+            {installed
+              ? `Опубликована версия ${published}, а установленной считается ${installed}.`
+              : `В репозитории уже опубликована версия ${published}, а эта папка ещё не привязана к ней.`}
             <div className="mt-1 text-muted">
-              Если вы выпустили её из этой папки, примите её: лаунчер ничего не скачает, а изменения будут считаться от
-              новой версии. Если её выпустили из другой папки, не принимайте: выключите режим автора и обновитесь.
+              {installed
+                ? "Если вы выпустили её из этой папки, примите её: лаунчер ничего не скачает, а изменения будут считаться от новой версии. Если её выпустили из другой папки, не принимайте: выключите режим автора и обновитесь."
+                : `Если вы уже выпускали эту сборку из этой папки, примите её: лаунчер привяжет текущие моды к версии ${published} без скачивания, и дальше будут собираться только изменения.`}
             </div>
           </div>
           <Button variant="primary" onClick={adopt}>
@@ -85,7 +118,7 @@ export function Release() {
         </div>
       )}
 
-      {revertedFrom && (
+      {installed && revertedFrom && (
         <div className="panel px-5 py-4 text-[13px]">
           Папка возвращена к версии {installed}, игроки пока остаются на {revertedFrom}.
           <div className="mt-1 text-muted">
@@ -95,6 +128,7 @@ export function Release() {
         </div>
       )}
 
+      {installed && (
       <Section
         id="modlist" title={releaseSections.modlist}
         action={
@@ -129,7 +163,9 @@ export function Release() {
           )}
         </div>
       </Section>
+      )}
 
+      {installed && (
       <Section id="files" title={releaseSections.files}>
         <div className="space-y-3 px-5 pb-4">
           <p className="text-[13px] text-muted">
@@ -183,6 +219,7 @@ export function Release() {
           )}
         </div>
       </Section>
+      )}
 
       <Section id="wizard" title={releaseSections.wizard}>
         <WizardEditor />
@@ -190,15 +227,22 @@ export function Release() {
 
       <Section id="version" title={releaseSections.version}>
         <div className="px-5 pb-5">
-          {/* A new installed version (accepted or just published) starts a fresh form: next version, no notes. */}
-          <ReleaseBuilder key={installed} canPublish={canPublish} pending={pending} />
+          <ReleaseBuilder
+            key={`${installed ?? "first"}:${remoteVersion ?? ""}`}
+            canPublish={canPublish}
+            pending={pending}
+            firstRelease={firstRelease}
+            publishedVersion={remoteVersion}
+            repo={repo}
+          />
         </div>
       </Section>
 
       <Section id="channels" title={releaseSections.channels}>
-        <ChannelPromote canPublish={canPublish} />
+        <ChannelPromote canPublish={canPublish} channels={channels} error={channelsError} />
       </Section>
 
+      {installed && (
       <Section id="history" title={releaseSections.history}>
         <div className="space-y-3 px-5 pb-5">
           <p className="text-[13px] text-muted">
@@ -259,6 +303,7 @@ export function Release() {
           )}
         </div>
       </Section>
+      )}
 
       <Section id="access" title={releaseSections.access}>
         <Credentials onChange={(s) => setCanPublish(s.github)} />

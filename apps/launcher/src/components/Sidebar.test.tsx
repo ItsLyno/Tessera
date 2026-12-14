@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
   settings: null as Awaited<ReturnType<typeof mock.getSettings>> | null,
   games: null as Awaited<ReturnType<typeof mock.games>> | null,
   profileTree: [] as Awaited<ReturnType<typeof mock.profiles>>,
-  status: { installedVersion: "1.0" },
+  status: { installedVersion: "1.0" as string | null },
   nexusJobs: [],
   downloads: [] as Awaited<ReturnType<typeof mock.downloadsRecent>>,
   nexus: { account: { name: "V" }, handler: { supported: false } },
@@ -97,5 +97,23 @@ describe("launcher navigation", () => {
     const html = renderToStaticMarkup(<Sidebar />);
     expect(html).toMatch(/aria-label="Выпуск"[^>]*aria-current="page"/);
     expect(html).toContain("Новая версия");
+  });
+
+  it("offers the release tools for an author's own portable MO2 before the first release", () => {
+    state.settings = {
+      ...state.settings!,
+      authorMode: true,
+      instanceDir: "D:\\Modding\\MO2",
+      instances: [{ name: "My MO2", dir: "D:\\Modding\\MO2", game: "cyberpunk2077", build: false }],
+    };
+    state.status = { installedVersion: null };
+    state.page = "release";
+    const html = renderToStaticMarkup(<Sidebar />);
+    expect(html).toMatch(/aria-label="Выпуск"[^>]*aria-current="page"/);
+    expect(html).toContain("Новая версия");
+    expect(html).toContain("Мастер установки");
+    expect(html).not.toContain("Список модов");
+    expect(html).not.toContain("Файлы модов");
+    expect(html).not.toContain("Версии сборки");
   });
 });

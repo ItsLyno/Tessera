@@ -160,7 +160,7 @@ let settings: Settings = {
   instances: [{ name: "LYNO//HARDWIRED", dir: BUILD_DIR, game: "cyberpunk2077", build: true }],
   games: ["cyberpunk2077", "stardewvalley"],
   gameDirs: { cyberpunk2077: "D:\\SteamLibrary\\steamapps\\common\\Cyberpunk 2077" },
-  manifestUrl: "https://raw.githubusercontent.com/ItsLyno/Tessera/main/build/manifest.json",
+  manifestUrls: {},
   authorMode: false,
   authorRepos: {},
   authorOutDir: null,
@@ -959,13 +959,21 @@ export const mock = {
     status = { ...status, updating: true };
     void simulateUpdate();
   },
-  authorEnable: async (token: string | null) => {
+  authorEnable: async (repo: string | null, token: string | null) => {
     await delay(400);
+    const trimmedRepo = repo?.trim() || (settings.activeGame === "cyberpunk2077" ? "ItsLyno/Tessera" : "");
+    const parts = trimmedRepo.split("/").filter(Boolean);
+    if (parts.length < 2) {
+      throw new Error("Укажите репозиторий GitHub в формате владелец/название");
+    }
     if (!token?.startsWith("github_pat_")) {
-      throw new Error("Токен не подходит: repository ItsLyno/Tessera: GitHub answered 401: Bad credentials (the token is wrong or expired)");
+      throw new Error(`Токен не подходит: repository ${trimmedRepo}: GitHub answered 401: Bad credentials (the token is wrong or expired)`);
     }
     secrets.github = true;
-    settings = { ...settings, authorMode: true };
+    const { [settings.activeGame]: _, ...rest } = settings.authorRepos;
+    const defaultRepo = settings.activeGame === "cyberpunk2077" ? "ItsLyno/Tessera" : null;
+    const authorRepos = trimmedRepo === defaultRepo ? rest : { ...rest, [settings.activeGame]: trimmedRepo };
+    settings = { ...settings, authorMode: true, authorRepos };
   },
   authorSecrets: async () => ({ ...secrets }),
   authorSetSecret: async (secret: Secret, value: string | null) => {
@@ -1009,11 +1017,12 @@ export const mock = {
     }
     return warnings;
   },
-  authorBuild: async (version: string, gameVersion: string, notes: string[]) => {
+  authorBuild: async (version: string, gameVersion: string, notes: string[], name?: string | null) => {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2: MO2 переписывает список модов при выходе");
-    if (build.latestVersion !== status.installedVersion && revertedFrom !== build.latestVersion) {
+    if (status.installedVersion !== null && build.latestVersion !== status.installedVersion && revertedFrom !== build.latestVersion) {
       throw new Error(`Опубликована версия ${build.latestVersion}, а установлена ${status.installedVersion}. Сначала примите опубликованную версию.`);
     }
+    if (name?.trim()) build = { ...build, name: name.trim() };
     built = null;
     void simulateBuild(version, gameVersion, notes);
   },

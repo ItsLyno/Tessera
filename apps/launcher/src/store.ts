@@ -317,8 +317,11 @@ export const useApp = create<AppStore>((set, get) => ({
   },
   saveSettings: async (settings) => {
     try {
+      const prev = get().settings;
+      const authorChanged = prev !== null && (prev.authorMode !== settings.authorMode || JSON.stringify(prev.authorRepos) !== JSON.stringify(settings.authorRepos));
       await api.saveSettings(settings);
       await get().refreshStatus();
+      if (authorChanged) await Promise.all([get().refreshGames(), get().refreshBuild()]);
       return true;
     } catch (e) {
       set({ error: String(e) });

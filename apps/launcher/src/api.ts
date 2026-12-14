@@ -41,7 +41,7 @@ export interface Settings {
   games: string[];
   /** Each game's folder, by id. */
   gameDirs: Record<string, string>;
-  manifestUrl: string;
+  manifestUrls?: Record<string, string>;
   /** The author releases from this instance: updates and repairs are off. */
   authorMode: boolean;
   /** GitHub repository the author publishes to, owner/name. */
@@ -1016,8 +1016,7 @@ export const api = !import.meta.env.DEV || isTauri()
       /** The installed build's version of the mod back into `folder`, as an update: `update-progress`, then `update-finished`. */
       authorRollback: (id: string, folder: string, keepSettings: boolean) =>
         invoke<void>("author_rollback", { id, folder, keepSettings }),
-      /** Checks the token (null: the saved one) for push access, then turns author mode on. */
-      authorEnable: (token: string | null) => invoke<void>("author_enable", { token }),
+      authorEnable: (repo: string | null, token: string | null) => invoke<void>("author_enable", { repo, token }),
       authorSecrets: () => invoke<SecretsStatus>("author_secrets"),
       /** null forgets the secret. A GitHub token is checked before it is saved. */
       authorSetSecret: (secret: Secret, value: string | null) => invoke<void>("author_set_secret", { secret, value }),
@@ -1031,8 +1030,8 @@ export const api = !import.meta.env.DEV || isTauri()
       authorRevert: (commit: string, beta: boolean, edited: string[]) => invoke<void>("author_revert", { commit, beta, edited }),
       /** What the build would warn about from the mod list alone, before hours of packing. */
       authorPreflight: (gameVersion: string) => invoke<string[]>("author_preflight", { gameVersion }),
-      authorBuild: (version: string, gameVersion: string, notes: string[]) =>
-        invoke<void>("author_build", { version, gameVersion, notes }),
+      authorBuild: (version: string, gameVersion: string, notes: string[], name?: string | null) =>
+        invoke<void>("author_build", { version, gameVersion, notes, name: name || null }),
       authorPublish: () => invoke<void>("author_publish"),
       /** Beta → release: the manifest is copied, no part is uploaded. */
       authorPromote: () => invoke<void>("author_promote"),

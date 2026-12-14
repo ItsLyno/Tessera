@@ -15,6 +15,7 @@ const COLLAPSED_KEY = "lyno.sidebarCollapsed";
 const WIDTH_DEFAULT = 272;
 const clampWidth = (w: number) => Math.min(480, Math.max(260, w));
 const titles = { mods: "Библиотека", catalog: "Фильтры Nexus", release: "Выпуск" };
+const firstReleaseSections = new Set(["wizard", "version", "channels", "access"]);
 
 export function Sidebar() {
   const { page, setPage, openSettings, settings, status } = useApp(
@@ -72,7 +73,7 @@ export function Sidebar() {
           setDownloads(!downloads || collapsed);
           collapse(false);
         }} />
-        {settings?.authorMode && activeInstance(settings)?.build && (
+        {settings?.authorMode && !!activeInstance(settings) && (
           <RailButton label="Выпуск" icon={Rocket} active={page === "release" && !downloads} onClick={() => navigate("release")} />
         )}
         <div data-tauri-drag-region className="w-full flex-1" />
@@ -99,14 +100,16 @@ export function Sidebar() {
         <div key={page} hidden={downloads} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {page === "mods" && <div ref={slotRef("categories")} />}
           {page === "catalog" && <div ref={slotRef("catalogFilters")} />}
-          {page === "release" && status?.installedVersion && (
+          {page === "release" && (
             <nav aria-label="Инструменты автора">
-              {Object.entries(releaseSections).map(([id, label]) => (
-                <button key={id} onClick={() => document.getElementById(id)?.scrollIntoView({ block: "start" })}
-                  className="flex h-8 w-full items-center rounded-md px-2 text-[13px] text-muted hover:bg-raised hover:text-fg">
-                  {label}
-                </button>
-              ))}
+              {Object.entries(releaseSections)
+                .filter(([id]) => status?.installedVersion || firstReleaseSections.has(id))
+                .map(([id, label]) => (
+                  <button key={id} onClick={() => document.getElementById(id)?.scrollIntoView({ block: "start" })}
+                    className="flex h-8 w-full items-center rounded-md px-2 text-[13px] text-muted hover:bg-raised hover:text-fg">
+                    {label}
+                  </button>
+                ))}
             </nav>
           )}
         </div>

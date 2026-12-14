@@ -1364,7 +1364,7 @@ function ModMenu(props: {
               title: !own ? "Мод сборки можно только выключить" : props.locked ? props.lockReason : undefined,
               onClick: dialog("rename"),
             },
-            ...(author && t.id && t.installed
+            ...(author && t.installed && (t.id || !activeInstance(settings)?.build)
               ? [{ label: "Метаданные и зависимости", icon: Pencil, disabled: props.locked, title: lock, onClick: dialog("metadata") }]
               : []),
             ...(spec?.requires ?? []).map((id) => {

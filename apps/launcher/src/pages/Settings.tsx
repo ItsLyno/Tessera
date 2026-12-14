@@ -59,7 +59,8 @@ export function Settings() {
       if (settings && (await saveSettings({ ...settings, authorMode: false }))) setDraft({ ...draft, authorMode: false });
     });
   const authorEnabled = () => {
-    setDraft({ ...draft, authorMode: true });
+    const latest = useApp.getState().settings;
+    setDraft(latest ? { ...latest } : { ...draft, authorMode: true });
     setPage("release");
   };
   const update = (patch: Partial<SettingsT>) => {
@@ -130,7 +131,7 @@ export function Settings() {
             >
               <Button onClick={disableAuthorMode}>Выключить режим автора</Button>
             </Field>
-            <Field label="Репозиторий сборки" hint="Куда публикуются выпуски: владелец/репозиторий на GitHub.">
+            <Field label="Репозиторий сборки" hint="Куда публикуются выпуски: владелец/репозиторий на GitHub или ссылка.">
               <Input
                 value={draft.authorRepos[draft.activeGame] ?? game?.repo ?? ""}
                 onChange={(v) => {
@@ -153,7 +154,11 @@ export function Settings() {
           variant="primary"
           disabled={!dirty}
           onClick={async () => {
-            if (settings && (await saveSettings({ ...draft, updateCheckHours: settings.updateCheckHours, beta: settings.beta, autoInstall: settings.autoInstall, backup: settings.backup }))) setSaved(true);
+            if (settings && (await saveSettings({ ...draft, updateCheckHours: settings.updateCheckHours, beta: settings.beta, autoInstall: settings.autoInstall, backup: settings.backup }))) {
+              const latest = useApp.getState().settings;
+              if (latest) setDraft(latest);
+              setSaved(true);
+            }
           }}
         >
           Сохранить
@@ -386,7 +391,7 @@ function BackgroundSettings() {
 
 /** Versions of everything the launcher updates, and how often it looks for new ones by itself. */
 function Updates() {
-  const { settings, status, build, progress, launcherUpdate, updatesChecking, lastCheck, saveSettings, checkUpdates, startUpdate, setPage, run, requires, refreshRequires, startRequiresInstall } =
+  const { settings, games, status, build, progress, launcherUpdate, updatesChecking, lastCheck, saveSettings, checkUpdates, startUpdate, setPage, run, requires, refreshRequires, startRequiresInstall } =
     useApp();
   const [version, setVersion] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
@@ -423,6 +428,7 @@ function Updates() {
     void startUpdate();
   };
 
+  const activeGame = games?.games.find((g) => g.id === settings.activeGame);
   const installed = status?.installedVersion ?? null;
   const buildRow: Omit<VersionRowProps, "icon" | "title" | "hint"> = !build
     ? { current: installed, state: { tone: "muted", text: "Загрузка…" } }
@@ -506,7 +512,7 @@ function Updates() {
           );
         })}
         {isBuild && (
-          <VersionRow icon={<Layers size={17} />} title="Сборка модов" hint={build ? `для патча игры ${build.gameVersion}${status?.gamePatch ? ` · у вас ${status.gamePatch}` : ""}` : "LYNO//HARDWIRED"} {...buildRow} />
+          <VersionRow icon={<Layers size={17} />} title="Сборка модов" hint={build ? `для патча игры ${build.gameVersion}${status?.gamePatch ? ` · у вас ${status.gamePatch}` : ""}` : (activeGame?.modpack ?? activeGame?.name ?? "")} {...buildRow} />
         )}
       </ul>
       <div className="px-5 py-5">
@@ -712,15 +718,16 @@ function Input({ value, onChange }: { value: string; onChange: (v: string) => vo
   );
 }
 
-/**
- * Author mode is for whoever can push to the build's repository, and GitHub decides that: players get no switch
- * that would quietly stop their updates.
- */
 function AuthorUnlock({ repo, onEnabled }: { repo: string; onEnabled: () => void }) {
-  const { run, refreshStatus } = useApp();
+  const { run, refreshStatus, refreshGames, refreshBuild } = useApp();
   const [open, setOpen] = useState(false);
+  const [repoInput, setRepoInput] = useState(repo);
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) setRepoInput(repo);
+  }, [repo, open]);
 
   if (!open) {
     return (
@@ -733,8 +740,8 @@ function AuthorUnlock({ repo, onEnabled }: { repo: string; onEnabled: () => void
     run(async () => {
       setBusy(true);
       try {
-        await api.authorEnable(token.trim() || null);
-        await refreshStatus();
+        await api.authorEnable(repoInput.trim() || null, token.trim() || null);
+        await Promise.all([refreshStatus(), refreshGames(), refreshBuild()]);
         onEnabled();
       } finally {
         setBusy(false);
@@ -745,27 +752,40 @@ function AuthorUnlock({ repo, onEnabled }: { repo: string; onEnabled: () => void
     <div className="panel px-5 py-5">
       <div className="text-sm font-medium">Режим автора</div>
       <div className="mt-0.5 text-[13px] text-muted">
-        Для того, кто выпускает сборку: правки модов в этой папке становятся следующим выпуском, обновление и починка
-        выключаются, появляется вкладка «Выпуск». Включается токеном GitHub с правом записи в {repo || "репозиторий сборки"}{" "}
+        Для того, кто собирает и публикует сборку — свою собственную или командную: правки модов в этой папке становятся
+        следующим выпуском, обновление и починка выключаются, появляется вкладка «Выпуск». Укажите свой репозиторий GitHub
+        (для пустого репозитория создайте его с README, чтобы была ветка main) и токен с правом записи
         (fine-grained token, Contents: Read and write). Токен сохранится в диспетчере учётных данных Windows.
       </div>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 space-y-2">
         <input
-          type="password"
-          value={token}
+          value={repoInput}
           spellCheck={false}
           autoComplete="off"
-          placeholder="github_pat_…"
-          onChange={(e) => setToken(e.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-control border border-input bg-input/32 px-3 font-mono text-[13px] outline-none focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
+          aria-label="Репозиторий GitHub"
+          placeholder="username/my-modpack"
+          onChange={(e) => setRepoInput(e.target.value)}
+          className="h-9 w-full rounded-control border border-input bg-input/32 px-3 font-mono text-[13px] outline-none focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
         />
-        <Button variant="primary" onClick={enable} disabled={busy || !token.trim()}>
-          {busy && <Loader2 size={15} className="animate-spin" />}
-          Включить
-        </Button>
-        <Button variant="ghost" onClick={() => setOpen(false)}>
-          Отмена
-        </Button>
+        <div className="flex gap-2">
+          <input
+            type="password"
+            value={token}
+            spellCheck={false}
+            autoComplete="off"
+            aria-label="Токен GitHub"
+            placeholder="github_pat_…"
+            onChange={(e) => setToken(e.target.value)}
+            className="h-9 min-w-0 flex-1 rounded-control border border-input bg-input/32 px-3 font-mono text-[13px] outline-none focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
+          />
+          <Button variant="primary" onClick={enable} disabled={busy || !repoInput.trim() || !token.trim()}>
+            {busy && <Loader2 size={15} className="animate-spin" />}
+            Включить
+          </Button>
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Отмена
+          </Button>
+        </div>
       </div>
     </div>
   );
