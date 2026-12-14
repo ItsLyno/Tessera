@@ -341,7 +341,13 @@ pub fn apply(manifest: &Manifest, state: &mut State, list: &mut ModList, choices
 pub fn pending(manifest: &Manifest, installed: &Manifest) -> Vec<String> {
     let Some(wizard) = &manifest.wizard else { return Vec::new() };
     let known: HashSet<&str> = installed.mod_specs().map(|m| m.id.as_str()).collect();
-    wizard.mod_ids().filter(|id| !known.contains(id.as_str())).cloned().collect()
+    let mut asked: Vec<String> = Vec::new();
+    for id in wizard.mod_ids().chain(&wizard.fomod) {
+        if !known.contains(id.as_str()) && !asked.contains(id) {
+            asked.push(id.clone());
+        }
+    }
+    asked
 }
 
 fn invalid(message: String) -> Error {
@@ -513,5 +519,9 @@ mod tests {
         );
         assert_eq!(pending(&new, &old), ["sky"], "lut was in the build already, with the author's default");
         assert_eq!(pending(&old, &old), Vec::<String>::new());
+        let mut with_ui = new.clone();
+        with_ui.mods.push(ModEntry::Mod(spec("ui", "ui")));
+        with_ui.wizard.as_mut().unwrap().fomod = vec!["ui".into(), "hd".into()];
+        assert_eq!(pending(&with_ui, &old), ["sky", "ui"], "a new FOMOD mod on no page is asked too");
     }
 }
