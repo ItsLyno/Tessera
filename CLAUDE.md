@@ -30,6 +30,7 @@ Core modules: `publish.rs` (author side: build manifest, reuse unchanged package
 `nexus_sso.rs` (log in with Nexus; needs an application slug, `LYNO_NEXUS_APP` at build time), `nxm.rs` (nxm:// links, registering the launcher as their handler),
 `tracking.rs` (version tracking of mods from Nexus, cache `.lyno/nexus.json`; `needs`: requirements on a mod's Nexus page, GraphQL v2, that the list doesn't meet), `archive.rs` (zip/7z/rar layout by MO2's Cyberpunk checker; `roots`/`map_under` for the manual "pick the mod folder" install), `fomod.rs` (FOMOD installers: parse, evaluate steps/flags, files to install; the UI wizard only shows its results),
 `mod_install.rs` (install a Nexus download, an archive of MO2's `downloads/` or one from disk; stops halfway with `Outcome::Fomod` / `Manual` / `Deferred` (MO2 running) for the launcher's queue to park),
+`wizard.rs` (the build's install wizard: the author's draft `.lyno/wizard.json` → `Manifest.wizard`, `fit` to the mod list at build time; the player's picks → `state.removed`/`picked`/`fomod`; FOMOD mods ship as their archive + a config package, `fomod_config`),
 `plan.rs` (manifest + state → actions + new `modlist.txt`), `install.rs` (apply plan; `rollback`: the author's undo of one mod to the installed build's package),
 `prefetch.rs` (parallel part downloads running ahead of `install`), `download.rs` (one part: resume, retries),
 `verify.rs` (integrity check; repair = flags in `state.json` that `plan` turns into `Repair` actions),
@@ -69,8 +70,10 @@ updater reads. Launcher logs go through `log::` macros to `tauri-plugin-log`.
   (`rules::is_hashed`). `publish` and `package::unpack` must use the same filter.
   Changing what is hashed or how is a manifest format change.
 - **Manifest format changes bump `SCHEMA_VERSION`** (`manifest.rs`). The launcher
-  accepts only its own schema, so a new launcher must be released before a build in
-  the new format. New optional fields: `#[serde(default)]`, no bump needed.
+  accepts schemas up to its own, so a new launcher must be released before a build in
+  the new format. New optional fields: `#[serde(default)]`, no bump needed. Schema 5 is only for
+  builds with FOMOD mods (`ModSpec::fomod`: the package is the archive, not the folder); `publish`
+  writes `SCHEMA_WITHOUT_FOMOD` otherwise, so older launchers keep reading those builds.
 - **Never ship runtime files**: `r6/cache/`, `r6/logs/`, `red4ext/logs/`, `*.log`,
   `archive/pc/mod/modlist.txt` (`Rules::is_generated`); never ship profile
   `saves/`, `UserSettings.json`, `modlist.txt` (`Rules::is_private_profile_file`).
