@@ -160,7 +160,7 @@ let settings: Settings = {
   instances: [{ name: "LYNO//HARDWIRED", dir: BUILD_DIR, game: "cyberpunk2077", build: true }],
   games: ["cyberpunk2077", "stardewvalley"],
   gameDirs: { cyberpunk2077: "D:\\SteamLibrary\\steamapps\\common\\Cyberpunk 2077" },
-  manifestUrl: "https://raw.githubusercontent.com/ItsLyno/LYNO-HARDWIRED/main/build/manifest.json",
+  manifestUrl: "https://raw.githubusercontent.com/ItsLyno/Tessera/main/build/manifest.json",
   authorMode: false,
   authorRepos: {},
   authorOutDir: null,
@@ -957,7 +957,7 @@ export const mock = {
   authorEnable: async (token: string | null) => {
     await delay(400);
     if (!token?.startsWith("github_pat_")) {
-      throw new Error("Токен не подходит: repository ItsLyno/LYNO-HARDWIRED: GitHub answered 401: Bad credentials (the token is wrong or expired)");
+      throw new Error("Токен не подходит: repository ItsLyno/Tessera: GitHub answered 401: Bad credentials (the token is wrong or expired)");
     }
     secrets.github = true;
     settings = { ...settings, authorMode: true };
@@ -966,7 +966,7 @@ export const mock = {
   authorSetSecret: async (secret: Secret, value: string | null) => {
     await delay(400);
     if (secret === "githubToken" && value && !value.startsWith("github_pat_")) {
-      throw new Error("Токен не подходит: repository ItsLyno/LYNO-HARDWIRED: GitHub answered 401: Bad credentials (the token is wrong or expired)");
+      throw new Error("Токен не подходит: repository ItsLyno/Tessera: GitHub answered 401: Bad credentials (the token is wrong or expired)");
     }
     secrets[secret === "githubToken" ? "github" : "nexus"] = !!value;
   },
@@ -1557,7 +1557,7 @@ export const mock = {
         instances: settings.instances.filter((i) => i.game === g.id).length,
         modpack: g.id === "cyberpunk2077" ? "LYNO//HARDWIRED" : null,
         requires: g.id === "stardewvalley" ? ["SMAPI"] : [],
-        repo: g.id === "cyberpunk2077" ? (settings.authorRepos[g.id] ?? "ItsLyno/LYNO-HARDWIRED") : (settings.authorRepos[g.id] ?? null),
+        repo: g.id === "cyberpunk2077" ? (settings.authorRepos[g.id] ?? "ItsLyno/Tessera") : (settings.authorRepos[g.id] ?? null),
       })),
       errors: mockPlugins.includes(BG3) ? [{ dir: BG3, message: "api = 2: этот лаунчер читает api = 1" }] : [],
     };
