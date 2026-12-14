@@ -115,6 +115,9 @@ fn legacy_game() -> String {
     LEGACY_GAME.into()
 }
 
+const FORMER_MANIFEST: &str = "https://raw.githubusercontent.com/ItsLyno/LYNO-HARDWIRED/main/build/manifest.json";
+const FORMER_REPO: &str = "ItsLyno/LYNO-HARDWIRED";
+
 /// Where a game's modpack is installed by default; Cyberpunk's where launchers before 0.8 had it.
 pub fn build_dir(data_dir: &Path, game: &str) -> PathBuf {
     match game {
@@ -187,10 +190,16 @@ impl Settings {
             s.game_dirs.entry(LEGACY_GAME.into()).or_insert(dir);
         }
         let cyberpunk = lyno_core::games::cyberpunk();
-        if let Some(url) = legacy_url.filter(|u| cyberpunk.modpack.as_ref().is_none_or(|m| m.manifest != *u)) {
+        if s.manifest_urls.get(LEGACY_GAME).is_some_and(|u| u == FORMER_MANIFEST) {
+            s.manifest_urls.remove(LEGACY_GAME);
+        }
+        if s.author_repos.get(LEGACY_GAME).is_some_and(|r| r.eq_ignore_ascii_case(FORMER_REPO)) {
+            s.author_repos.remove(LEGACY_GAME);
+        }
+        if let Some(url) = legacy_url.filter(|u| u != FORMER_MANIFEST && cyberpunk.modpack.as_ref().is_none_or(|m| m.manifest != *u)) {
             s.manifest_urls.entry(LEGACY_GAME.into()).or_insert(url);
         }
-        if let Some(repo) = legacy_repo.filter(|r| s.author_repo(cyberpunk).as_ref() != Some(r)) {
+        if let Some(repo) = legacy_repo.filter(|r| !r.eq_ignore_ascii_case(FORMER_REPO) && s.author_repo(cyberpunk).as_ref() != Some(r)) {
             s.author_repos.entry(LEGACY_GAME.into()).or_insert(repo);
         }
         // Launchers before 0.8 knew only the build's instance.
@@ -323,7 +332,7 @@ impl Settings {
 mod tests {
     use super::*;
 
-    const LYNO: &str = "https://raw.githubusercontent.com/ItsLyno/LYNO-HARDWIRED/main/build/manifest.json";
+    const LYNO: &str = "https://raw.githubusercontent.com/ItsLyno/Tessera/main/build/manifest.json";
 
     fn cyberpunk() -> &'static Game {
         lyno_core::games::cyberpunk()
@@ -355,7 +364,7 @@ mod tests {
     fn the_author_publishes_to_the_repository_of_the_games_manifest() {
         let mut s = Settings::defaults(Path::new("data"));
         let stardew = lyno_core::games::built_in_game("stardewvalley").unwrap();
-        assert_eq!(s.author_repo(cyberpunk()).as_deref(), Some("ItsLyno/LYNO-HARDWIRED"));
+        assert_eq!(s.author_repo(cyberpunk()).as_deref(), Some("ItsLyno/Tessera"));
         assert_eq!(s.author_repo(stardew), None);
         s.manifest_urls.insert("stardewvalley".into(), "https://raw.githubusercontent.com/Me/Farm/main/build/manifest.json".into());
         assert_eq!(s.author_repo(stardew).as_deref(), Some("Me/Farm"));
@@ -363,8 +372,22 @@ mod tests {
         assert_eq!(s.author_repo(stardew).as_deref(), Some("Me/Other"));
         let old = r#"{"instanceDir":"C:/L/instance","authorRepo":"Me/Fork"}"#;
         assert_eq!(Settings::parse(old).unwrap().author_repo(cyberpunk()).as_deref(), Some("Me/Fork"));
-        let default = r#"{"instanceDir":"C:/L/instance","authorRepo":"ItsLyno/LYNO-HARDWIRED"}"#;
+        let default = r#"{"instanceDir":"C:/L/instance","authorRepo":"ItsLyno/Tessera"}"#;
         assert!(Settings::parse(default).unwrap().author_repos.is_empty());
+
+        let legacy_repo = r#"{"instanceDir":"C:/L/instance","authorRepo":"ItsLyno/LYNO-HARDWIRED","manifestUrl":"https://raw.githubusercontent.com/ItsLyno/LYNO-HARDWIRED/main/build/manifest.json"}"#;
+        let parsed = Settings::parse(legacy_repo).unwrap();
+        assert!(parsed.author_repos.is_empty());
+        assert!(parsed.manifest_urls.is_empty());
+        assert_eq!(parsed.author_repo(cyberpunk()).as_deref(), Some("ItsLyno/Tessera"));
+        assert_eq!(parsed.manifest_url(cyberpunk()).as_deref(), Some(LYNO));
+
+        let per_game_former = r#"{"instanceDir":"C:/L/instance","authorRepos":{"cyberpunk2077":"itslyno/lyno-hardwired"},"manifestUrls":{"cyberpunk2077":"https://raw.githubusercontent.com/ItsLyno/LYNO-HARDWIRED/main/build/manifest.json"}}"#;
+        let parsed = Settings::parse(per_game_former).unwrap();
+        assert!(parsed.author_repos.is_empty());
+        assert!(parsed.manifest_urls.is_empty());
+        assert_eq!(parsed.author_repo(cyberpunk()).as_deref(), Some("ItsLyno/Tessera"));
+        assert_eq!(parsed.manifest_url(cyberpunk()).as_deref(), Some(LYNO));
     }
 
     #[test]

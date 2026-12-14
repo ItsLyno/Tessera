@@ -9,7 +9,7 @@ accent = "#f3e600"
 # one (`BasicLocalSavegames(self)`). MIT, see LICENSE-basic_games.
 [modpack]
 name = "LYNO//HARDWIRED"
-manifest = "https://raw.githubusercontent.com/ItsLyno/LYNO-HARDWIRED/main/build/manifest.json"
+manifest = "https://raw.githubusercontent.com/ItsLyno/Tessera/main/build/manifest.json"
 
 [mo2]
 game_name = "Cyberpunk 2077"

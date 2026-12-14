@@ -23,8 +23,8 @@ Nexus это запрещают: смотрите вкладку **Permissions �
    Git, GitHub CLI (`gh auth login`).
 4. **Сборка утилиты:**
    ```powershell
-   git clone https://github.com/ItsLyno/LYNO-HARDWIRED.git
-   cd LYNO-HARDWIRED
+   git clone https://github.com/ItsLyno/Tessera.git
+   cd Tessera
    cargo build --release -p lyno-pack
    ```
 

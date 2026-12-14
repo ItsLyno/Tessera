@@ -91,7 +91,7 @@ impl GitHost {
         let manifest = channel.manifest_path();
         tool_check("git", &["--version"])?;
         let root = PathBuf::from(git(Path::new("."), &["rev-parse", "--show-toplevel"]).map_err(|e| {
-            format!("{e}\nRun `lyno-pack publish` inside the LYNO-HARDWIRED repository clone")
+            format!("{e}\nRun `lyno-pack publish` inside the Tessera repository clone")
         })?);
         let origin = git(&root, &["remote", "get-url", "origin"])?;
         if !origin.to_lowercase().trim_end_matches(".git").ends_with(&repo.to_lowercase()) {

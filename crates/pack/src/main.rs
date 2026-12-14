@@ -46,7 +46,7 @@ enum Command {
         #[arg(long, default_value = "2.5.2")]
         mo2_version: String,
         /// GitHub repository that hosts the releases.
-        #[arg(long, default_value = "ItsLyno/LYNO-HARDWIRED")]
+        #[arg(long, default_value = "ItsLyno/Tessera")]
         repo: String,
         /// Previous manifest: unchanged mods are not re-uploaded. By default the
         /// manifest published in the repository (`build/manifest-beta.json` on `main`, else `build/manifest.json`).
@@ -78,7 +78,7 @@ enum Command {
         /// Output folder of `lyno-pack build`.
         #[arg(short, long, default_value = "out")]
         out: PathBuf,
-        #[arg(long, default_value = "ItsLyno/LYNO-HARDWIRED")]
+        #[arg(long, default_value = "ItsLyno/Tessera")]
         repo: String,
         /// Don't ask before pushing the manifest.
         #[arg(short, long)]
@@ -86,7 +86,7 @@ enum Command {
     },
     /// Release the beta build to everyone: copies the beta manifest, uploads nothing.
     Promote {
-        #[arg(long, default_value = "ItsLyno/LYNO-HARDWIRED")]
+        #[arg(long, default_value = "ItsLyno/Tessera")]
         repo: String,
         /// Don't ask before pushing the manifest.
         #[arg(short, long)]
