@@ -125,14 +125,55 @@ pub fn author_save_metadata(state: TauriState<'_, AppState>, folder: String, met
     author::save_metadata(&inst, &crate::commands::profile(&inst), &folder, &metadata).map_err(err)
 }
 
-/// The install wizard's draft of the next release, `.lyno/wizard.json` of the author's instance.
-#[tauri::command]
-pub fn author_wizard(state: TauriState<'_, AppState>) -> CmdResult<Option<lyno_core::wizard::Wizard>> {
+fn author_settings(state: &AppState) -> CmdResult<Settings> {
     let settings = state.settings.lock().unwrap().clone();
     if !settings.author_mode {
         return Err("Доступно только в режиме автора".into());
     }
+    Ok(settings)
+}
+
+/// The install wizard's draft of the next release, `.lyno/setup/` of the author's instance.
+#[tauri::command]
+pub fn author_wizard(state: TauriState<'_, AppState>) -> CmdResult<Option<lyno_core::wizard::Setup>> {
+    let settings = author_settings(&state)?;
     lyno_core::wizard::load_draft(&settings.instance_dir).map_err(err)
+}
+
+/// The draft's pictures by file name.
+#[tauri::command]
+pub async fn author_setup_images(app: AppHandle) -> CmdResult<std::collections::HashMap<String, String>> {
+    let settings = author_settings(&app.state::<AppState>())?;
+    tauri::async_runtime::spawn_blocking(move || lyno_core::wizard::draft_images(&settings.instance_dir).map_err(err)).await.map_err(err)?
+}
+
+/// A picture file picked for a choice, as a `data:` URL for the launcher to shrink.
+#[tauri::command]
+pub async fn author_setup_read_image(app: AppHandle, path: PathBuf) -> CmdResult<String> {
+    author_settings(&app.state::<AppState>())?;
+    tauri::async_runtime::spawn_blocking(move || lyno_core::wizard::read_image(&path).map_err(err)).await.map_err(err)?
+}
+
+/// The main picture of a build mod's Nexus page, as a `data:` URL.
+#[tauri::command]
+pub async fn author_setup_nexus_image(app: AppHandle, game: String, mod_id: u64) -> CmdResult<String> {
+    author_settings(&app.state::<AppState>())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let api = lyno_core::nexus::NexusApi::new(&crate::secrets::get(crate::secrets::Secret::NexusKey).unwrap_or_default());
+        let details = api.mod_details(&game, mod_id).map_err(|e| format!("Nexus не ответил: {e}"))?;
+        let url = details.mod_info.and_then(|m| m.picture).ok_or("У мода на Nexus нет картинки")?;
+        let bytes = Downloader::new().get_bytes(&url).map_err(|e| format!("Не удалось скачать картинку: {e}"))?;
+        Ok(lyno_core::wizard::data_url(&url, &bytes))
+    })
+    .await
+    .map_err(err)?
+}
+
+/// Stores a shrunk picture in the draft; returns its file name.
+#[tauri::command]
+pub fn author_setup_save_image(state: TauriState<'_, AppState>, data: String) -> CmdResult<String> {
+    let settings = author_settings(&state)?;
+    lyno_core::wizard::save_image_data(&settings.instance_dir, &data).map_err(err)
 }
 
 /// Mod folders whose FOMOD options players may pick: installed from an archive with an installer.
@@ -149,9 +190,9 @@ pub async fn author_fomod_mods(app: AppHandle) -> CmdResult<Vec<String>> {
 }
 
 #[tauri::command]
-pub fn author_save_wizard(state: TauriState<'_, AppState>, wizard: lyno_core::wizard::Wizard) -> CmdResult<()> {
+pub fn author_save_wizard(state: TauriState<'_, AppState>, setup: lyno_core::wizard::Setup) -> CmdResult<()> {
     let settings = ready(&state)?;
-    lyno_core::wizard::save_draft(&settings.instance_dir, &wizard).map_err(err)
+    lyno_core::wizard::save_draft(&settings.instance_dir, &setup).map_err(err)
 }
 
 #[tauri::command]
@@ -843,7 +884,7 @@ mod tests {
             changelog: vec![ChangelogEntry { version: version.into(), date: None, notes: vec!["prev".into()] }],
             base: Package { hash: "h".into(), size: 1, parts: vec![] },
             mods: vec![],
-            wizard: None,
+            setup: None,
         }
     }
 

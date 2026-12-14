@@ -30,6 +30,9 @@ pub struct State {
     /// they come in enabled whatever the author's default (see [`crate::wizard`]).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub picked: BTreeSet<String>,
+    /// The player's answers in the install wizard: question id → choice ids ([`crate::wizard`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub answers: BTreeMap<String, Vec<String>>,
     /// The player's FOMOD choices of build mods (manifest id → [`crate::fomod::encode_saved`]); a mod
     /// without one gets the author's ([`crate::manifest::FomodSpec::default`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

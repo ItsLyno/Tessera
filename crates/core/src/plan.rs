@@ -364,6 +364,7 @@ mod tests {
             last_update: None,
             removed: Default::default(),
             picked: Default::default(),
+            answers: Default::default(),
             fomod: Default::default(),
             separators: Default::default(),
             mods: mods

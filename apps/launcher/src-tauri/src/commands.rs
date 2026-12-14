@@ -246,15 +246,15 @@ pub struct BuildInfo {
     /// The finished update to the installed build; none after a first install.
     last_update: Option<LastUpdateInfo>,
     /// The build's install wizard; none in author mode.
-    wizard: Option<WizardInfo>,
+    setup: Option<SetupInfo>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct WizardInfo {
-    wizard: lyno_core::wizard::Wizard,
-    choices: lyno_core::wizard::Choices,
-    /// The wizard's mods the installed build didn't have: the update asks about them.
+pub struct SetupInfo {
+    setup: lyno_core::wizard::Setup,
+    answers: lyno_core::wizard::Answers,
+    /// Question ids and FOMOD mod ids the installed build didn't ask: the update asks about them.
     pending: Vec<String>,
 }
 
@@ -520,9 +520,9 @@ fn build_info_for(
         Some(_) => build_rows(inst, game, manifest, &installed, &current, author_mode, spec_row),
     };
 
-    let wizard = manifest.wizard.clone().filter(|_| !author_mode).map(|wizard| WizardInfo {
-        wizard,
-        choices: lyno_core::wizard::current(manifest, &installed, &current),
+    let setup = manifest.setup.clone().filter(|_| !author_mode).map(|setup| SetupInfo {
+        setup,
+        answers: lyno_core::wizard::current(manifest, &installed, &current),
         pending: installed_manifest(inst)
             .filter(|_| installed.build_version.is_some())
             .map(|m| lyno_core::wizard::pending(manifest, &m))
@@ -567,7 +567,7 @@ fn build_info_for(
                 .collect();
             Some(LastUpdateInfo { from: u.from.clone()?, to: u.to.clone(), removed: u.removed.clone(), own_copies })
         }),
-        wizard,
+        setup,
     })
 }
 
@@ -1027,7 +1027,7 @@ pub fn set_mod_enabled(state: TauriState<'_, AppState>, id: String, enabled: boo
 /// The player's picks in the install wizard. Returns whether the build now has something to
 /// download: the wizard then starts the update, which brings the picked mods in.
 #[tauri::command]
-pub fn apply_install_wizard(state: TauriState<'_, AppState>, choices: lyno_core::wizard::Choices) -> CmdResult<bool> {
+pub fn apply_install_wizard(state: TauriState<'_, AppState>, answers: lyno_core::wizard::Answers) -> CmdResult<bool> {
     let inst = editable(&state)?;
     let settings = state.settings.lock().unwrap().clone();
     if !settings.build() {
@@ -1040,7 +1040,7 @@ pub fn apply_install_wizard(state: TauriState<'_, AppState>, choices: lyno_core:
     let path = inst.modlist_path(&manifest.profile);
     let mut list = ModList::load(&path).unwrap_or_default();
     let mut installed = install::load_state(&inst, &manifest, &list).map_err(err)?;
-    lyno_core::wizard::apply(&manifest, &mut installed, &mut list, &choices).map_err(|e| match e {
+    lyno_core::wizard::apply(&manifest, &mut installed, &mut list, &answers).map_err(|e| match e {
         lyno_core::Error::Manifest(message) => message,
         e => e.to_string(),
     })?;
@@ -1049,8 +1049,23 @@ pub fn apply_install_wizard(state: TauriState<'_, AppState>, choices: lyno_core:
         list.save(&path).map_err(err)?;
     }
     installed.save(&install::state_path(&inst)).map_err(err)?;
-    log::info!("install wizard: {} mod(s) picked", choices.mods.len());
+    log::info!("install wizard: {} question(s) answered", answers.questions.len());
     Ok(!plan::plan(&manifest, &installed, &list).actions.is_empty())
+}
+
+/// The pictures of the build's install wizard, downloaded once.
+#[tauri::command]
+pub async fn setup_images(app: AppHandle) -> CmdResult<std::collections::HashMap<String, String>> {
+    let state = app.state::<AppState>();
+    let settings = state.settings.lock().unwrap().clone();
+    let inst = Instance::new(&settings.instance_dir);
+    let Some(setup) = state.manifest.lock().unwrap().clone().or_else(|| installed_manifest(&inst)).and_then(|m| m.setup) else {
+        return Ok(Default::default());
+    };
+    tauri::async_runtime::spawn_blocking(move || lyno_core::wizard::images(&inst, &Downloader::new(), &setup))
+        .await
+        .map_err(err)?
+        .map_err(|e| format!("Не удалось загрузить картинки мастера: {e}"))
 }
 
 fn build_fomod(state: &AppState, id: &str) -> CmdResult<(Instance, Manifest, lyno_core::fomod::Installer, std::collections::HashMap<String, String>)> {

@@ -221,7 +221,7 @@ pub fn build(
         let prefix = format!("mods/{}/", entry.name);
         let step_label = format!("[{step}/{steps}] {}", entry.name);
         let source = |p: &str| tree::from_slash(&folder, p);
-        let fomod_source = match draft.as_ref().is_some_and(|d| d.fomod.contains(&id)) {
+        let fomod_source = match draft.as_ref().is_some_and(|d| d.fomod_mods().any(|m| *m == id)) {
             true => crate::mod_install::source_archive(&inst, &entry.name)
                 .ok_or_else(|| Error::Fomod("its archive is not in downloads/".into()))
                 .and_then(|path| crate::mod_install::Fomod::read(opts.game, &path))
@@ -274,11 +274,15 @@ pub fn build(
         ModEntry::Mod(m) if m.fomod.is_some() => Some(m.id.as_str()),
         _ => None,
     }).collect();
-    let wizard = draft.and_then(|draft| draft.fit(shipped).0).map(|mut w| {
-        w.fomod.retain(|id| with_fomod.contains(id.as_str()));
-        w
+    let setup = draft.and_then(|draft| draft.fit(shipped).0).and_then(|mut setup| {
+        for page in &mut setup.pages {
+            page.items.retain(|i| !matches!(i, crate::wizard::Item::Fomod { mod_id } if !with_fomod.contains(mod_id.as_str())));
+        }
+        setup.pages.retain(|p| !p.items.is_empty());
+        (!setup.pages.is_empty()).then_some(setup)
     });
-    let wizard = wizard.filter(|w| !w.pages.is_empty() || !w.fomod.is_empty());
+    let previous_images = opts.previous.as_ref().and_then(|m| m.setup.as_ref()).and_then(|s| s.images.as_ref());
+    let setup = setup.map(|s| packer.setup_images(s, previous_images, &mut warnings, log)).transpose()?;
     let game_exe = game_patch(opts.game, &inst);
     packer.cache.save()?;
     let Packer { assets, repacked, .. } = packer;
@@ -298,7 +302,7 @@ pub fn build(
         changelog: opts.changelog.clone(),
         base,
         mods,
-        wizard,
+        setup,
     };
     manifest.validate()?;
     for m in manifest.mod_specs().filter(|m| m.enabled) {
@@ -726,6 +730,48 @@ impl Packer<'_> {
         self.repacked.retain(|r| r.name != config_name);
         self.repacked.iter_mut().filter(|r| r.name == name).for_each(|r| r.files = None);
         Ok((package, config))
+    }
+
+    /// The pictures the setup shows, from the author's `.lyno/setup/images/`, as one package. A
+    /// picture gone from there leaves its choice without one.
+    fn setup_images(
+        &mut self,
+        mut setup: crate::wizard::Setup,
+        previous: Option<&Package>,
+        warnings: &mut Vec<String>,
+        log: &mut dyn FnMut(&str),
+    ) -> Result<crate::wizard::Setup> {
+        let dir = crate::wizard::images_dir(self.inst.root());
+        let exists = |name: &String| dir.join(name).is_file();
+        let missing: HashSet<String> = setup.image_names().filter(|n| !exists(n)).cloned().collect();
+        for name in &missing {
+            warnings.push(format!("install wizard: picture {name} is not in .lyno/setup/images, left out"));
+        }
+        let drop = |image: &mut Option<String>| {
+            if image.as_ref().is_some_and(|n| missing.contains(n)) {
+                *image = None;
+            }
+        };
+        for page in &mut setup.pages {
+            for item in &mut page.items {
+                if let crate::wizard::Item::Question(q) = item {
+                    q.choices.iter_mut().for_each(|c| drop(&mut c.image));
+                }
+            }
+        }
+        setup.presets.iter_mut().for_each(|p| drop(&mut p.image));
+        let names: HashSet<String> = setup.image_names().cloned().collect();
+        let files = if names.is_empty() { Vec::new() } else { tree::list_files_with(&dir, &|p| names.contains(p))? };
+        setup.images = match files.is_empty() {
+            true => None,
+            false => {
+                let name = "install wizard pictures";
+                let package = self.package(&|p| tree::from_slash(&dir, p), "setup-images/", &files, "setup-images", name, name, previous, log)?;
+                self.repacked.retain(|r| r.name != name);
+                Some(package)
+            }
+        };
+        Ok(setup)
     }
 
     /// Writes the package's file record into `out` ([`file_record_path`]) and

@@ -220,7 +220,7 @@ pub fn pending(inst: &Instance, installed: &Manifest) -> Result<Pending> {
 /// longer matches its folder and the integrity check reports it as changed:
 /// a pending change for the next release, which is what it is.
 /// Mod folders installed from an archive in `downloads/` with a FOMOD installer: the ones whose
-/// options the author may leave to players ([`crate::wizard::Wizard::fomod`]).
+/// options the author may leave to players ([`crate::wizard::Item::Fomod`]).
 pub fn fomod_mods(inst: &Instance, game: &'static crate::games::Game) -> Result<Vec<String>> {
     let has_fomod = |archive: &Path| -> Option<bool> {
         let kind = crate::archive::kind(archive).ok()?;
@@ -287,6 +287,7 @@ pub fn adopt(inst: &Instance, game: &crate::games::Game, manifest: &Manifest, ou
         mods,
         removed: Default::default(),
         picked: Default::default(),
+        answers: Default::default(),
         fomod: Default::default(),
         separators: manifest.separator_folders(),
         last_update: Some(record),

@@ -52,7 +52,8 @@ pub struct Manifest {
     /// In MO2 UI order (lowest priority first).
     pub mods: Vec<ModEntry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wizard: Option<crate::wizard::Wizard>,
+    /// The install wizard. Launchers before it ignore the field and show none.
+    pub setup: Option<crate::wizard::Setup>,
 }
 
 fn cyberpunk() -> String {
@@ -222,8 +223,8 @@ impl Manifest {
             }
         }
         validate_dependencies(self.mod_specs().map(|m| (m.id.as_str(), m.requires.as_slice())))?;
-        if let Some(wizard) = &self.wizard {
-            wizard.validate(self)?;
+        if let Some(setup) = &self.setup {
+            setup.validate(self)?;
         }
         for e in &self.mods {
             if let ModEntry::Separator { title, color } = e {
@@ -324,7 +325,7 @@ pub(crate) mod tests {
             changelog: vec![],
             base: package("base"),
             mods,
-            wizard: None,
+            setup: None,
         }
     }
 

@@ -19,7 +19,7 @@ use lyno_core::plan::{plan, set_enabled, Action};
 use lyno_core::publish::{build, check_published, preflight, BuildOptions, ModInfo};
 use lyno_core::release::{promote, publish, release_tag, Channel, Host, PublishOptions};
 use lyno_core::state::State;
-use lyno_core::wizard::{self, Choices, Item, Page, Pick, Wizard};
+use lyno_core::wizard::{self, Answers, Choice, Item, Page, Pick, Question, Setup};
 
 // Installed meta.ini is stamped from the manifest; compare payload files.
 fn mod_tree_hash(path: &Path) -> lyno_core::Result<lyno_core::tree::TreeHash> {
@@ -475,8 +475,16 @@ fn players_remove_optional_build_mods() {
     assert!(!st.removed.contains("redmod-thing") && st.removed.contains("archive-mod"));
 }
 
-/// The author lays out an install wizard; the player picks in it before the first install and
-/// gets only the picks, then brings a mod back with it later.
+fn choice(id: &str, mods: &[&str], image: Option<String>) -> Choice {
+    Choice { id: id.into(), title: id.into(), description: String::new(), image, mods: mods.iter().map(|m| m.to_string()).collect(), default: false }
+}
+
+fn answer(question: &str, choice: &str) -> Answers {
+    Answers { questions: [(question.to_string(), vec![choice.to_string()])].into(), ..Default::default() }
+}
+
+/// The author asks one question with a picture on each choice; the player answers before the
+/// first install and gets only the picked choice's mod and the pictures, then changes the answer.
 #[test]
 fn install_wizard_picks_what_is_downloaded() {
     use lyno_core::install::load_state;
@@ -486,31 +494,38 @@ fn install_wizard_picks_what_is_downloaded() {
     author_instance(&author);
     let (base_url, log) = serve(release.clone());
     let out = tmp.path().join("out");
-    let draft = Wizard {
-        pages: vec![Page {
-            title: "Extras".into(),
-            description: String::new(),
-            items: vec![
-                Item::Group { title: "Pick one".into(), description: String::new(), pick: Pick::One, mods: vec!["archive-mod".into(), "redmod-thing".into()] },
-                Item::Mod { id: "gone".into() },
-            ],
-        }],
-        ..Default::default()
+    let picture = wizard::save_image(&author, b"JPEG archive").unwrap();
+    let question = Question {
+        id: "extras".into(),
+        title: "Extras".into(),
+        description: String::new(),
+        pick: Pick::One,
+        choices: vec![
+            choice("archive", &["archive-mod"], Some(picture.clone())),
+            choice("redmod", &["redmod-thing"], Some("lost.jpg".into())),
+            choice("gone", &["gone"], None),
+        ],
     };
+    let draft = Setup { pages: vec![Page { title: "Extras".into(), description: String::new(), items: vec![Item::Question(question)] }], ..Default::default() };
     wizard::save_draft(&author, &draft).unwrap();
     let warnings = preflight(&author, games::cyberpunk(), "LYNO", "2.31", &out).unwrap();
     assert!(warnings.iter().any(|w| w.contains("gone is not in the build")), "{warnings:?}");
     let built = build(&author, &options("1.0.0", &base_url, &out, None), &mut |_| ModInfo::default(), &mut |_| {}).unwrap();
-    assert_eq!(built.warnings, warnings);
+    assert_eq!(built.warnings.len(), warnings.len() + 1, "{:?}", built.warnings);
+    assert!(built.warnings.iter().any(|w| w.contains("picture lost.jpg")), "{:?}", built.warnings);
     upload(&built, &release);
     let m = built.manifest;
-    assert_eq!(m.wizard.as_ref().unwrap().mod_ids().collect::<Vec<_>>(), ["archive-mod", "redmod-thing"]);
+    let setup = m.setup.as_ref().unwrap();
+    assert_eq!(setup.questions().next().unwrap().choices.len(), 2);
 
     let user = Instance::new(tmp.path().join("user"));
+    let images = wizard::images(&user, &Downloader::new(), setup).unwrap();
+    assert_eq!(images.len(), 1, "a picture gone from the author's disk leaves its choice without one");
+    assert!(images[&picture].starts_with("data:image/jpeg;base64,"));
+
     let mut state = State::load(&state_path(&user)).unwrap();
     let mut list = ModList::default();
-    assert!(wizard::apply(&m, &mut state, &mut list, &Choices::default()).is_err(), "a group of one asks for one");
-    let picks = Choices { mods: ["redmod-thing".to_string()].into(), ..Default::default() };
+    let picks = answer("extras", "redmod");
     wizard::apply(&m, &mut state, &mut list, &picks).unwrap();
     state.save(&state_path(&user)).unwrap();
     log.lock().unwrap().clear();
@@ -521,15 +536,15 @@ fn install_wizard_picks_what_is_downloaded() {
     assert_eq!(list.get("REDmod Thing").unwrap().state, EntryState::Enabled);
 
     let mut state = load_state(&user, &m, &list).unwrap();
-    assert_eq!(wizard::current(&m, &state, &list), picks);
+    assert_eq!(wizard::current(&m, &state, &list).questions, picks.questions);
     let mut list = list;
-    wizard::apply(&m, &mut state, &mut list, &Choices { mods: ["archive-mod".to_string()].into(), ..Default::default() }).unwrap();
+    wizard::apply(&m, &mut state, &mut list, &answer("extras", "archive")).unwrap();
     state.save(&state_path(&user)).unwrap();
     list.save(&user.modlist_path("LYNO")).unwrap();
     assert_eq!(install(&user, &m), [Action::Install { id: "archive-mod".into() }]);
     let list = ModList::load(&user.modlist_path("LYNO")).unwrap();
     assert_eq!(list.get("Archive Mod").unwrap().state, EntryState::Enabled);
-    assert_eq!(list.get("REDmod Thing").unwrap().state, EntryState::Disabled, "unpicked stays installed, switched off");
+    assert_eq!(list.get("REDmod Thing").unwrap().state, EntryState::Disabled, "not picked stays installed, switched off");
 }
 
 const HUD_CONFIG: &str = r#"<config><moduleName>HUD</moduleName>
@@ -582,7 +597,8 @@ fn players_pick_fomod_options_of_build_mods() {
     write(&author, "mods/HUD/archive/pc/mod/hud.archive", b"red hud");
     let list = std::fs::read_to_string(author.join("profiles/LYNO/modlist.txt")).unwrap();
     write(&author, "profiles/LYNO/modlist.txt", list.replace("+REDmod Thing", "+HUD\r\n+REDmod Thing").as_bytes());
-    let draft = Wizard { pages: vec![Page { title: "HUD".into(), description: String::new(), items: vec![Item::Mod { id: "hud".into() }] }], presets: vec![], fomod: vec!["hud".into(), "archive-mod".into()] };
+    let items = vec![Item::Fomod { mod_id: "hud".into() }, Item::Fomod { mod_id: "archive-mod".into() }];
+    let draft = Setup { pages: vec![Page { title: "HUD".into(), description: String::new(), items }], ..Default::default() };
     wizard::save_draft(&author, &draft).unwrap();
     assert_eq!(lyno_core::author::fomod_mods(&Instance::new(&author), games::cyberpunk()).unwrap(), ["HUD"], "the mods the editor offers");
 
@@ -594,7 +610,7 @@ fn players_pick_fomod_options_of_build_mods() {
     upload(&built, &release);
     let m = built.manifest;
     assert_eq!(m.schema, lyno_core::manifest::SCHEMA_VERSION);
-    assert_eq!(m.wizard.as_ref().unwrap().fomod, ["hud"], "a mod without its archive ships as installed");
+    assert_eq!(m.setup.as_ref().unwrap().fomod_mods().collect::<Vec<_>>(), ["hud"], "a mod without its archive ships as installed");
     let hud = m.mod_specs().find(|s| s.id == "hud").unwrap();
     assert_eq!(hud.fomod.as_ref().unwrap().default, Some(hud_choice("Red")));
 
@@ -603,7 +619,7 @@ fn players_pick_fomod_options_of_build_mods() {
     assert_eq!(installer.outline().steps[0].groups[0].plugins[1].name, "Blue", "the wizard asks before the archive is downloaded");
     assert_eq!(images["fomod/red.png"], "data:image/png;base64,UE5H");
     let mut state = State::default();
-    let mut picks = Choices { mods: ["hud".to_string()].into(), ..Default::default() };
+    let mut picks = Answers::default();
     picks.fomod.insert("hud".into(), hud_choice("Blue"));
     wizard::apply(&m, &mut state, &mut ModList::default(), &picks).unwrap();
     state.save(&state_path(&user)).unwrap();
