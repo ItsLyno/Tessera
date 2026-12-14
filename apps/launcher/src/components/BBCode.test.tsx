@@ -34,7 +34,9 @@ describe("BBCode description", () => {
   });
 
   it("hides spoilers and sets off quotes and code", () => {
-    expect(html("[spoiler]secret[/spoiler]")).toMatch(/<details[^>]*><summary[^>]*>Спойлер<\/summary>.*secret.*<\/details>/);
+    const spoiler = html("[spoiler]secret[/spoiler]");
+    expect(spoiler).toMatch(/<button[^>]*aria-expanded="false"[^>]*>.*?Спойлер<\/button>/);
+    expect(spoiler).toMatch(/<div[^>]*\bhidden=""[^>]*><div[^>]*>secret<\/div>/);
     expect(html("[quote]said[/quote]")).toMatch(/<blockquote[^>]*>said<\/blockquote>/);
     expect(html("[code][b]raw[/b][/code]")).toMatch(/<pre[^>]*>\[b\]raw\[\/b\]<\/pre>/);
   });

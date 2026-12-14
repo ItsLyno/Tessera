@@ -4,6 +4,7 @@ import { api } from "../api";
 import { gamePluginPrompt } from "../game-plugin-prompt";
 import { useApp } from "../store";
 import { Button } from "./Button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./Collapsible";
 import { GameCover } from "./GamePicker";
 
 const folderName = (dir: string) => dir.split(/[\\/]/).pop() ?? dir;
@@ -159,12 +160,14 @@ export function GamePlugins() {
           </Button>
           <span role="status" className="text-[13px] text-muted">{copyStatus}</span>
         </div>
-        <details>
-          <summary className="cursor-pointer text-[13px] text-muted hover:text-fg">Показать промпт</summary>
-          <pre className="mt-2 max-h-64 overflow-y-auto rounded-control bg-raised p-3 font-sans text-[13px] whitespace-pre-wrap [overflow-wrap:anywhere] select-text">
-            {gamePluginPrompt}
-          </pre>
-        </details>
+        <Collapsible>
+          <CollapsibleTrigger className="text-[13px] text-muted hover:text-fg">Показать промпт</CollapsibleTrigger>
+          <CollapsiblePanel>
+            <pre className="mt-2 max-h-64 overflow-y-auto rounded-control bg-raised p-3 font-sans text-[13px] whitespace-pre-wrap [overflow-wrap:anywhere] select-text">
+              {gamePluginPrompt}
+            </pre>
+          </CollapsiblePanel>
+        </Collapsible>
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 # Third-party notices
 
-The badge and segmented control are adapted from [T3 Code](https://github.com/pingdotgg/t3code).
+The badge, collapsible, and segmented control are adapted from [T3 Code](https://github.com/pingdotgg/t3code).
 
 MIT License
 

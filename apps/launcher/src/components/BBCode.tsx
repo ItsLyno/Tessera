@@ -1,5 +1,6 @@
 import { Play } from "lucide-react";
 import { memo, useMemo, type ReactNode } from "react";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./Collapsible";
 
 const RAW = ["img", "youtube", "code"] as const;
 const INLINE = ["b", "i", "u", "s", "size", "url"] as const;
@@ -167,10 +168,12 @@ function Tagged({ el, onLink }: { el: Element; onLink: (url: string) => void }) 
       return <blockquote className="border-l-2 border-line pl-3 text-faint">{kids()}</blockquote>;
     case "spoiler":
       return (
-        <details className="rounded-lg border border-line px-3 py-2">
-          <summary className="cursor-pointer text-fg select-none">{el.arg || "Спойлер"}</summary>
-          <div className="pt-2">{kids()}</div>
-        </details>
+        <Collapsible className="rounded-lg border border-line px-3 py-2">
+          <CollapsibleTrigger className="text-fg">{el.arg || "Спойлер"}</CollapsibleTrigger>
+          <CollapsiblePanel>
+            <div className="pt-2">{kids()}</div>
+          </CollapsiblePanel>
+        </Collapsible>
       );
     case "center":
       return <div className="text-center">{kids()}</div>;

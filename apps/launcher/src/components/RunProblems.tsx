@@ -4,6 +4,7 @@ import { api, type RunReport } from "../api";
 import { plural } from "../format";
 import { useApp } from "../store";
 import { Button } from "./Button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./Collapsible";
 import { LogViewer } from "./LogViewer";
 import { Dialog, DialogClose } from "./Dialog";
 
@@ -53,10 +54,14 @@ export function RunProblems({ report, onClose }: { report: RunReport; onClose: (
               {p.hint && <p className="text-fg">{p.hint}</p>}
               <pre className="overflow-x-auto font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-fg/70">{p.title}</pre>
               {p.samples.length > 1 && (
-                <details className="text-muted">
-                  <summary className="cursor-pointer text-[12px]">Ещё записи из лога ({p.samples.length - 1})</summary>
-                  <pre className="mt-1 overflow-x-auto font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-fg/70">{p.samples.slice(1).join("\n\n")}</pre>
-                </details>
+                <Collapsible>
+                  <CollapsibleTrigger className="text-[12px] text-muted hover:text-fg">
+                    Ещё записи из лога ({p.samples.length - 1})
+                  </CollapsibleTrigger>
+                  <CollapsiblePanel>
+                    <pre className="mt-1 overflow-x-auto font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-fg/70">{p.samples.slice(1).join("\n\n")}</pre>
+                  </CollapsiblePanel>
+                </Collapsible>
               )}
             </div>
           </div>
