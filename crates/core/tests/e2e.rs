@@ -584,6 +584,7 @@ fn players_pick_fomod_options_of_build_mods() {
     write(&author, "profiles/LYNO/modlist.txt", list.replace("+REDmod Thing", "+HUD\r\n+REDmod Thing").as_bytes());
     let draft = Wizard { pages: vec![Page { title: "HUD".into(), description: String::new(), items: vec![Item::Mod { id: "hud".into() }] }], presets: vec![], fomod: vec!["hud".into(), "archive-mod".into()] };
     wizard::save_draft(&author, &draft).unwrap();
+    assert_eq!(lyno_core::author::fomod_mods(&Instance::new(&author), games::cyberpunk()).unwrap(), ["HUD"], "the mods the editor offers");
 
     let (base_url, _) = serve(release.clone());
     let out = tmp.path().join("out");

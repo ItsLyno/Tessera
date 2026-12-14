@@ -54,9 +54,10 @@ export function toggle(wizard: InstallWizard, requires: (id: string) => string[]
 
 export function pageProblem(page: WizardPage, picks: Set<string>): string | null {
   for (const item of page.items) {
-    if (item.kind === "group" && item.pick === "one" && !item.mods.some((id) => picks.has(id))) {
-      return `Выберите вариант в группе «${item.title}»`;
-    }
+    if (item.kind !== "group") continue;
+    const count = item.mods.filter((id) => picks.has(id)).length;
+    if (item.pick === "one" && count === 0) return `Выберите вариант в группе «${item.title}»`;
+    if (item.pick !== "any" && count > 1) return `В группе «${item.title}» можно выбрать только один вариант`;
   }
   return null;
 }
@@ -98,4 +99,17 @@ export function draftProblems(wizard: InstallWizard): string[] {
 export function unassigned(wizard: InstallWizard, optional: string[]): string[] {
   const asked = new Set(wizardMods(wizard));
   return optional.filter((id) => !asked.has(id));
+}
+
+export function fomodOffPages(wizard: InstallWizard): string[] {
+  const onPages = new Set(wizardMods(wizard));
+  return (wizard.fomod ?? []).filter((id) => !onPages.has(id));
+}
+
+export function normalize(wizard: InstallWizard, picks: Set<string>): Set<string> {
+  const next = new Set(picks);
+  for (const g of groups(wizard).filter((g) => g.pick !== "any")) {
+    for (const extra of g.mods.filter((id) => next.has(id)).slice(1)) next.delete(extra);
+  }
+  return next;
 }

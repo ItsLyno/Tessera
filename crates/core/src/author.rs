@@ -219,6 +219,21 @@ pub fn pending(inst: &Instance, installed: &Manifest) -> Result<Pending> {
 /// If a mod was edited between packing and publishing, the recorded hash no
 /// longer matches its folder and the integrity check reports it as changed:
 /// a pending change for the next release, which is what it is.
+/// Mod folders installed from an archive in `downloads/` with a FOMOD installer: the ones whose
+/// options the author may leave to players ([`crate::wizard::Wizard::fomod`]).
+pub fn fomod_mods(inst: &Instance, game: &'static crate::games::Game) -> Result<Vec<String>> {
+    let has_fomod = |archive: &Path| -> Option<bool> {
+        let kind = crate::archive::kind(archive).ok()?;
+        let entries = crate::archive::entries(archive, kind).ok()?;
+        Some(matches!(game.archive.layout(&entries), crate::archive::Layout::Fomod { .. }))
+    };
+    Ok(inst
+        .scan_mods()?
+        .into_keys()
+        .filter(|folder| crate::mod_install::source_archive(inst, folder).is_some_and(|a| has_fomod(&a) == Some(true)))
+        .collect())
+}
+
 pub fn adopt(inst: &Instance, game: &crate::games::Game, manifest: &Manifest, out_dir: Option<&Path>) -> Result<State> {
     for spec in manifest.mod_specs() {
         if !inst.mods_dir().join(&spec.name).is_dir() {

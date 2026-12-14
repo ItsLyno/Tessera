@@ -11,6 +11,7 @@ import {
   type BackupScope,
   type BuildInfo,
   type InstallWizard,
+  type WizardChoices,
   type BuiltRelease,
   type DownloadItem,
   type Games,
@@ -127,7 +128,7 @@ interface AppStore {
   previewWizard: (draft: InstallWizard) => void;
   closeWizard: () => void;
   /** Saves the picks and starts the update when they need one. Throws for the wizard to show. */
-  applyWizard: (mods: string[]) => Promise<void>;
+  applyWizard: (choices: WizardChoices) => Promise<void>;
   /** Official MO2 into a new instance; progress shows as an update's. */
   startMo2Setup: (dir?: string | null) => Promise<void>;
   requires: RequireInfo[] | null;
@@ -344,8 +345,8 @@ export const useApp = create<AppStore>((set, get) => ({
   openWizard: (mode) => set({ wizard: mode, wizardPreview: null }),
   previewWizard: (draft) => set({ wizard: "full", wizardPreview: draft }),
   closeWizard: () => set({ wizard: null, wizardPreview: null }),
-  applyWizard: async (mods) => {
-    const install = await api.applyInstallWizard({ mods });
+  applyWizard: async (choices) => {
+    const install = await api.applyInstallWizard(choices);
     set({ wizard: null });
     if (install) await get().startUpdate({ skipWizard: true });
     else await get().refreshBuild();

@@ -393,9 +393,13 @@ export interface WizardPreset {
 export interface InstallWizard {
   pages: WizardPage[];
   presets?: WizardPreset[];
+  /** Mods whose FOMOD options the player picks. */
+  fomod?: string[];
 }
 export interface WizardChoices {
   mods: string[];
+  /** FOMOD choices by mod id, as `wizardFomodChoice` encodes them. */
+  fomod?: Record<string, string>;
 }
 export interface WizardInfo {
   wizard: InstallWizard;
@@ -985,6 +989,10 @@ export const api = !import.meta.env.DEV || isTauri()
       startUpdate: () => invoke<void>("start_update"),
       /** Saves the install wizard's picks; true when the build now has something to install. */
       applyInstallWizard: (choices: WizardChoices) => invoke<boolean>("apply_install_wizard", { choices }),
+      /** A build mod's FOMOD installer at `choice` (picked in the wizard so far), else at its current choice. */
+      wizardFomod: (id: string, choice: string | null) => invoke<FomodWizard>("wizard_fomod", { id, choice }),
+      wizardFomodEval: (id: string, selection: FomodSelection) => invoke<FomodState>("wizard_fomod_eval", { id, selection }),
+      wizardFomodChoice: (id: string, selection: FomodSelection) => invoke<string>("wizard_fomod_choice", { id, selection }),
       cancelUpdate: () => invoke<void>("cancel_update"),
       /** Null when cancelled. */
       verifyBuild: () => invoke<VerifyReport | null>("verify_build"),
@@ -1000,6 +1008,8 @@ export const api = !import.meta.env.DEV || isTauri()
       /** The install wizard's draft of the next release; null before the first save. */
       authorWizard: () => invoke<InstallWizard | null>("author_wizard"),
       authorSaveWizard: (wizard: InstallWizard) => invoke<void>("author_save_wizard", { wizard }),
+      /** Mod folders installed from an archive with a FOMOD installer. */
+      authorFomodMods: () => invoke<string[]>("author_fomod_mods"),
       authorChanges: () => invoke<Pending>("author_changes"),
       /** Records the published build as installed: the author has just released it from this instance. */
       authorAdopt: () => invoke<void>("author_adopt"),

@@ -135,6 +135,19 @@ pub fn author_wizard(state: TauriState<'_, AppState>) -> CmdResult<Option<lyno_c
     lyno_core::wizard::load_draft(&settings.instance_dir).map_err(err)
 }
 
+/// Mod folders whose FOMOD options players may pick: installed from an archive with an installer.
+#[tauri::command]
+pub async fn author_fomod_mods(app: AppHandle) -> CmdResult<Vec<String>> {
+    let settings = app.state::<AppState>().settings.lock().unwrap().clone();
+    if !settings.author_mode {
+        return Err("Доступно только в режиме автора".into());
+    }
+    let game = app.state::<AppState>().game();
+    tauri::async_runtime::spawn_blocking(move || author::fomod_mods(&Instance::new(&settings.instance_dir), game).map_err(err))
+        .await
+        .map_err(err)?
+}
+
 #[tauri::command]
 pub fn author_save_wizard(state: TauriState<'_, AppState>, wizard: lyno_core::wizard::Wizard) -> CmdResult<()> {
     let settings = ready(&state)?;

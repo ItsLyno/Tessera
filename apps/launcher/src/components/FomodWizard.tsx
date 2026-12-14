@@ -19,13 +19,46 @@ const kindHints: Partial<Record<PluginKind, string>> = {
   notUsable: "недоступно",
 };
 
+export interface FomodSource {
+  title: string;
+  subtitle?: string | null;
+  load: () => Promise<Wizard>;
+  evaluate: (selection: FomodSelection) => Promise<FomodState>;
+  submit: (selection: FomodSelection) => Promise<void>;
+  submitLabel: string;
+  /** Offers the choice the wizard started from under this label. */
+  previousLabel?: string;
+  closeTitle: string;
+}
+
+/** A FOMOD installer of the Nexus download queue. */
+export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => void }) {
+  const job = useApp((s) => s.nexusJobs.find((j) => j.id === jobId));
+
+  // The job left "choosing" (cancelled, or installing from another window): nothing to choose anymore.
+  useEffect(() => {
+    if (job && job.state.kind !== "choosing") onClose();
+  }, [job?.state.kind]);
+
+  const source: FomodSource = {
+    title: job?.title ?? "Установщик мода",
+    subtitle: job?.version,
+    load: () => api.nexusFomod(jobId),
+    evaluate: (selection) => api.nexusFomodEval(jobId, selection),
+    submit: (selection) => api.nexusFomodInstall(jobId, selection),
+    submitLabel: "Установить",
+    previousLabel: "Как в прошлый раз",
+    closeTitle: "Закрыть: выбор можно продолжить из списка загрузок",
+  };
+  return <FomodDialog source={source} onClose={onClose} />;
+}
+
 /**
  * The options of a FOMOD installer, page by page like in MO2. The launcher
  * evaluates every click (visible pages, option types, group rules), so what
  * the wizard shows is what gets installed.
  */
-export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => void }) {
-  const job = useApp((s) => s.nexusJobs.find((j) => j.id === jobId));
+export function FomodDialog({ source, onClose }: { source: FomodSource; onClose: () => void }) {
   const { run } = useApp();
   const [wizard, setWizard] = useState<Wizard | null>(null);
   const [state, setState] = useState<FomodState | null>(null);
@@ -37,8 +70,8 @@ export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => 
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    api
-      .nexusFomod(jobId)
+    source
+      .load()
       .then((w) => {
         setWizard(w);
         setState(w.state);
@@ -47,12 +80,7 @@ export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => 
         setAt(first < 0 ? 0 : first);
       })
       .catch((e) => setLoadError(String(e)));
-  }, [jobId]);
-
-  // The job left "choosing" (cancelled, or installing from another window): nothing to choose anymore.
-  useEffect(() => {
-    if (job && job.state.kind !== "choosing") onClose();
-  }, [job?.state.kind]);
+  }, []);
 
   const steps = wizard?.outline.steps ?? [];
   const visibleSteps = state ? steps.map((_, i) => i).filter((i) => state.visible[i]) : [];
@@ -62,7 +90,7 @@ export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => 
   const evaluate = (next: FomodSelection) =>
     run(async () => {
       setPicked(next);
-      setState(await api.nexusFomodEval(jobId, next));
+      setState(await source.evaluate(next));
     });
 
   /** Seen steps keep what they showed, so later flags can't silently change them. */
@@ -104,7 +132,7 @@ export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => 
     run(async () => {
       setBusy(true);
       try {
-        await api.nexusFomodInstall(jobId, selection);
+        await source.submit(selection);
         onClose();
       } finally {
         setBusy(false);
@@ -116,21 +144,21 @@ export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => 
   const focused = step && state ? (focus ?? firstPicked(state.selection[at])) : null;
   const plugin = focused && step ? step.groups[focused.group]?.plugins[focused.plugin] : null;
   const image = (plugin?.image && wizard?.images[plugin.image]) || (wizard?.outline.image && wizard.images[wizard.outline.image]) || null;
-  const title = wizard?.outline.name ?? job?.title ?? "Установщик мода";
+  const title = wizard?.outline.name ?? source.title;
 
   return (
     <Dialog onClose={onClose} dismiss="none" label={title} className="h-full max-h-[640px] max-w-5xl">
       <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-5">
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{title}</div>
-          {job?.version && <div className="font-mono text-xs text-muted">{job.version}</div>}
+          {source.subtitle && <div className="font-mono text-xs text-muted">{source.subtitle}</div>}
         </div>
         {visibleSteps.length > 1 && (
           <div className="font-mono text-xs text-muted tabular-nums">
             Шаг {pos + 1} из {visibleSteps.length}
           </div>
         )}
-        <DialogClose onClick={onClose} title="Закрыть: выбор можно продолжить из списка загрузок" />
+        <DialogClose onClick={onClose} title={source.closeTitle} />
       </div>
 
       {loadError && <p className="p-6 text-[13px] text-bad">{loadError}</p>}
@@ -219,7 +247,7 @@ export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => 
 
       {wizard && state && (
         <div className="flex h-16 shrink-0 items-center gap-2 border-t border-line px-5">
-          {wizard.previous && (
+          {wizard.previous && source.previousLabel && (
             <Button
               variant="ghost"
               disabled={busy || !state.valid.every(Boolean)}
@@ -227,7 +255,7 @@ export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => 
               onClick={() => install(shown(state))}
             >
               <History size={15} />
-              Как в прошлый раз
+              {source.previousLabel}
             </Button>
           )}
           <div className="flex-1" />
@@ -240,7 +268,7 @@ export function FomodWizard({ jobId, onClose }: { jobId: number; onClose: () => 
           {last ? (
             <Button variant="primary" disabled={busy || !state.valid.every(Boolean)} onClick={() => install(shown(state))}>
               {busy && <Loader2 size={15} className="animate-spin" />}
-              Установить
+              {source.submitLabel}
             </Button>
           ) : (
             <Button variant="primary" disabled={!state.valid[at]} onClick={() => go(visibleSteps[pos + 1])}>

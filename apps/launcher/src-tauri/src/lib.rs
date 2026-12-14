@@ -167,6 +167,7 @@ pub fn run() {
             author::author_metadata,
             author::author_save_metadata,
             author::author_wizard,
+            author::author_fomod_mods,
             author::author_save_wizard,
             author::author_changes,
             author::author_adopt,

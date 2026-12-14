@@ -264,6 +264,7 @@ const mockWizard: InstallWizard = {
       ],
     },
   ],
+  fomod: ["appearance-menu-mod", "cyber-engine-tweaks"],
   presets: [
     { name: "Рекомендуемая", description: "Как задумал автор", mods: ["natural-weather", "nova-lut", "better-vehicle-handling", "immersive-rippers", "better-netrunning", "smarter-ai", "hyst-body", "appearance-menu-mod"] },
     { name: "Для слабого ПК", description: "Без тяжёлых текстур", mods: ["better-sky", "better-vehicle-handling", "hyst-body"] },
@@ -927,6 +928,10 @@ export const mock = {
     build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, enabled } : m)) };
   },
   authorWizard: async (): Promise<InstallWizard | null> => authorDraft,
+  authorFomodMods: async () => {
+    await delay(500);
+    return ["Appearance Menu Mod", "Cyber Engine Tweaks", "Hyst Body"];
+  },
   authorSaveWizard: async (wizard: InstallWizard) => {
     await delay(200);
     authorDraft = wizard;
@@ -1678,6 +1683,17 @@ export const mock = {
   nexusFomodInstall: async (id: number, selection: FomodSelection) => {
     if (!fomodEval(selection).valid.every(Boolean)) throw new Error("Шаг «Основной вариант»: выберите варианты");
     void simulateFomodInstall(id);
+  },
+  wizardFomod: async (_id: string, choice: string | null): Promise<FomodWizard> => {
+    await delay(300);
+    const previous: FomodSelection | null = choice ? JSON.parse(choice) : null;
+    return { outline: fomodOutline, images: {}, previous, state: fomodEval(previous ?? []) };
+  },
+  wizardFomodEval: async (_id: string, selection: FomodSelection) => fomodEval(selection),
+  wizardFomodChoice: async (_id: string, selection: FomodSelection) => {
+    const state = fomodEval(selection);
+    if (!state.valid.every(Boolean)) throw new Error("Шаг «Основной вариант»: выберите варианты");
+    return JSON.stringify(state.selection);
   },
   onCoversChanged: async (_handler: () => void) => () => {},
   onNexus: async (h: NexusHandlers) => {

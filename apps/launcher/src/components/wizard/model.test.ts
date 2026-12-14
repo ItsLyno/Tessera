@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InstallWizard, WizardItem } from "../../api";
-import { downloadSize, draftProblems, pageProblem, pagesFor, presetOf, toggle, unassigned, wizardMode } from "./model";
+import { downloadSize, draftProblems, fomodOffPages, normalize, pageProblem, pagesFor, presetOf, toggle, unassigned, wizardMode } from "./model";
 
 const group = (pick: "any" | "one" | "atMostOne", mods: string[]): WizardItem => ({ kind: "group", title: "Небо", pick, mods });
 const one = (id: string): WizardItem => ({ kind: "mod", id });
@@ -98,5 +98,22 @@ describe("the author's draft", () => {
 
   it("offers the optional mods no page has yet", () => {
     expect(unassigned(wizard, ["hd", "new", "lib"])).toEqual(["new"]);
+  });
+});
+
+describe("FOMOD mods in the wizard", () => {
+  it("get a step of their own when no page has them", () => {
+    expect(fomodOffPages({ ...wizard, fomod: ["hd", "core-ui"] })).toEqual(["core-ui"]);
+    expect(fomodOffPages(wizard)).toEqual([]);
+  });
+});
+
+describe("the picks the wizard starts from", () => {
+  it("keep one mod of an exclusive group switched on twice", () => {
+    expect(normalize(wizard, set("sky-a", "sky-b", "hud-a", "hud-b", "hd"))).toEqual(set("sky-a", "hud-a", "hd"));
+  });
+
+  it("are refused on a page when a group has two", () => {
+    expect(pageProblem(wizard.pages[0], set("sky-a", "sky-b"))).toContain("только один");
   });
 });

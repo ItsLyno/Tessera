@@ -1,18 +1,22 @@
-import { ArrowLeft, Check, Layers, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Check, Layers, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { BuildInfo, InstallWizard as InstallWizardDraft, ModRow, WizardInfo, WizardItem, WizardPage, WizardPick } from "../../api";
+import { api, type BuildInfo, type InstallWizard as InstallWizardDraft, type ModRow, type WizardInfo, type WizardItem, type WizardPage, type WizardPick } from "../../api";
 import city from "../../assets/background.webp";
 import { formatBytes, plural } from "../../format";
 import { useApp } from "../../store";
 import { Button } from "../Button";
+import { FomodDialog } from "../FomodWizard";
 import { BLUR_SWAP, Dots, ErrorBanner, Scene } from "../onboarding/parts";
 import { WindowControls } from "../Topbar";
-import { downloadSize, pageProblem, pagesFor, presetOf, toggle, wizardMods, type WizardMode } from "./model";
+import { downloadSize, fomodOffPages, normalize, pageProblem, pagesFor, presetOf, toggle, wizardMods, type WizardMode } from "./model";
 
 type BuildMod = Extract<ModRow, { kind: "mod" }>;
-type Step = { kind: "intro" } | { kind: "page"; page: WizardPage } | { kind: "summary" };
+type Step = { kind: "intro" } | { kind: "page"; page: WizardPage } | { kind: "fomod"; ids: string[] } | { kind: "summary" };
+
+/** Opens a FOMOD mod's options; absent where they can't be picked (the author's preview). */
+type Configure = ((id: string) => void) | undefined;
 
 const PICK_HINT: Record<WizardPick, string> = {
   one: "Выберите один вариант",
@@ -43,12 +47,21 @@ function Flow(props: { build: BuildInfo; info: WizardInfo; mode: WizardMode; pre
   const applyWizard = useApp((s) => s.applyWizard);
   const rows = useMemo(() => new Map(build.mods.flatMap((m) => (m.kind === "mod" ? [[m.id, m] as const] : []))), [build.mods]);
   const pending = mode === "pending" ? info.pending : [];
-  const steps: Step[] = useMemo(
-    () => [{ kind: "intro" }, ...pagesFor(wizard, pending).map((page): Step => ({ kind: "page", page })), { kind: "summary" }],
-    [wizard, pending],
-  );
+  const steps: Step[] = useMemo(() => {
+    const offPages = fomodOffPages(wizard).filter((id) => mode === "full" || pending.includes(id));
+    return [
+      { kind: "intro" },
+      ...pagesFor(wizard, pending).map((page): Step => ({ kind: "page", page })),
+      ...(offPages.length > 0 ? [{ kind: "fomod", ids: offPages } as Step] : []),
+      { kind: "summary" },
+    ];
+  }, [wizard, pending, mode]);
   const [index, setIndex] = useState(0);
-  const [picks, setPicks] = useState(() => new Set(info.choices.mods));
+  const [picks, setPicks] = useState(() => normalize(wizard, new Set(info.choices.mods)));
+  const [fomod, setFomod] = useState<Record<string, string>>(() => info.choices.fomod ?? {});
+  const [configuring, setConfiguring] = useState<string | null>(null);
+  const fomodMods = new Set(wizard.fomod ?? []);
+  const configure: Configure = preview ? undefined : setConfiguring;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,7 +76,7 @@ function Flow(props: { build: BuildInfo; info: WizardInfo; mode: WizardMode; pre
     setBusy(true);
     setError(null);
     try {
-      await applyWizard([...picks]);
+      await applyWizard({ mods: [...picks], fomod });
     } catch (e) {
       setError(String(e));
       setBusy(false);
@@ -92,17 +105,29 @@ function Flow(props: { build: BuildInfo; info: WizardInfo; mode: WizardMode; pre
             body: (
               <div className="space-y-5">
                 {step.page.items.map((item, i) => (
-                  <Item key={i} item={item} rows={rows} picks={picks} pending={pending} onPick={pick} />
+                  <Item key={i} item={item} rows={rows} picks={picks} pending={pending} onPick={pick} fomod={fomodMods} configure={configure} />
                 ))}
               </div>
             ),
           }
-        : {
+        : step.kind === "fomod"
+          ? {
+              title: "Варианты установки",
+              text: "У этих модов есть свой установщик с вариантами. Без выбора они встанут так, как у автора сборки.",
+              body: (
+                <div className="space-y-2">
+                  {step.ids.map((id) => rows.get(id)).filter((m): m is BuildMod => !!m).map((m) => (
+                    <FomodRow key={m.id} row={m} chosen={m.id in fomod} configure={configure} />
+                  ))}
+                </div>
+              ),
+            }
+          : {
             title: "Всё готово к установке",
             text: firstInstall
               ? "Сначала скачается основа сборки, затем выбранные моды. Прогресс будет на главном экране."
               : "Выбранные моды скачаются, невыбранные выключатся: их можно вернуть этим же мастером.",
-            body: <Summary asked={asked} rows={rows} picks={picks} />,
+            body: <Summary asked={asked} rows={rows} picks={picks} fomod={Object.keys(fomod).length} />,
           };
 
   const cta = index < steps.length - 1 ? "Далее" : preview ? "Закрыть предпросмотр" : firstInstall ? "Установить сборку" : "Применить";
@@ -111,6 +136,24 @@ function Flow(props: { build: BuildInfo; info: WizardInfo; mode: WizardMode; pre
     <div className="fixed inset-0 z-50 overflow-hidden bg-bg text-fg select-none">
       <Scene picture={city} hidden={false} />
       <div className="pointer-events-none absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
+      {configuring && (
+        <FomodDialog
+          key={configuring}
+          onClose={() => setConfiguring(null)}
+          source={{
+            title: rows.get(configuring)?.title ?? rows.get(configuring)?.name ?? configuring,
+            subtitle: rows.get(configuring)?.version,
+            load: () => api.wizardFomod(configuring, fomod[configuring] ?? null),
+            evaluate: (selection) => api.wizardFomodEval(configuring, selection),
+            submit: async (selection) => {
+              const choice = await api.wizardFomodChoice(configuring, selection);
+              setFomod((f) => ({ ...f, [configuring]: choice }));
+            },
+            submitLabel: "Готово",
+            closeTitle: "Закрыть без изменений",
+          }}
+        />
+      )}
 
       <div className="absolute inset-0 flex flex-col">
         <div data-tauri-drag-region className="relative z-30 flex h-12 shrink-0 items-center gap-2 px-6">
@@ -191,12 +234,21 @@ function Presets({ build, picks, onPick }: { build: BuildInfo; picks: Set<string
   );
 }
 
-function Item(props: { item: WizardItem; rows: Map<string, BuildMod>; picks: Set<string>; pending: string[]; onPick: (id: string, on: boolean) => void }) {
-  const { item, rows, picks, pending, onPick } = props;
+function Item(props: {
+  item: WizardItem;
+  rows: Map<string, BuildMod>;
+  picks: Set<string>;
+  pending: string[];
+  onPick: (id: string, on: boolean) => void;
+  fomod: Set<string>;
+  configure: Configure;
+}) {
+  const { item, rows, picks, pending, onPick, fomod, configure } = props;
   const card = (id: string, radio: boolean) => {
     const row = rows.get(id);
     if (!row) return null;
-    return <ModCard key={id} row={row} rows={rows} radio={radio} picked={picks.has(id)} fresh={pending.includes(id)} onPick={(on) => onPick(id, on)} />;
+    const options = fomod.has(id) && configure ? () => configure(id) : undefined;
+    return <ModCard key={id} row={row} rows={rows} radio={radio} picked={picks.has(id)} fresh={pending.includes(id)} onPick={(on) => onPick(id, on)} onOptions={options} />;
   };
   if (item.kind === "mod") return card(item.id, false);
   const radio = item.pick !== "any";
@@ -215,11 +267,19 @@ function Item(props: { item: WizardItem; rows: Map<string, BuildMod>; picks: Set
   );
 }
 
-function ModCard(props: { row: BuildMod; rows: Map<string, BuildMod>; radio: boolean; picked: boolean; fresh: boolean; onPick: (on: boolean) => void }) {
-  const { row, rows, radio, picked, fresh, onPick } = props;
+function ModCard(props: {
+  row: BuildMod;
+  rows: Map<string, BuildMod>;
+  radio: boolean;
+  picked: boolean;
+  fresh: boolean;
+  onPick: (on: boolean) => void;
+  onOptions?: () => void;
+}) {
+  const { row, rows, radio, picked, fresh, onPick, onOptions } = props;
   const needs = row.requires.map((id) => rows.get(id)).filter((m): m is BuildMod => !!m);
   const meta = [row.author, row.version, formatBytes(row.size)].filter(Boolean).join(" · ");
-  return (
+  const card = (
     <Tile active={picked} round={false} onClick={() => onPick(!picked)} role={radio ? "radio" : "checkbox"}>
       <span className="flex items-start gap-3">
         <Mark radio={radio} on={picked} />
@@ -234,13 +294,41 @@ function ModCard(props: { row: BuildMod; rows: Map<string, BuildMod>; radio: boo
           {needs.length > 0 && (
             <span className="mt-1.5 block truncate text-[11px] text-faint">Нужен: {needs.map((m) => m.title ?? m.name).join(", ")}</span>
           )}
+          {onOptions && <span className="mt-2 block h-7" />}
         </span>
       </span>
     </Tile>
   );
+  if (!onOptions) return card;
+  return (
+    <div className="relative">
+      {card}
+      <Button size="sm" variant="ghost" disabled={!picked} className="absolute bottom-2.5 left-10 h-7" onClick={onOptions}>
+        <SlidersHorizontal size={13} />
+        Варианты установки
+      </Button>
+    </div>
+  );
 }
 
-function Summary({ asked, rows, picks }: { asked: string[]; rows: Map<string, BuildMod>; picks: Set<string> }) {
+function FomodRow({ row, chosen, configure }: { row: BuildMod; chosen: boolean; configure: Configure }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl bg-white/[0.035] px-3.5 py-2.5 ring-1 ring-line backdrop-blur-md">
+      <SlidersHorizontal size={16} className="shrink-0 text-muted" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-medium">{row.title ?? row.name}</span>
+        <span className="block truncate text-[12px] text-faint">{chosen ? "Ваш выбор" : "Как у автора сборки"}</span>
+      </span>
+      {configure && (
+        <Button size="sm" onClick={() => configure(row.id)}>
+          Выбрать варианты
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Summary({ asked, rows, picks, fomod }: { asked: string[]; rows: Map<string, BuildMod>; picks: Set<string>; fomod: number }) {
   const mods = asked.map((id) => rows.get(id)).filter((m): m is BuildMod => !!m);
   const on = mods.filter((m) => picks.has(m.id));
   const off = mods.filter((m) => !picks.has(m.id));
@@ -249,6 +337,7 @@ function Summary({ asked, rows, picks }: { asked: string[]; rows: Map<string, Bu
     <div className="mx-auto max-w-[560px] space-y-2">
       <SummaryRow icon={<Check size={16} />} title={`Будет включено ${on.length} из ${mods.length} ${plural(mods.length, "мода", "модов", "модов")} на выбор`} sub={on.map((m) => m.title ?? m.name).join(", ")} />
       {off.length > 0 && <SummaryRow icon={<X size={16} />} title={`Не будет: ${off.length}`} sub={off.map((m) => m.title ?? m.name).join(", ")} />}
+      {fomod > 0 && <SummaryRow icon={<SlidersHorizontal size={16} />} title={`Свои варианты установки: ${fomod} ${plural(fomod, "мод", "мода", "модов")}`} />}
       <SummaryRow icon={<Sparkles size={16} />} title={fresh > 0 ? `Выбранные моды займут ${formatBytes(fresh)}` : "Новых модов скачивать не нужно"} />
     </div>
   );

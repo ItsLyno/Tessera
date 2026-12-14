@@ -4,6 +4,7 @@ import { api, type InstallWizard, type WizardItem, type WizardPage, type WizardP
 import { plural } from "../../format";
 import { useApp } from "../../store";
 import { Button } from "../Button";
+import { Checkbox } from "../Checkbox";
 import { SegmentedGroup, SegmentedItem } from "../SegmentedControl";
 import { draftProblems, unassigned, wizardMods } from "./model";
 
@@ -15,21 +16,26 @@ const PICKS: [WizardPick, string][] = [
   ["atMostOne", "Не больше одного"],
 ];
 
-type Mod = { id: string; title: string };
+type Mod = { id: string; title: string; folder: string };
 
 export function WizardEditor() {
   const { build, run, previewWizard } = useApp();
   const [mods, setMods] = useState<Mod[]>([]);
+  const [all, setAll] = useState<Mod[]>([]);
+  const [fomodFolders, setFomodFolders] = useState<string[] | null>(null);
   const [saved, setSaved] = useState<InstallWizard | null>(null);
   const [draft, setDraft] = useState<InstallWizard>(EMPTY);
 
   useEffect(() => {
     void run(async () => {
       const [rows, loaded] = await Promise.all([api.authorMetadata(), api.authorWizard()]);
-      setMods(rows.filter((r) => !r.metadata.core).map((r) => ({ id: r.metadata.id, title: r.metadata.title || r.folder })));
+      const list = rows.map((r) => ({ id: r.metadata.id, title: r.metadata.title || r.folder, folder: r.folder }));
+      setAll(list);
+      setMods(list.filter((_, i) => !rows[i].metadata.core));
       setSaved(loaded ?? EMPTY);
       setDraft(loaded ?? EMPTY);
     });
+    void run(async () => setFomodFolders(await api.authorFomodMods()));
   }, []);
 
   const titles = useMemo(() => new Map(mods.map((m) => [m.id, m.title])), [mods]);
@@ -49,6 +55,10 @@ export function WizardEditor() {
     setPages(pages);
   };
   const setPresets = (presets: WizardPreset[]) => setDraft({ ...draft, presets });
+  const setFomod = (id: string, on: boolean) => {
+    const rest = (draft.fomod ?? []).filter((m) => m !== id);
+    setDraft({ ...draft, fomod: on ? [...rest, id] : rest });
+  };
   const save = () =>
     run(async () => {
       await api.authorSaveWizard(draft);
@@ -106,6 +116,28 @@ export function WizardEditor() {
         </Button>
       </div>
 
+      <div className="space-y-2 border-t border-line pt-4">
+        <div className="text-[13px] font-medium">Варианты FOMOD</div>
+        <p className="text-[12px] text-faint">
+          Отмеченный мод уйдёт игрокам архивом из downloads/, и игрок сам выберет варианты в его установщике. Ваш выбор
+          будет выбором по умолчанию. Такой выпуск прочитают только лаунчеры с поддержкой этого.
+        </p>
+        {fomodFolders === null ? (
+          <p className="text-[12px] text-faint">Ищу моды с установщиком…</p>
+        ) : fomodFolders.length === 0 ? (
+          <p className="text-[12px] text-faint">Ни один мод не установлен из архива с установщиком FOMOD.</p>
+        ) : (
+          all
+            .filter((m) => fomodFolders.includes(m.folder))
+            .map((m) => (
+              <label key={m.id} className="flex items-center gap-2.5 text-[13px]">
+                <Checkbox checked={draft.fomod?.includes(m.id) ?? false} onChange={(on) => setFomod(m.id, on)} />
+                {m.title}
+              </label>
+            ))
+        )}
+      </div>
+
       {problems.length > 0 && (
         <ul className="space-y-0.5 text-[12px] text-warn">
           {problems.map((p) => (
@@ -115,7 +147,7 @@ export function WizardEditor() {
       )}
 
       <div className="flex justify-end gap-2 border-t border-line pt-4">
-        <Button disabled={draft.pages.length === 0} onClick={() => previewWizard(draft)}>
+        <Button disabled={draft.pages.length === 0 && !draft.fomod?.length} onClick={() => previewWizard(draft)}>
           <Eye size={15} />
           Посмотреть как игрок
         </Button>
