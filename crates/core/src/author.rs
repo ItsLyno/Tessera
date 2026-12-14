@@ -265,6 +265,7 @@ pub fn adopt(inst: &Instance, game: &crate::games::Game, manifest: &Manifest, ou
         base_damaged: false,
         mods,
         removed: Default::default(),
+        picked: Default::default(),
         separators: manifest.separator_folders(),
         last_update: Some(record),
     };

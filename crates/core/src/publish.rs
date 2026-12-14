@@ -249,6 +249,11 @@ pub fn build(
         }));
     }
 
+    let shipped = mods.iter().filter_map(|e| match e {
+        ModEntry::Mod(m) => Some((m.id.as_str(), m.optional)),
+        ModEntry::Separator { .. } => None,
+    });
+    let wizard = crate::wizard::load_draft(root)?.and_then(|draft| draft.fit(shipped).0);
     let game_exe = game_patch(opts.game, &inst);
     packer.cache.save()?;
     let Packer { assets, repacked, .. } = packer;
@@ -267,6 +272,7 @@ pub fn build(
         changelog: opts.changelog.clone(),
         base,
         mods,
+        wizard,
     };
     manifest.validate()?;
     for m in manifest.mod_specs().filter(|m| m.enabled) {
@@ -324,6 +330,9 @@ pub fn preflight(root: &Path, game: &Game, profile: &str, game_version: &str, ou
         for dep in requires.iter().filter(|dep| mods.iter().any(|d| d.0 == **dep && !d.2)) {
             warnings.push(format!("{name:?} requires {dep}, which is switched off: the build will fail"));
         }
+    }
+    if let Some(draft) = crate::wizard::load_draft(root)? {
+        warnings.extend(draft.fit(mods.iter().map(|m| (m.0.as_str(), m.3))).1);
     }
     warnings.extend(overwrite_warning(&game.rules, &inst.overwrite_dir())?);
     if let Some(exe) = game_patch(game, &inst) {

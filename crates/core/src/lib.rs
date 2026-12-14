@@ -46,5 +46,6 @@ pub mod tracking;
 pub mod translate;
 pub mod tree;
 pub mod verify;
+pub mod wizard;
 
 pub use error::{Error, Result};

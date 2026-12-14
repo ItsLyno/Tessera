@@ -49,6 +49,8 @@ pub struct Manifest {
     pub base: Package,
     /// In MO2 UI order (lowest priority first).
     pub mods: Vec<ModEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wizard: Option<crate::wizard::Wizard>,
 }
 
 fn cyberpunk() -> String {
@@ -203,6 +205,9 @@ impl Manifest {
             }
         }
         validate_dependencies(self.mod_specs().map(|m| (m.id.as_str(), m.requires.as_slice())))?;
+        if let Some(wizard) = &self.wizard {
+            wizard.validate(self)?;
+        }
         for e in &self.mods {
             if let ModEntry::Separator { title, color } = e {
                 if !is_safe_folder_name(title) {
@@ -301,6 +306,7 @@ pub(crate) mod tests {
             changelog: vec![],
             base: package("base"),
             mods,
+            wizard: None,
         }
     }
 

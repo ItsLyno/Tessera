@@ -376,6 +376,7 @@ impl Installer<'_> {
                     state.mods.insert(spec.id.clone(), installed);
                     // Back by the player's wish, or made core by the author.
                     state.removed.remove(id);
+                    state.picked.remove(id);
                     // A repaired mod is the same version: no "updated" mark.
                     if !matches!(action, Action::Repair { .. }) {
                         let record = state.begin_update(&self.manifest.build_version);

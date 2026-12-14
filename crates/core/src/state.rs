@@ -26,6 +26,10 @@ pub struct State {
     /// bring them back until the player asks (see [`crate::plan::is_removed`]).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub removed: BTreeSet<String>,
+    /// Optional build mods the player picked in the install wizard before they were installed:
+    /// they come in enabled whatever the author's default (see [`crate::wizard`]).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub picked: BTreeSet<String>,
     /// Separator folders of the installed build. MO2 keeps a separator by its
     /// title, so one the author renamed or dropped is just gone from the next
     /// manifest; without this record it would look like the player's and move

@@ -104,8 +104,8 @@ pub fn is_removed(spec: &ModSpec, state: &State) -> bool {
 /// accident comes back with the next update.
 pub fn is_enabled(spec: &ModSpec, state: &State, current: &ModList) -> bool {
     let chosen = || {
-        let folder = &state.mods.get(&spec.id)?.folder;
-        Some(current.get(folder)?.state == EntryState::Enabled)
+        let Some(installed) = state.mods.get(&spec.id) else { return state.picked.contains(&spec.id).then_some(true) };
+        Some(current.get(&installed.folder)?.state == EntryState::Enabled)
     };
     spec.optional.then(chosen).flatten().unwrap_or(spec.enabled)
 }
@@ -128,8 +128,8 @@ pub fn enabled_ids<'a>(manifest: &'a Manifest, state: &State, current: &ModList)
     let states: HashMap<&str, EntryState> = current.entries.iter().map(|e| (e.name.as_str(), e.state)).collect();
     let is_on = |spec: &ModSpec| -> bool {
         let chosen = || {
-            let folder = &state.mods.get(&spec.id)?.folder;
-            Some(*states.get(folder.as_str())? == EntryState::Enabled)
+            let Some(installed) = state.mods.get(&spec.id) else { return state.picked.contains(&spec.id).then_some(true) };
+            Some(*states.get(installed.folder.as_str())? == EntryState::Enabled)
         };
         spec.optional.then(chosen).flatten().unwrap_or(spec.enabled)
     };
@@ -356,6 +356,7 @@ mod tests {
             base_damaged: false,
             last_update: None,
             removed: Default::default(),
+            picked: Default::default(),
             separators: Default::default(),
             mods: mods
                 .iter()

@@ -19,6 +19,7 @@ use lyno_core::plan::{plan, set_enabled, Action};
 use lyno_core::publish::{build, check_published, preflight, BuildOptions, ModInfo};
 use lyno_core::release::{promote, publish, release_tag, Channel, Host, PublishOptions};
 use lyno_core::state::State;
+use lyno_core::wizard::{self, Choices, Item, Page, Pick, Wizard};
 
 // Installed meta.ini is stamped from the manifest; compare payload files.
 fn mod_tree_hash(path: &Path) -> lyno_core::Result<lyno_core::tree::TreeHash> {
@@ -472,6 +473,63 @@ fn players_remove_optional_build_mods() {
     assert!(user.mods_dir().join("REDmod Thing/mods/Thing/info.json").is_file());
     let st = State::load(&state_path(&user)).unwrap();
     assert!(!st.removed.contains("redmod-thing") && st.removed.contains("archive-mod"));
+}
+
+/// The author lays out an install wizard; the player picks in it before the first install and
+/// gets only the picks, then brings a mod back with it later.
+#[test]
+fn install_wizard_picks_what_is_downloaded() {
+    use lyno_core::install::load_state;
+    let tmp = tempfile::tempdir().unwrap();
+    let author = tmp.path().join("author");
+    let release = tmp.path().join("release");
+    author_instance(&author);
+    let (base_url, log) = serve(release.clone());
+    let out = tmp.path().join("out");
+    let draft = Wizard {
+        pages: vec![Page {
+            title: "Extras".into(),
+            description: String::new(),
+            items: vec![
+                Item::Group { title: "Pick one".into(), description: String::new(), pick: Pick::One, mods: vec!["archive-mod".into(), "redmod-thing".into()] },
+                Item::Mod { id: "gone".into() },
+            ],
+        }],
+        presets: vec![],
+    };
+    wizard::save_draft(&author, &draft).unwrap();
+    let warnings = preflight(&author, games::cyberpunk(), "LYNO", "2.31", &out).unwrap();
+    assert!(warnings.iter().any(|w| w.contains("gone is not in the build")), "{warnings:?}");
+    let built = build(&author, &options("1.0.0", &base_url, &out, None), &mut |_| ModInfo::default(), &mut |_| {}).unwrap();
+    assert_eq!(built.warnings, warnings);
+    upload(&built, &release);
+    let m = built.manifest;
+    assert_eq!(m.wizard.as_ref().unwrap().mod_ids().collect::<Vec<_>>(), ["archive-mod", "redmod-thing"]);
+
+    let user = Instance::new(tmp.path().join("user"));
+    let mut state = State::load(&state_path(&user)).unwrap();
+    let mut list = ModList::default();
+    assert!(wizard::apply(&m, &mut state, &mut list, &Choices::default()).is_err(), "a group of one asks for one");
+    let picks = Choices { mods: ["redmod-thing".to_string()].into() };
+    wizard::apply(&m, &mut state, &mut list, &picks).unwrap();
+    state.save(&state_path(&user)).unwrap();
+    log.lock().unwrap().clear();
+    install(&user, &m);
+    assert!(!user.mods_dir().join("Archive Mod").exists());
+    assert!(!log.lock().unwrap().iter().any(|r| r.starts_with("archive-mod")), "{:?}", log.lock().unwrap());
+    let list = ModList::load(&user.modlist_path("LYNO")).unwrap();
+    assert_eq!(list.get("REDmod Thing").unwrap().state, EntryState::Enabled);
+
+    let mut state = load_state(&user, &m, &list).unwrap();
+    assert_eq!(wizard::current(&m, &state, &list), picks);
+    let mut list = list;
+    wizard::apply(&m, &mut state, &mut list, &Choices { mods: ["archive-mod".to_string()].into() }).unwrap();
+    state.save(&state_path(&user)).unwrap();
+    list.save(&user.modlist_path("LYNO")).unwrap();
+    assert_eq!(install(&user, &m), [Action::Install { id: "archive-mod".into() }]);
+    let list = ModList::load(&user.modlist_path("LYNO")).unwrap();
+    assert_eq!(list.get("Archive Mod").unwrap().state, EntryState::Enabled);
+    assert_eq!(list.get("REDmod Thing").unwrap().state, EntryState::Disabled, "unpicked stays installed, switched off");
 }
 
 /// The author renames a separator (MO2 keeps one by its title): the old one
