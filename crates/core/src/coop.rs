@@ -103,7 +103,7 @@ mod tests {
         let inst = Instance::new(root);
         let m = manifest(vec![ModEntry::Mod(ModSpec { coop: Some(true), ..spec("cet", "h") })]);
         let mut st = State::default();
-        st.mods.insert("cet".into(), InstalledMod { folder: "cet folder".into(), hash: "h".into(), damaged: false, reset_settings: false });
+        st.mods.insert("cet".into(), InstalledMod { folder: "cet folder".into(), hash: "h".into(), damaged: false, reset_settings: false, fomod: None });
 
         prepare(&inst, &m, &st).unwrap();
         let coop = root.join("profiles/Coop");

@@ -4,7 +4,7 @@
 //! one is switched off in `modlist.txt`, a picked one not installed yet is [`State::picked`] so it
 //! comes in enabled whatever the author's default.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -21,6 +21,9 @@ pub struct Wizard {
     pub pages: Vec<Page>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub presets: Vec<Preset>,
+    /// Mods whose FOMOD options the player picks: they ship as their archive ([`crate::manifest::FomodSpec`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fomod: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,6 +73,9 @@ pub struct Preset {
 #[serde(rename_all = "camelCase")]
 pub struct Choices {
     pub mods: BTreeSet<String>,
+    /// FOMOD choices by mod id ([`crate::fomod::encode_saved`]).
+    #[serde(default)]
+    pub fomod: BTreeMap<String, String>,
 }
 
 impl Item {
@@ -104,6 +110,9 @@ impl Wizard {
             if !seen.insert(id.as_str()) {
                 return Err(invalid(format!("{id} встречается дважды")));
             }
+        }
+        if let Some(id) = self.fomod.iter().find(|id| !specs.get(id.as_str()).is_some_and(|s| s.fomod.is_some())) {
+            return Err(invalid(format!("{id} не везёт установщик FOMOD")));
         }
         for (title, pick, mods) in self.groups() {
             let least = if pick == Pick::Any { 1 } else { 2 };
@@ -206,7 +215,19 @@ impl Wizard {
                 pages.push(Page { title: page.title.clone(), description: page.description.clone(), items });
             }
         }
-        let mut wizard = Wizard { pages, presets: Vec::new() };
+        let fomod: Vec<String> = self
+            .fomod
+            .iter()
+            .filter(|id| {
+                let known = optional.contains_key(id.as_str());
+                if !known {
+                    warnings.push(format!("install wizard: {id} has a FOMOD choice but is not in the build"));
+                }
+                known
+            })
+            .cloned()
+            .collect();
+        let mut wizard = Wizard { pages, presets: Vec::new(), fomod };
         for preset in &self.presets {
             let (mods, gone): (Vec<String>, Vec<String>) = preset.mods.iter().cloned().partition(|id| seen.contains(id));
             warnings.extend(gone.iter().map(|id| format!("install wizard: preset {:?}: {id} is not asked, left out", preset.name)));
@@ -215,7 +236,7 @@ impl Wizard {
                 Err(e) => warnings.push(format!("install wizard: preset {:?} left out: {e}", preset.name)),
             }
         }
-        (Some(wizard).filter(|w| !w.pages.is_empty()), warnings)
+        (Some(wizard).filter(|w| !w.pages.is_empty() || !w.fomod.is_empty()), warnings)
     }
 }
 
@@ -228,7 +249,11 @@ pub fn current(manifest: &Manifest, state: &State, list: &ModList) -> Choices {
         .filter(|m| asked.contains(m.id.as_str()) && !plan::is_removed(m, state) && plan::is_enabled(m, state, list))
         .map(|m| m.id.clone())
         .collect();
-    Choices { mods }
+    let fomod = manifest
+        .mod_specs()
+        .filter_map(|m| Some((m.id.clone(), plan::fomod_choice(m, state)?.to_owned())))
+        .collect();
+    Choices { mods, fomod }
 }
 
 /// Turns the player's picks into the records the update reads, see the module docs. Mods the
@@ -277,6 +302,11 @@ pub fn apply(manifest: &Manifest, state: &mut State, list: &mut ModList, choices
             state.removed.remove(&spec.id);
         }
     }
+    for spec in manifest.mod_specs().filter(|m| m.fomod.is_some()) {
+        if let Some(choice) = choices.fomod.get(&spec.id) {
+            state.fomod.insert(spec.id.clone(), choice.clone());
+        }
+    }
     Ok(())
 }
 
@@ -313,7 +343,7 @@ mod tests {
     }
 
     fn wizard(items: Vec<Item>) -> Wizard {
-        Wizard { pages: vec![Page { title: "Графика".into(), description: String::new(), items }], presets: vec![] }
+        Wizard { pages: vec![Page { title: "Графика".into(), description: String::new(), items }], ..Default::default() }
     }
 
     fn build(mods: Vec<ModEntry>, items: Vec<Item>) -> Manifest {
@@ -321,11 +351,11 @@ mod tests {
     }
 
     fn picks(ids: &[&str]) -> Choices {
-        Choices { mods: ids.iter().map(|s| s.to_string()).collect() }
+        Choices { mods: ids.iter().map(|s| s.to_string()).collect(), ..Default::default() }
     }
 
     fn installed(st: &mut State, id: &str) {
-        st.mods.insert(id.into(), InstalledMod { folder: format!("{id} folder"), hash: id.into(), damaged: false, reset_settings: false });
+        st.mods.insert(id.into(), InstalledMod { folder: format!("{id} folder"), hash: id.into(), damaged: false, reset_settings: false, fomod: None });
     }
 
     #[test]

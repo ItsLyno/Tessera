@@ -11,7 +11,7 @@ use crate::download::Downloader;
 use crate::games::{Game, CYBERPUNK};
 use crate::files::{self, FileList};
 use crate::hash_cache::HashCache;
-use crate::manifest::{ChangelogEntry, Manifest, ModEntry, ModSpec, NexusRef, Package, Part, COOP_PROFILE, SCHEMA_VERSION};
+use crate::manifest::{ChangelogEntry, Manifest, FomodSpec, ModEntry, ModSpec, NexusRef, Package, Part, COOP_PROFILE, SCHEMA_VERSION, SCHEMA_WITHOUT_FOMOD};
 use crate::meta::ModMeta;
 use crate::mo2::Instance;
 use crate::modlist::{Entry, EntryState, ModList};
@@ -160,6 +160,7 @@ pub fn build(
     let coop_list = if coop_path.is_file() { Some(ModList::load(&coop_path)?) } else { None };
     let mut warnings = preflight(root, opts.game, &opts.profile, &opts.game_version, &opts.out_dir)?;
     let cache = if opts.hash_cache { HashCache::load(root.join(".lyno").join("pack-cache.json")) } else { HashCache::disabled() };
+    let draft = crate::wizard::load_draft(root)?;
     let mut packer = Packer { inst: &inst, opts, cache, assets: Vec::new(), repacked: Vec::new() };
     let (entries, _) = split_user_section(&list);
     let is_mod = |e: &&Entry| e.state != EntryState::Unmanaged && e.separator_title().is_none();
@@ -220,7 +221,22 @@ pub fn build(
         let prefix = format!("mods/{}/", entry.name);
         let step_label = format!("[{step}/{steps}] {}", entry.name);
         let source = |p: &str| tree::from_slash(&folder, p);
-        let package = packer.package(&source, &prefix, &files, &id, &entry.name, &step_label, previous, log)?;
+        let fomod_source = match draft.as_ref().is_some_and(|d| d.fomod.contains(&id)) {
+            true => crate::mod_install::source_archive(&inst, &entry.name)
+                .ok_or_else(|| Error::Fomod("its archive is not in downloads/".into()))
+                .and_then(|path| crate::mod_install::Fomod::read(opts.game, &path))
+                .inspect_err(|e| warnings.push(format!("{:?}: players can't pick its FOMOD options, shipped as installed: {e}", entry.name)))
+                .ok(),
+            false => None,
+        };
+        let (package, fomod) = match fomod_source {
+            None => (packer.package(&source, &prefix, &files, &id, &entry.name, &step_label, previous, log)?, None),
+            Some(f) => {
+                let previous_config = previous_spec.and_then(|s| s.fomod.as_ref()).map(|f| &f.config);
+                let (package, config) = packer.fomod(&f, &id, &entry.name, &step_label, previous, previous_config, log)?;
+                (package, Some(FomodSpec { config, default: meta.lyno_fomod.clone() }))
+            }
+        };
 
         let nexus = meta.mod_id.map(|mod_id| NexusRef {
             game: meta.nexus_game(opts.game),
@@ -245,6 +261,7 @@ pub fn build(
             author: meta.lyno_author.clone().or(extra.author),
             title: meta.lyno_title.clone().or(extra.title).filter(|t| *t != entry.name),
             nexus,
+            fomod,
             package,
         }));
     }
@@ -253,14 +270,15 @@ pub fn build(
         ModEntry::Mod(m) => Some((m.id.as_str(), m.optional)),
         ModEntry::Separator { .. } => None,
     });
-    let wizard = crate::wizard::load_draft(root)?.and_then(|draft| draft.fit(shipped).0);
+    let wizard = draft.and_then(|draft| draft.fit(shipped).0);
     let game_exe = game_patch(opts.game, &inst);
     packer.cache.save()?;
     let Packer { assets, repacked, .. } = packer;
     remove_stray_files(&opts.out_dir, &assets)?;
 
+    let schema = if mods.iter().any(|e| matches!(e, ModEntry::Mod(m) if m.fomod.is_some())) { SCHEMA_VERSION } else { SCHEMA_WITHOUT_FOMOD };
     let manifest = Manifest {
-        schema: SCHEMA_VERSION,
+        schema,
         name: opts.name.clone(),
         game: opts.game.id.clone(),
         build_version: opts.build_version.clone(),
@@ -408,6 +426,17 @@ pub fn base_files(root: &Path, game: &Game, profile: &str, out_dir: Option<&Path
 }
 
 const MO2_INI: &str = "ModOrganizer.ini";
+
+/// Rewritten only on a change, so its size and mtime keep the hash cache valid between builds.
+fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<()> {
+    if std::fs::read(path).ok().as_deref() == Some(bytes) {
+        return Ok(());
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+    }
+    std::fs::write(path, bytes).map_err(|e| Error::io(path, e))
+}
 
 /// Ships `ModOrganizer.ini` without the state of the author's MO2 window
 /// ([`crate::mo2::strip_ui_state`]): a copy in `.lyno/pack/` replaces it in
@@ -655,6 +684,40 @@ impl Packer<'_> {
         self.cache.save_if_due()?;
         self.record_repacked(id, name, previous, &hash, &current)?;
         Ok(self.finish(&hash, parts))
+    }
+
+    /// A mod whose FOMOD options players pick: its archive as `source.<ext>` and, apart, the installer's
+    /// config and images for the wizard, staged in `.lyno/pack/fomod/<id>/`. The archive is read in
+    /// place, not copied. Neither lists file changes: the author's folder is one choice of the archive.
+    #[allow(clippy::too_many_arguments)]
+    fn fomod(
+        &mut self,
+        fomod: &crate::mod_install::Fomod,
+        id: &str,
+        name: &str,
+        step: &str,
+        previous: Option<&Package>,
+        previous_config: Option<&Package>,
+        log: &mut dyn FnMut(&str),
+    ) -> Result<(Package, Package)> {
+        let archive = fomod.archive.clone();
+        let file_name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let ext = archive.extension().map_or("zip".into(), |e| e.to_string_lossy().to_ascii_lowercase());
+        let dir = archive.parent().map(Path::to_path_buf).unwrap_or_default();
+        let mut files = tree::list_files_with(&dir, &|p| p == file_name)?;
+        files.iter_mut().for_each(|f| f.path = format!("source.{ext}"));
+        let package = self.package(&|_| archive.clone(), &format!("fomod/{id}/"), &files, id, name, step, previous, log)?;
+
+        let staged = self.inst.root().join(".lyno").join("pack").join("fomod").join(id);
+        let images: std::collections::BTreeMap<String, String> = fomod.images()?.into_iter().collect();
+        write_if_changed(&staged.join(crate::fomod::CONFIG_FILE), &fomod.config()?)?;
+        write_if_changed(&staged.join(crate::fomod::IMAGES_FILE), serde_json::to_string(&images)?.as_bytes())?;
+        let config_files = tree::list_files(&staged)?;
+        let config_name = format!("{name} FOMOD");
+        let config = self.package(&|p| tree::from_slash(&staged, p), &format!("fomod-config/{id}/"), &config_files, &format!("{id}.fomod"), &config_name, &format!("{step} FOMOD"), previous_config, log)?;
+        self.repacked.retain(|r| r.name != config_name);
+        self.repacked.iter_mut().filter(|r| r.name == name).for_each(|r| r.files = None);
+        Ok((package, config))
     }
 
     /// Writes the package's file record into `out` ([`file_record_path`]) and

@@ -464,24 +464,74 @@ fn open_fomod_with_entries(
     root: String,
     target: &Target,
 ) -> Result<Fomod> {
-    let config = entries
-        .iter()
-        .find(|e| archive::fomod_root(e) == Some(root.as_str()))
-        .cloned()
-        .ok_or_else(|| Error::Fomod("ModuleConfig.xml not found".into()))?;
-    let bytes = archive::read(archive_path, kind, std::slice::from_ref(&config), MAX_CONFIG)?
-        .remove(&config)
-        .ok_or_else(|| Error::Fomod("ModuleConfig.xml is too big".into()))?;
-    let installer = Installer::parse(&bytes)?;
-    let previous = match target {
+    let mut fomod = Fomod::from_entries(game, archive_path, kind, entries, root)?;
+    fomod.previous = match target {
         Target::Replace(folder) | Target::Own { folder, .. } => {
             let meta = inst.mods_dir().join(folder).join("meta.ini");
             let saved = meta.is_file().then(|| ModMeta::load(&meta)).transpose()?.and_then(|m| m.lyno_fomod);
-            saved.and_then(|v| fomod::decode_saved(&v)).map(|s| installer.restore(&s))
+            saved.and_then(|v| fomod::decode_saved(&v)).map(|s| fomod.installer.restore(&s))
         }
         Target::New { .. } => None,
     };
-    Ok(Fomod { installer, game, archive: archive_path.to_owned(), kind, root, entries, previous })
+    Ok(fomod)
+}
+
+impl Fomod {
+    fn from_entries(game: &'static Game, archive_path: &Path, kind: Kind, entries: Vec<String>, root: String) -> Result<Fomod> {
+        let config = entries
+            .iter()
+            .find(|e| archive::fomod_root(e) == Some(root.as_str()))
+            .cloned()
+            .ok_or_else(|| Error::Fomod("ModuleConfig.xml not found".into()))?;
+        let bytes = archive::read(archive_path, kind, std::slice::from_ref(&config), MAX_CONFIG)?
+            .remove(&config)
+            .ok_or_else(|| Error::Fomod("ModuleConfig.xml is too big".into()))?;
+        let installer = Installer::parse(&bytes)?;
+        Ok(Fomod { installer, game, archive: archive_path.to_owned(), kind, root, entries, previous: None })
+    }
+
+    pub fn read(game: &'static Game, archive_path: &Path) -> Result<Fomod> {
+        let kind = archive::kind(archive_path)?;
+        let entries = archive::entries(archive_path, kind)?;
+        let Layout::Fomod { root } = game.archive.layout(&entries) else {
+            return Err(Error::Fomod(format!("{} has no fomod/ModuleConfig.xml", archive_path.display())));
+        };
+        Self::from_entries(game, archive_path, kind, entries, root)
+    }
+
+    /// The `ModuleConfig.xml` as it is in the archive.
+    pub fn config(&self) -> Result<Vec<u8>> {
+        let entry = self.entries.iter().find(|e| archive::fomod_root(e) == Some(self.root.as_str())).cloned();
+        let entry = entry.ok_or_else(|| Error::Fomod("ModuleConfig.xml not found".into()))?;
+        archive::read(&self.archive, self.kind, std::slice::from_ref(&entry), MAX_CONFIG)?
+            .remove(&entry)
+            .ok_or_else(|| Error::Fomod("ModuleConfig.xml is too big".into()))
+    }
+
+    /// `(archive path, path in the mod folder)` of a selection, and the selection to remember.
+    fn chosen(&self, selection: &Selection, states: &dyn Fn(&str) -> FileState) -> Result<(Vec<(String, String)>, String)> {
+        let ev = self.installer.evaluate(selection, states);
+        if let Some(step) = ev.valid.iter().position(|v| !v) {
+            return Err(Error::Fomod(format!("step {:?}: a group has a wrong number of options picked", self.installer.steps[step].name)));
+        }
+        let files = self.map(&self.installer.files(&ev, states))?;
+        if files.is_empty() {
+            return Err(Error::Fomod("the chosen options install no files".into()));
+        }
+        Ok((files, fomod::encode_saved(&self.installer.save(&ev))))
+    }
+
+    /// Unpacks the mod into `dest` (replaced) with a remembered choice, the installer's defaults
+    /// without one. Returns the choice as installed.
+    pub fn unpack(&self, saved: Option<&str>, states: &dyn Fn(&str) -> FileState, dest: &Path) -> Result<String> {
+        let selection = saved.and_then(fomod::decode_saved).map(|s| self.installer.restore(&s)).unwrap_or_default();
+        let (files, saved) = self.chosen(&selection, states)?;
+        if dest.exists() {
+            std::fs::remove_dir_all(dest).map_err(|e| Error::io(dest, e))?;
+        }
+        archive::extract(&self.archive, self.kind, &files, dest)?;
+        Ok(saved)
+    }
 }
 
 pub fn open_fomod(inst: &Instance, game: &'static Game, archive_path: &Path, target: &Target) -> Result<Fomod> {
@@ -601,15 +651,7 @@ pub fn file_states(inst: &Instance, profile: &str) -> impl Fn(&str) -> FileState
 /// remembers the choice in the mod's `meta.ini`.
 pub fn install_fomod(inst: &Instance, profile: &str, fomod: &Fomod, dl: &Download, target: &Target, selection: &Selection) -> Result<Outcome> {
     let states = file_states(inst, profile);
-    let ev = fomod.installer.evaluate(selection, &states);
-    if let Some(step) = ev.valid.iter().position(|v| !v) {
-        return Err(Error::Fomod(format!("step {:?}: a group has a wrong number of options picked", fomod.installer.steps[step].name)));
-    }
-    let files = fomod.map(&fomod.installer.files(&ev, &states))?;
-    if files.is_empty() {
-        return Err(Error::Fomod("the chosen options install no files".into()));
-    }
-    let saved = fomod::encode_saved(&fomod.installer.save(&ev));
+    let (files, saved) = fomod.chosen(selection, &states)?;
     place(inst, profile, &fomod.archive, fomod.kind, &files, dl, target, Some(&saved))
 }
 
@@ -1494,6 +1536,30 @@ mod tests {
         // A choice the group doesn't allow is refused.
         let err = install_fomod(&inst, "LYNO", &f, &download(2, "2"), &replace, &vec![Some(vec![vec![]])]);
         assert!(matches!(err, Err(Error::Fomod(_))), "{err:?}");
+    }
+
+    #[test]
+    fn fomod_archive_unpacks_into_a_folder_by_a_remembered_choice() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("source.zip");
+        fomod_zip(&archive);
+        let f = Fomod::read(games::cyberpunk(), &archive).unwrap();
+        let missing = |_: &str| FileState::Missing;
+        let blue = fomod::encode_saved(&[fomod::SavedStep {
+            step: "Look".into(),
+            groups: vec![fomod::SavedGroup { group: "Color".into(), plugins: vec!["Blue".into()] }],
+        }]);
+
+        let dest = dir.path().join("blue");
+        assert_eq!(f.unpack(Some(&blue), &missing, &dest).unwrap(), blue);
+        assert_eq!(std::fs::read(dest.join("archive/pc/mod/blue.archive")).unwrap(), b"blue");
+        assert_eq!(std::fs::read(dest.join("r6/scripts/core.reds")).unwrap(), b"core");
+        assert!(!dest.join("archive/pc/mod/color.archive").exists());
+
+        let dest = dir.path().join("defaults");
+        let saved = f.unpack(None, &missing, &dest).unwrap();
+        assert!(dest.join("archive/pc/mod/color.archive").is_file(), "the installer's default: the first option");
+        assert_ne!(saved, blue);
     }
 
     #[test]

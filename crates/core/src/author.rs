@@ -233,7 +233,7 @@ pub fn adopt(inst: &Instance, game: &crate::games::Game, manifest: &Manifest, ou
     let mods: BTreeMap<String, InstalledMod> = manifest
         .mod_specs()
         .map(|m| {
-            let installed = InstalledMod { folder: m.name.clone(), hash: m.package.hash.clone(), damaged: false, reset_settings: false };
+            let installed = InstalledMod { folder: m.name.clone(), hash: m.package.hash.clone(), damaged: false, reset_settings: false, fomod: m.fomod.as_ref().and_then(|f| f.default.clone()) };
             (m.id.clone(), installed)
         })
         .collect();
@@ -243,7 +243,13 @@ pub fn adopt(inst: &Instance, game: &crate::games::Game, manifest: &Manifest, ou
     // Packages packed by this build left their file records in `out_dir`. Records
     // of other edited mods name the old package and are ignored from now on; the
     // next integrity check records them again from the folders.
-    for (id, m) in &mods {
+    // A FOMOD mod's package is its archive; the folder is the author's choice of it, recorded as it is.
+    let fomod: std::collections::HashSet<&str> = manifest.mod_specs().filter(|m| m.fomod.is_some()).map(|m| m.id.as_str()).collect();
+    for (id, m) in mods.iter().filter(|(id, _)| fomod.contains(id.as_str())) {
+        let hashes = crate::tree::hash_files_with(&inst.mods_dir().join(&m.folder), &crate::rules::is_hashed)?;
+        files::save(inst, &files::FileList::new(id, &m.hash, &hashes))?;
+    }
+    for (id, m) in mods.iter().filter(|(id, _)| !fomod.contains(id.as_str())) {
         let path = out_dir.map(|out| crate::publish::file_record_path(out, id, &m.hash));
         let record = path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str::<files::FileList>(&t).ok());
         if let Some(record) = record.filter(|r| r.id == *id && r.package == m.hash) {
@@ -266,6 +272,7 @@ pub fn adopt(inst: &Instance, game: &crate::games::Game, manifest: &Manifest, ou
         mods,
         removed: Default::default(),
         picked: Default::default(),
+        fomod: Default::default(),
         separators: manifest.separator_folders(),
         last_update: Some(record),
     };

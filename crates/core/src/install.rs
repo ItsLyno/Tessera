@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::download::Downloader;
 use crate::files::{self, FileList};
-use crate::manifest::{Manifest, ModEntry, ModSpec, Package};
+use crate::manifest::{Manifest, ModEntry, ModSpec};
 use crate::meta;
 use crate::mo2::Instance;
 use crate::mod_install;
@@ -161,9 +161,11 @@ pub fn restore_mod(inst: &Instance, id: &str) -> Result<()> {
     Ok(())
 }
 
+type Hashes = Vec<(FileEntry, String)>;
+
 pub struct Installer<'a> {
     pub inst: &'a Instance,
-    pub game: &'a Game,
+    pub game: &'static Game,
     pub manifest: &'a Manifest,
     pub downloader: &'a Downloader,
     pub cancel: &'a AtomicBool,
@@ -317,11 +319,11 @@ impl Installer<'_> {
 
         let total = plan.actions.len() + 1;
         // Downloads are already in parallel; the packages unpack one at a time.
-        let unpack = |i: usize, pkg: &Package, dest: &Path| -> Result<Vec<(FileEntry, String)>> {
+        let unpack = |i: usize, unpack: &dyn Fn(&[PathBuf]) -> Result<Hashes>| -> Result<Hashes> {
             let job = job_of[i].ok_or_else(|| Error::Manifest(format!("no package for action {i}")))?;
             fetch.wait(job)?;
             let paths = jobs[job].paths();
-            let hashes = package::unpack(&paths, dest, &pkg.hash)?;
+            let hashes = unpack(&paths)?;
             for p in &paths {
                 let _ = std::fs::remove_file(p);
             }
@@ -337,7 +339,7 @@ impl Installer<'_> {
                 Action::Base => {
                     let pkg = &self.manifest.base;
                     let dest = staging.join("base");
-                    unpack(i, pkg, &dest)?;
+                    unpack(i, &|paths| package::unpack(paths, &dest, &pkg.hash))?;
                     let base_files: Vec<String> = tree::list_files(&dest)?.into_iter().map(|f| f.path).collect();
                     package::merge_into(&dest, self.inst.root())?;
                     remove_stale_base_files(&self.game.rules, self.inst.root(), &state.base_files, &base_files)?;
@@ -348,7 +350,8 @@ impl Installer<'_> {
                 Action::Install { id } | Action::Update { id, .. } | Action::Repair { id, .. } => {
                     let spec = self.spec(id)?;
                     let dest = staging.join(&spec.id);
-                    let hashes = unpack(i, &spec.package, &dest)?;
+                    let choice = plan::fomod_choice(spec, &state).map(str::to_owned);
+                    let hashes = unpack(i, &|paths| self.unpack_mod(spec, choice.as_deref(), paths, &dest))?;
                     let reset_settings = state.mods.get(id).is_some_and(|m| m.reset_settings);
                     if let Action::Update { from_folder, .. } | Action::Repair { from_folder, .. } = action {
                         let old = state.mods.get(id);
@@ -372,6 +375,7 @@ impl Installer<'_> {
                         hash: spec.package.hash.clone(),
                         damaged: false,
                         reset_settings: false,
+                        fomod: choice,
                     };
                     state.mods.insert(spec.id.clone(), installed);
                     // Back by the player's wish, or made core by the author.
@@ -517,7 +521,7 @@ impl Installer<'_> {
         .and_then(|()| {
             let staging = self.inst.root().join(".lyno").join("staging").join(&spec.id);
             let paths = jobs[0].paths();
-            let hashes = package::unpack(&paths, &staging, &spec.package.hash)?;
+            let hashes = self.unpack_mod(spec, installed.fomod.as_deref(), &paths, &staging)?;
             for p in &paths {
                 let _ = std::fs::remove_file(p);
             }
@@ -535,11 +539,27 @@ impl Installer<'_> {
             Ok(hashes)
         })?;
         files::save(self.inst, &FileList::new(&spec.id, &spec.package.hash, &hashes))?;
-        let restored = InstalledMod { folder: folder.to_owned(), hash: spec.package.hash.clone(), damaged: false, reset_settings: false };
+        let restored = InstalledMod { folder: folder.to_owned(), hash: spec.package.hash.clone(), damaged: false, reset_settings: false, fomod: installed.fomod.clone() };
         state.mods.insert(spec.id.clone(), restored);
         state.save(&state_file)?;
         emit(Event::Done);
         Ok(())
+    }
+
+    /// Unpacks a build mod's downloaded package into `dest`. One with a FOMOD installer is its
+    /// archive: checked against the package hash like any, then unpacked by `choice`. The hashes are
+    /// of what lands in `dest`, which [`crate::verify`] compares the folder with.
+    fn unpack_mod(&self, spec: &ModSpec, choice: Option<&str>, parts: &[PathBuf], dest: &Path) -> Result<Hashes> {
+        if spec.fomod.is_none() {
+            return package::unpack(parts, dest, &spec.package.hash);
+        }
+        let source = dest.with_file_name(format!("{}.source", spec.id));
+        package::unpack(parts, &source, &spec.package.hash)?;
+        let archive = tree::list_files(&source)?.into_iter().next().ok_or_else(|| Error::Fomod(format!("{}: the package has no archive", spec.name)))?;
+        let fomod = mod_install::Fomod::read(self.game, &tree::from_slash(&source, &archive.path))?;
+        fomod.unpack(choice, &mod_install::file_states(self.inst, &self.manifest.profile), dest)?;
+        remove_dir(&source)?;
+        tree::hash_files_with(dest, &rules::is_hashed)
     }
 
     fn spec(&self, id: &str) -> Result<&ModSpec> {

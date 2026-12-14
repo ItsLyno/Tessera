@@ -30,6 +30,10 @@ pub struct State {
     /// they come in enabled whatever the author's default (see [`crate::wizard`]).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub picked: BTreeSet<String>,
+    /// The player's FOMOD choices of build mods (manifest id → [`crate::fomod::encode_saved`]); a mod
+    /// without one gets the author's ([`crate::manifest::FomodSpec::default`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fomod: BTreeMap<String, String>,
     /// Separator folders of the installed build. MO2 keeps a separator by its
     /// title, so one the author renamed or dropped is just gone from the next
     /// manifest; without this record it would look like the player's and move
@@ -84,6 +88,9 @@ pub struct InstalledMod {
     /// instead of keeping the player's (see [`crate::rules::is_settings`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reset_settings: bool,
+    /// For a build mod with a FOMOD installer: the choice it was installed with (see [`State::fomod`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fomod: Option<String>,
 }
 
 impl State {
@@ -134,7 +141,7 @@ mod tests {
         assert_eq!(State::load(&p).unwrap(), State::default());
 
         let mut s = State { build_version: Some("1.0".into()), ..Default::default() };
-        s.mods.insert("cet".into(), InstalledMod { folder: "CET".into(), hash: "h".into(), damaged: false, reset_settings: false });
+        s.mods.insert("cet".into(), InstalledMod { folder: "CET".into(), hash: "h".into(), damaged: false, reset_settings: false, fomod: None });
         s.save(&p).unwrap();
         assert_eq!(State::load(&p).unwrap(), s);
         assert!(s.is_managed_folder("CET"));

@@ -324,7 +324,7 @@ mod tests {
         if record {
             files::save(inst, &FileList::new(id, &hash, &files)).unwrap();
         }
-        InstalledMod { folder: folder.into(), hash, damaged: false, reset_settings: false }
+        InstalledMod { folder: folder.into(), hash, damaged: false, reset_settings: false, fomod: None }
     }
 
     fn files_of(paths: &[&str]) -> Files {
@@ -455,7 +455,7 @@ mod tests {
     fn mark_flags_exactly_the_selection() {
         let mut state = State::default();
         for id in ["a", "b"] {
-            state.mods.insert(id.into(), InstalledMod { folder: id.into(), hash: "h".into(), damaged: true, reset_settings: true });
+            state.mods.insert(id.into(), InstalledMod { folder: id.into(), hash: "h".into(), damaged: true, reset_settings: true, fomod: None });
         }
         mark(&mut state, &["a".into(), "not-installed".into()], true, true);
         assert!(state.mods["a"].damaged && state.mods["a"].reset_settings && state.base_damaged);

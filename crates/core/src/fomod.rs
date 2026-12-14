@@ -25,6 +25,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
 
+/// The files of a build mod's FOMOD config package ([`crate::manifest::FomodSpec::config`]).
+pub const CONFIG_FILE: &str = "ModuleConfig.xml";
+/// Installer path → `data:` URL, as [`crate::mod_install::Fomod::images`] gives them.
+pub const IMAGES_FILE: &str = "images.json";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum GroupKind {

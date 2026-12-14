@@ -1106,6 +1106,7 @@ mod tests {
             hash: hash.into(),
             damaged: false,
             reset_settings: false,
+            fomod: None,
         };
         let state = State {
             build_version: Some("1.0.0".into()),

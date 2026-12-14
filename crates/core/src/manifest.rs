@@ -12,7 +12,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
 
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
+/// Builds without FOMOD mods stay at this one, so launchers that don't know [`ModSpec::fomod`] still read them.
+pub const SCHEMA_WITHOUT_FOMOD: u32 = 4;
 
 /// The MO2 profile of the Coop mod set: the author's, from which `publish` records `ModSpec::coop`,
 /// and the one the launcher makes next to the build's to start the game in Coop.
@@ -112,7 +114,22 @@ pub struct ModSpec {
     pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nexus: Option<NexusRef>,
+    /// With a FOMOD installer the player picks in: `package` holds the mod's archive
+    /// (`source.<ext>`), the launcher unpacks it by the choice. Needs [`SCHEMA_VERSION`] 5.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fomod: Option<FomodSpec>,
     pub package: Package,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FomodSpec {
+    /// `ModuleConfig.xml` and `images.json` (installer path → `data:` URL): what the wizard shows
+    /// before the archive is downloaded.
+    pub config: Package,
+    /// The author's choice; `None`: the installer's defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -185,7 +202,7 @@ impl Manifest {
     }
 
     pub fn validate(&self) -> Result<()> {
-        if self.schema != SCHEMA_VERSION && self.schema != 3 {
+        if !(3..=SCHEMA_VERSION).contains(&self.schema) {
             return Err(Error::Manifest(format!(
                 "unsupported schema {} (launcher supports {SCHEMA_VERSION})",
                 self.schema
@@ -288,6 +305,7 @@ pub(crate) mod tests {
             author: Some("someone".into()),
             title: None,
             nexus: Some(NexusRef { game: "cyberpunk2077".into(), mod_id: 107 }),
+            fomod: None,
             package: package(hash),
         }
     }
@@ -338,6 +356,14 @@ pub(crate) mod tests {
         let mut json: serde_json::Value = serde_json::to_value(manifest(vec![])).unwrap();
         json.as_object_mut().unwrap().remove("game");
         assert_eq!(Manifest::from_json(&json.to_string()).unwrap().game, "cyberpunk2077");
+    }
+
+    #[test]
+    fn reads_the_schemas_it_knows() {
+        for schema in [3, 4, 5] {
+            assert!(Manifest { schema, ..manifest(vec![]) }.validate().is_ok(), "{schema}");
+        }
+        assert!(Manifest { schema: 6, ..manifest(vec![]) }.validate().is_err());
     }
 
     #[test]

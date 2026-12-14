@@ -284,7 +284,7 @@ mod tests {
         let mut opt = spec("opt", "h2");
         opt.optional = true;
         let m = manifest(vec![ModEntry::Mod(spec("cet", "h1")), ModEntry::Mod(opt)]);
-        let installed = |folder: &str| InstalledMod { folder: folder.into(), hash: String::new(), damaged: false, reset_settings: false };
+        let installed = |folder: &str| InstalledMod { folder: folder.into(), hash: String::new(), damaged: false, reset_settings: false, fomod: None };
         let state = State {
             mods: [("cet".to_owned(), installed("cet folder")), ("opt".to_owned(), installed("opt folder"))].into(),
             ..Default::default()

@@ -776,7 +776,7 @@ mod tests {
         uses.optional = true;
         uses.requires = vec!["opt".into()];
         let m = manifest(vec![ModEntry::Mod(core), ModEntry::Mod(lib), ModEntry::Mod(opt), ModEntry::Mod(uses)]);
-        let installed = |folder: &str| InstalledMod { folder: folder.into(), hash: String::new(), damaged: false, reset_settings: false };
+        let installed = |folder: &str| InstalledMod { folder: folder.into(), hash: String::new(), damaged: false, reset_settings: false, fomod: None };
         let state = State {
             mods: [("cet", "CET"), ("lib", "Lib"), ("opt", "Opt"), ("uses", "Uses")]
                 .map(|(id, f)| (id.to_owned(), installed(f)))

@@ -495,7 +495,7 @@ fn install_wizard_picks_what_is_downloaded() {
                 Item::Mod { id: "gone".into() },
             ],
         }],
-        presets: vec![],
+        ..Default::default()
     };
     wizard::save_draft(&author, &draft).unwrap();
     let warnings = preflight(&author, games::cyberpunk(), "LYNO", "2.31", &out).unwrap();
@@ -510,7 +510,7 @@ fn install_wizard_picks_what_is_downloaded() {
     let mut state = State::load(&state_path(&user)).unwrap();
     let mut list = ModList::default();
     assert!(wizard::apply(&m, &mut state, &mut list, &Choices::default()).is_err(), "a group of one asks for one");
-    let picks = Choices { mods: ["redmod-thing".to_string()].into() };
+    let picks = Choices { mods: ["redmod-thing".to_string()].into(), ..Default::default() };
     wizard::apply(&m, &mut state, &mut list, &picks).unwrap();
     state.save(&state_path(&user)).unwrap();
     log.lock().unwrap().clear();
@@ -523,13 +523,110 @@ fn install_wizard_picks_what_is_downloaded() {
     let mut state = load_state(&user, &m, &list).unwrap();
     assert_eq!(wizard::current(&m, &state, &list), picks);
     let mut list = list;
-    wizard::apply(&m, &mut state, &mut list, &Choices { mods: ["archive-mod".to_string()].into() }).unwrap();
+    wizard::apply(&m, &mut state, &mut list, &Choices { mods: ["archive-mod".to_string()].into(), ..Default::default() }).unwrap();
     state.save(&state_path(&user)).unwrap();
     list.save(&user.modlist_path("LYNO")).unwrap();
     assert_eq!(install(&user, &m), [Action::Install { id: "archive-mod".into() }]);
     let list = ModList::load(&user.modlist_path("LYNO")).unwrap();
     assert_eq!(list.get("Archive Mod").unwrap().state, EntryState::Enabled);
     assert_eq!(list.get("REDmod Thing").unwrap().state, EntryState::Disabled, "unpicked stays installed, switched off");
+}
+
+const HUD_CONFIG: &str = r#"<config><moduleName>HUD</moduleName>
+  <requiredInstallFiles><folder source="Core" destination="" /></requiredInstallFiles>
+  <installSteps order="Explicit"><installStep name="Look"><optionalFileGroups>
+    <group name="Color" type="SelectExactlyOne"><plugins order="Explicit">
+      <plugin name="Red"><description>red</description><image path="fomod/red.png" />
+        <files><folder source="Red" destination="" /></files><typeDescriptor><type name="Optional" /></typeDescriptor></plugin>
+      <plugin name="Blue"><description>blue</description>
+        <files><folder source="Blue" destination="" /></files><typeDescriptor><type name="Optional" /></typeDescriptor></plugin>
+    </plugins></group>
+  </optionalFileGroups></installStep></installSteps></config>"#;
+
+fn hud_zip() -> Vec<u8> {
+    let mut buf = std::io::Cursor::new(Vec::new());
+    let mut w = zip::ZipWriter::new(&mut buf);
+    let files: [(&str, &[u8]); 5] = [
+        ("fomod/ModuleConfig.xml", HUD_CONFIG.as_bytes()),
+        ("fomod/red.png", b"PNG"),
+        ("Core/r6/scripts/hud.reds", b"hud core"),
+        ("Red/archive/pc/mod/hud.archive", b"red hud"),
+        ("Blue/archive/pc/mod/hud.archive", b"blue hud"),
+    ];
+    for (name, data) in files {
+        w.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        w.write_all(data).unwrap();
+    }
+    w.finish().unwrap();
+    buf.into_inner()
+}
+
+fn hud_choice(color: &str) -> String {
+    use lyno_core::fomod::{encode_saved, SavedGroup, SavedStep};
+    encode_saved(&[SavedStep { step: "Look".into(), groups: vec![SavedGroup { group: "Color".into(), plugins: vec![color.into()] }] }])
+}
+
+/// A mod with a FOMOD installer ships as its archive: each player's launcher unpacks it by their
+/// choice, the author's by default. Another choice installs it again; the integrity check
+/// compares the folder with what was unpacked, not with the archive.
+#[test]
+fn players_pick_fomod_options_of_build_mods() {
+    use lyno_core::install::load_state;
+    let tmp = tempfile::tempdir().unwrap();
+    let author = tmp.path().join("author");
+    let release = tmp.path().join("release");
+    author_instance(&author);
+    write(&author, "downloads/HUD-1-1.zip", &hud_zip());
+    write(&author, "mods/HUD/meta.ini", format!("[General]\nmodid=9\ninstallationFile=HUD-1-1.zip\n[LYNO]\nfomod={}\n", hud_choice("Red")).as_bytes());
+    write(&author, "mods/HUD/r6/scripts/hud.reds", b"hud core");
+    write(&author, "mods/HUD/archive/pc/mod/hud.archive", b"red hud");
+    let list = std::fs::read_to_string(author.join("profiles/LYNO/modlist.txt")).unwrap();
+    write(&author, "profiles/LYNO/modlist.txt", list.replace("+REDmod Thing", "+HUD\r\n+REDmod Thing").as_bytes());
+    let draft = Wizard { pages: vec![Page { title: "HUD".into(), description: String::new(), items: vec![Item::Mod { id: "hud".into() }] }], presets: vec![], fomod: vec!["hud".into()] };
+    wizard::save_draft(&author, &draft).unwrap();
+
+    let (base_url, _) = serve(release.clone());
+    let out = tmp.path().join("out");
+    let built = build(&author, &options("1.0.0", &base_url, &out, None), &mut |_| ModInfo::default(), &mut |_| {}).unwrap();
+    assert_eq!(built.warnings, Vec::<String>::new());
+    upload(&built, &release);
+    let m = built.manifest;
+    assert_eq!(m.schema, lyno_core::manifest::SCHEMA_VERSION);
+    let hud = m.mod_specs().find(|s| s.id == "hud").unwrap();
+    assert_eq!(hud.fomod.as_ref().unwrap().default, Some(hud_choice("Red")));
+
+    let user = Instance::new(tmp.path().join("user"));
+    let mut state = State::default();
+    let mut picks = Choices { mods: ["hud".to_string()].into(), ..Default::default() };
+    picks.fomod.insert("hud".into(), hud_choice("Blue"));
+    wizard::apply(&m, &mut state, &mut ModList::default(), &picks).unwrap();
+    state.save(&state_path(&user)).unwrap();
+    install(&user, &m);
+    let folder = user.mods_dir().join("HUD");
+    assert_eq!(std::fs::read(folder.join("archive/pc/mod/hud.archive")).unwrap(), b"blue hud");
+    assert_eq!(std::fs::read(folder.join("r6/scripts/hud.reds")).unwrap(), b"hud core");
+    assert!(!folder.join("source.zip").exists() && !folder.join("fomod").exists());
+    let intact = |user: &Instance| {
+        let state = State::load(&state_path(user)).unwrap();
+        let report = lyno_core::verify::verify(user, games::cyberpunk(), &state, &AtomicBool::new(false), &mut |_| {}).unwrap();
+        assert_eq!(report.damaged, vec![], "the folder is what the choice unpacked");
+    };
+    intact(&user);
+
+    let list = ModList::load(&user.modlist_path("LYNO")).unwrap();
+    let mut state = load_state(&user, &m, &list).unwrap();
+    assert_eq!(wizard::current(&m, &state, &list).fomod["hud"], hud_choice("Blue"));
+    picks.fomod.insert("hud".into(), hud_choice("Red"));
+    wizard::apply(&m, &mut state, &mut list.clone(), &picks).unwrap();
+    state.save(&state_path(&user)).unwrap();
+    assert_eq!(install(&user, &m), [Action::Update { id: "hud".into(), from_folder: "HUD".into() }]);
+    assert_eq!(std::fs::read(folder.join("archive/pc/mod/hud.archive")).unwrap(), b"red hud");
+    intact(&user);
+    assert!(install(&user, &m).is_empty(), "the same choice is no update");
+
+    // The author's own instance: the folder is their install, the published package is the archive.
+    lyno_core::author::adopt(&Instance::new(&author), games::cyberpunk(), &m, Some(&out)).unwrap();
+    intact(&Instance::new(&author));
 }
 
 /// The author renames a separator (MO2 keeps one by its title): the old one

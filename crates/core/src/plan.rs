@@ -83,13 +83,20 @@ fn action_for(spec: &ModSpec, state: &State) -> Option<Action> {
     let Some(installed) = state.mods.get(&spec.id) else {
         return Some(Action::Install { id: spec.id.clone() });
     };
-    if installed.hash != spec.package.hash {
+    if installed.hash != spec.package.hash || fomod_choice(spec, state).is_some_and(|c| installed.fomod.as_deref() != Some(c)) {
         return Some(Action::Update { id: spec.id.clone(), from_folder: installed.folder.clone() });
     }
     if installed.damaged {
         return Some(Action::Repair { id: spec.id.clone(), from_folder: installed.folder.clone() });
     }
     (installed.folder != spec.name).then(|| Action::Rename { id: spec.id.clone(), from_folder: installed.folder.clone() })
+}
+
+/// The FOMOD choice a build mod should be installed with: the player's, else the author's. `None`:
+/// nobody chose, the installer's defaults or whatever the mod was installed with stay.
+pub fn fomod_choice<'a>(spec: &'a ModSpec, state: &'a State) -> Option<&'a str> {
+    let fomod = spec.fomod.as_ref()?;
+    state.fomod.get(&spec.id).or(fomod.default.as_ref()).map(String::as_str)
 }
 
 /// The player removed this optional build mod: no update brings it back. One
@@ -357,10 +364,11 @@ mod tests {
             last_update: None,
             removed: Default::default(),
             picked: Default::default(),
+            fomod: Default::default(),
             separators: Default::default(),
             mods: mods
                 .iter()
-                .map(|(id, folder, hash)| (id.to_string(), InstalledMod { folder: folder.to_string(), hash: hash.to_string(), damaged: false, reset_settings: false }))
+                .map(|(id, folder, hash)| (id.to_string(), InstalledMod { folder: folder.to_string(), hash: hash.to_string(), damaged: false, reset_settings: false, fomod: None }))
                 .collect(),
         }
     }
@@ -601,6 +609,27 @@ mod tests {
             ["cet folder", "hd folder", "lut folder"],
             "a core mod ignores the mark; a folder by the removed mod's name is the player's own and stays"
         );
+    }
+
+    #[test]
+    fn a_new_fomod_choice_installs_the_mod_again() {
+        let fomod = |default: Option<&str>| crate::manifest::FomodSpec { config: crate::manifest::tests::package("cfg"), default: default.map(Into::into) };
+        let m = manifest(vec![ModEntry::Mod(ModSpec { fomod: Some(fomod(Some("author"))), ..spec("hud", "h") })]);
+        let mut st = state(Some("base"), &[("hud", "hud folder", "h")]);
+        let list = ModList { entries: vec![Entry::enabled("hud folder")] };
+        st.mods.get_mut("hud").unwrap().fomod = Some("author".into());
+        assert!(plan(&m, &st, &list).is_up_to_date());
+
+        st.fomod.insert("hud".into(), "mine".into());
+        assert_eq!(plan(&m, &st, &list).actions, [Action::Update { id: "hud".into(), from_folder: "hud folder".into() }]);
+        st.mods.get_mut("hud").unwrap().fomod = Some("mine".into());
+        assert!(plan(&m, &st, &list).is_up_to_date());
+
+        let m = manifest(vec![ModEntry::Mod(ModSpec { fomod: Some(fomod(None)), ..spec("hud", "h") })]);
+        let mut st = state(Some("base"), &[("hud", "hud folder", "h")]);
+        assert!(plan(&m, &st, &list).is_up_to_date(), "installed with the installer's defaults, none asked");
+        st.mods.get_mut("hud").unwrap().fomod = Some("mine".into());
+        assert!(plan(&m, &st, &list).is_up_to_date(), "the author dropped their choice: the player's stays");
     }
 
     #[test]
