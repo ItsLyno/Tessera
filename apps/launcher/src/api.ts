@@ -373,38 +373,54 @@ export interface BuildInfo {
   online: boolean;
   lastUpdate: LastUpdate | null;
   /** The build's install wizard; null without one and in author mode. */
-  wizard: WizardInfo | null;
+  setup: SetupInfo | null;
 }
 
-export type WizardPick = "any" | "one" | "atMostOne";
-export type WizardItem =
-  | { kind: "mod"; id: string }
-  | { kind: "group"; title: string; description?: string; pick: WizardPick; mods: string[] };
-export interface WizardPage {
+export type SetupPick = "one" | "many";
+export interface SetupChoice {
+  id: string;
   title: string;
   description?: string;
-  items: WizardItem[];
+  /** File name among the setup's pictures. */
+  image?: string | null;
+  /** Mod ids it turns on; none for "without". */
+  mods: string[];
+  default?: boolean;
 }
-export interface WizardPreset {
+export interface SetupQuestion {
+  id: string;
+  title: string;
+  description?: string;
+  pick: SetupPick;
+  choices: SetupChoice[];
+}
+export type SetupItem = ({ kind: "question" } & SetupQuestion) | { kind: "fomod"; modId: string };
+export interface SetupPage {
+  title: string;
+  description?: string;
+  items: SetupItem[];
+}
+/** Question id → choice ids. */
+export type SetupAnswers = Record<string, string[]>;
+export interface SetupPreset {
   name: string;
   description?: string;
-  mods: string[];
+  image?: string | null;
+  answers: SetupAnswers;
 }
-export interface InstallWizard {
-  pages: WizardPage[];
-  presets?: WizardPreset[];
-  /** Mods whose FOMOD options the player picks. */
-  fomod?: string[];
+export interface Setup {
+  pages: SetupPage[];
+  presets?: SetupPreset[];
 }
-export interface WizardChoices {
-  mods: string[];
+export interface Answers {
+  questions: SetupAnswers;
   /** FOMOD choices by mod id, as `wizardFomodChoice` encodes them. */
   fomod?: Record<string, string>;
 }
-export interface WizardInfo {
-  wizard: InstallWizard;
-  choices: WizardChoices;
-  /** The wizard's mods the installed build didn't have: the update asks about them. */
+export interface SetupInfo {
+  setup: Setup;
+  answers: Answers;
+  /** Question ids and FOMOD mod ids the installed build didn't ask: the update asks about them. */
   pending: string[];
 }
 
@@ -988,7 +1004,9 @@ export const api = !import.meta.env.DEV || isTauri()
       localBuild: () => invoke<BuildInfo | null>("local_build"),
       startUpdate: () => invoke<void>("start_update"),
       /** Saves the install wizard's picks; true when the build now has something to install. */
-      applyInstallWizard: (choices: WizardChoices) => invoke<boolean>("apply_install_wizard", { choices }),
+      applyInstallWizard: (answers: Answers) => invoke<boolean>("apply_install_wizard", { answers }),
+      /** The pictures of the build's install wizard by file name, as `data:` URLs. */
+      setupImages: () => invoke<Record<string, string>>("setup_images"),
       /** A build mod's FOMOD installer at `choice` (picked in the wizard so far), else at its current choice. */
       wizardFomod: (id: string, choice: string | null) => invoke<FomodWizard>("wizard_fomod", { id, choice }),
       wizardFomodEval: (id: string, selection: FomodSelection) => invoke<FomodState>("wizard_fomod_eval", { id, selection }),
@@ -1006,8 +1024,17 @@ export const api = !import.meta.env.DEV || isTauri()
       authorMetadata: () => invoke<MetadataRow[]>("author_metadata"),
       authorSaveMetadata: (folder: string, metadata: AuthorMetadata) => invoke<void>("author_save_metadata", { folder, metadata }),
       /** The install wizard's draft of the next release; null before the first save. */
-      authorWizard: () => invoke<InstallWizard | null>("author_wizard"),
-      authorSaveWizard: (wizard: InstallWizard) => invoke<void>("author_save_wizard", { wizard }),
+      authorWizard: () => invoke<Setup | null>("author_wizard"),
+      authorSaveWizard: (setup: Setup) => invoke<void>("author_save_wizard", { setup }),
+      /** The draft's pictures by file name, as `data:` URLs. */
+      authorSetupImages: () => invoke<Record<string, string>>("author_setup_images"),
+      /** A picture file as a `data:` URL, to shrink before `authorSetupSaveImage`. */
+      authorSetupReadImage: (path: string) => invoke<string>("author_setup_read_image", { path }),
+      /** The main picture of a mod's Nexus page as a `data:` URL. */
+      authorSetupNexusImage: (game: string, modId: number) => invoke<string>("author_setup_nexus_image", { game, modId }),
+      /** Stores a shrunk picture in the draft; returns its file name. */
+      authorSetupSaveImage: (data: string) => invoke<string>("author_setup_save_image", { data }),
+      pickImage: async () => (await tauriOpen({ filters: [{ name: "Картинки", extensions: ["png", "jpg", "jpeg", "webp"] }] })) ?? null,
       /** Mod folders installed from an archive with a FOMOD installer. */
       authorFomodMods: () => invoke<string[]>("author_fomod_mods"),
       authorChanges: () => invoke<Pending>("author_changes"),

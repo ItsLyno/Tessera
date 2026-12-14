@@ -1,5 +1,11 @@
 import { create } from "zustand";
 import { wizardMode, type WizardMode } from "./components/wizard/model";
+
+/** The author's draft in the player's wizard, with titles of mods the build doesn't list yet. */
+export interface WizardPreview {
+  setup: Setup;
+  titles: Record<string, string>;
+}
 import {
   api,
   type ArchiveTarget,
@@ -10,8 +16,8 @@ import {
   type BackupList,
   type BackupScope,
   type BuildInfo,
-  type InstallWizard,
-  type WizardChoices,
+  type Answers,
+  type Setup,
   type BuiltRelease,
   type DownloadItem,
   type Games,
@@ -122,13 +128,13 @@ interface AppStore {
   startUpdate: (opts?: { skipWizard?: boolean }) => Promise<void>;
   /** The build's install wizard on screen. */
   wizard: WizardMode | null;
-  /** The author's draft shown as players will see it; picks are not saved. */
-  wizardPreview: InstallWizard | null;
+  /** The author's draft shown as players will see it; answers are not saved. */
+  wizardPreview: WizardPreview | null;
   openWizard: (mode: WizardMode) => void;
-  previewWizard: (draft: InstallWizard) => void;
+  previewWizard: (preview: WizardPreview) => void;
   closeWizard: () => void;
   /** Saves the picks and starts the update when they need one. Throws for the wizard to show. */
-  applyWizard: (choices: WizardChoices) => Promise<void>;
+  applyWizard: (answers: Answers) => Promise<void>;
   /** Official MO2 into a new instance; progress shows as an update's. */
   startMo2Setup: (dir?: string | null) => Promise<void>;
   requires: RequireInfo[] | null;
@@ -330,7 +336,7 @@ export const useApp = create<AppStore>((set, get) => ({
   },
   startUpdate: async (opts) => {
     const { build } = get();
-    const mode = opts?.skipWizard ? null : wizardMode(build?.wizard ?? null, build?.installedVersion ?? null);
+    const mode = opts?.skipWizard ? null : wizardMode(build?.setup ?? null, build?.installedVersion ?? null);
     if (mode) {
       set({ wizard: mode });
       return;
@@ -346,10 +352,10 @@ export const useApp = create<AppStore>((set, get) => ({
   wizard: null,
   wizardPreview: null,
   openWizard: (mode) => set({ wizard: mode, wizardPreview: null }),
-  previewWizard: (draft) => set({ wizard: "full", wizardPreview: draft }),
+  previewWizard: (preview) => set({ wizard: "full", wizardPreview: preview }),
   closeWizard: () => set({ wizard: null, wizardPreview: null }),
-  applyWizard: async (choices) => {
-    const install = await api.applyInstallWizard(choices);
+  applyWizard: async (answers) => {
+    const install = await api.applyInstallWizard(answers);
     set({ wizard: null });
     if (install) await get().startUpdate({ skipWizard: true });
     else await get().refreshBuild();

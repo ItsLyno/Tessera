@@ -952,8 +952,8 @@ export function Mods() {
             <PageMenu
               items={[
                 { label: "Перечитать с диска", hint: "F5", icon: RotateCw, disabled: reloading, onClick: () => void reload() },
-                ...(build?.wizard
-                  ? [{ label: "Мастер установки", icon: Wand2, title: "Выбрать, какие моды сборки поставить", disabled: locked, onClick: () => openWizard("full") }]
+                ...(build?.setup
+                  ? [{ label: "Мастер установки", icon: Wand2, title: "Поменять ответы: что из сборки поставить и как", disabled: locked, onClick: () => openWizard("full") }]
                   : []),
                 { label: "История списка", icon: History, title: "Вернуть порядок и включённость модов, как было раньше", onClick: () => setHistory(true) },
                 { label: "Бекапы…", icon: Archive, title: "Снимки сборки, модов и настроек для этой игры", onClick: () => openSettings("backups") },

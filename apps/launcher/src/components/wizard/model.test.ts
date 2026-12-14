@@ -1,119 +1,119 @@
 import { describe, expect, it } from "vitest";
-import type { InstallWizard, WizardItem } from "../../api";
-import { downloadSize, draftProblems, fomodOffPages, normalize, pageProblem, pagesFor, presetOf, toggle, unassigned, wizardMode } from "./model";
+import type { Setup, SetupChoice, SetupItem } from "../../api";
+import {
+  applyPreset,
+  chosenMods,
+  downloadSize,
+  draftProblems,
+  fomodClick,
+  modUsage,
+  nexusOf,
+  pagesFor,
+  pick,
+  presetOf,
+  resolve,
+  wizardMode,
+} from "./model";
 
-const group = (pick: "any" | "one" | "atMostOne", mods: string[]): WizardItem => ({ kind: "group", title: "Небо", pick, mods });
-const one = (id: string): WizardItem => ({ kind: "mod", id });
+const choice = (id: string, mods: string[], extra: Partial<SetupChoice> = {}): SetupChoice => ({ id, title: id, mods, ...extra });
+const one = (id: string, choices: SetupChoice[]): SetupItem => ({ kind: "question", id, title: id, pick: "one", choices });
+const many = (id: string, choices: SetupChoice[]): SetupItem => ({ kind: "question", id, title: id, pick: "many", choices });
 
-const wizard: InstallWizard = {
+const setup: Setup = {
   pages: [
-    { title: "Графика", items: [one("hd"), group("one", ["sky-a", "sky-b"])] },
-    { title: "Геймплей", items: [one("lib"), one("guns"), group("atMostOne", ["hud-a", "hud-b"])] },
+    { title: "Графика", items: [one("weather", [choice("natural", ["nw", "nw-lights"]), choice("sky", ["sky"], { default: true }), choice("none", [])])] },
+    { title: "Прочее", items: [many("extras", [choice("hd", ["hd"], { default: true }), choice("lut", ["lut"])]), { kind: "fomod", modId: "hud" }] },
   ],
   presets: [
-    { name: "Лёгкая", mods: ["sky-a"] },
-    { name: "Полная", mods: ["hd", "sky-b", "lib", "guns", "hud-a"] },
+    { name: "Лёгкая", answers: { weather: ["none"], extras: [] } },
+    { name: "Небо", answers: { weather: ["sky"] } },
   ],
 };
-const requires: Record<string, string[]> = { guns: ["lib"] };
-const needs = (id: string) => requires[id] ?? [];
-const set = (...ids: string[]) => new Set(ids);
 
-describe("picking in the install wizard", () => {
-  it("toggles a plain mod", () => {
-    expect(toggle(wizard, needs, set(), "hd", true)).toEqual(set("hd"));
-    expect(toggle(wizard, needs, set("hd"), "hd", false)).toEqual(set());
+describe("answers", () => {
+  it("take the defaults where the player hasn't answered", () => {
+    expect(resolve(setup, { extras: ["lut"], gone: ["x"] })).toEqual({ weather: ["sky"], extras: ["lut"] });
+    expect(resolve(setup, { weather: ["nope"] }).weather).toEqual(["sky"]);
   });
 
-  it("keeps exactly one in a one-of group", () => {
-    expect(toggle(wizard, needs, set("sky-a"), "sky-b", true)).toEqual(set("sky-b"));
-    expect(toggle(wizard, needs, set("sky-a"), "sky-a", false)).toEqual(set("sky-a"));
+  it("pick one of one-of questions and toggle many", () => {
+    expect(pick(setup, { weather: ["sky"] }, "weather", "natural").weather).toEqual(["natural"]);
+    expect(pick(setup, { weather: ["sky"] }, "weather", "sky").weather).toEqual(["sky"]);
+    expect(pick(setup, { extras: ["hd"] }, "extras", "lut").extras).toEqual(["hd", "lut"]);
+    expect(pick(setup, { extras: ["hd"] }, "extras", "hd").extras).toEqual([]);
   });
 
-  it("allows none in an at-most-one group", () => {
-    expect(toggle(wizard, needs, set("hud-a"), "hud-b", true)).toEqual(set("hud-b"));
-    expect(toggle(wizard, needs, set("hud-a"), "hud-a", false)).toEqual(set());
+  it("turn into the mods of the picked choices", () => {
+    expect([...chosenMods(setup, { weather: ["natural"], extras: ["lut"] })].sort()).toEqual(["lut", "nw", "nw-lights"]);
   });
 
-  it("brings requirements along and drops what needs a mod switched off", () => {
-    expect(toggle(wizard, needs, set(), "guns", true)).toEqual(set("guns", "lib"));
-    expect(toggle(wizard, needs, set("guns", "lib"), "lib", false)).toEqual(set());
-  });
-
-  it("asks for a pick in a one-of group before going on", () => {
-    expect(pageProblem(wizard.pages[0], set())).toContain("Небо");
-    expect(pageProblem(wizard.pages[0], set("sky-a"))).toBeNull();
-    expect(pageProblem(wizard.pages[1], set())).toBeNull();
-  });
-
-  it("names the preset the picks match", () => {
-    expect(presetOf(wizard, set("sky-a"))).toBe("Лёгкая");
-    expect(presetOf(wizard, set("sky-a", "hd"))).toBeNull();
+  it("name the preset they match and take a preset over their own", () => {
+    expect(presetOf(setup, { weather: ["none"], extras: [] })).toBe("Лёгкая");
+    expect(presetOf(setup, { weather: ["sky"], extras: ["lut"] })).toBe("Небо");
+    expect(presetOf(setup, { weather: ["natural"], extras: [] })).toBeNull();
+    expect(applyPreset(setup, { weather: ["natural"], extras: ["lut"] }, setup.presets![1])).toEqual({ weather: ["sky"], extras: ["lut"] });
   });
 });
 
-describe("the install wizard's pages", () => {
-  it("shows everything on a first install and only the new mods with their groups on an update", () => {
-    expect(pagesFor(wizard, [])).toEqual(wizard.pages);
-    expect(pagesFor(wizard, ["sky-b"])).toEqual([{ title: "Графика", items: [group("one", ["sky-a", "sky-b"])] }]);
+describe("the wizard's pages", () => {
+  it("are all on a first install and only the new questions on an update", () => {
+    expect(pagesFor(setup, [])).toEqual(setup.pages);
+    expect(pagesFor(setup, ["hud"])).toEqual([{ title: "Прочее", items: [{ kind: "fomod", modId: "hud" }] }]);
   });
 
-  it("opens on a first install, or on an update that brings new choices", () => {
-    const info = { wizard, choices: { mods: [] }, pending: [] };
+  it("open on a first install, or on an update that asks something new", () => {
+    const info = { setup, answers: { questions: {} }, pending: [] };
     expect(wizardMode(info, null)).toBe("full");
     expect(wizardMode(info, "1.0")).toBeNull();
-    expect(wizardMode({ ...info, pending: ["hd"] }, "1.0")).toBe("pending");
+    expect(wizardMode({ ...info, pending: ["weather"] }, "1.0")).toBe("pending");
     expect(wizardMode(null, null)).toBeNull();
   });
 });
 
-describe("the download of the picks", () => {
-  it("counts only picked mods not on disk yet", () => {
+describe("the download of the answers", () => {
+  it("counts the chosen mods not on disk yet", () => {
     const rows = [
-      { id: "hd", size: 10, installed: false },
-      { id: "lib", size: 5, installed: true },
-      { id: "guns", size: 7, installed: false },
+      { id: "nw", size: 10, installed: false },
+      { id: "sky", size: 5, installed: true },
+      { id: "hd", size: 7, installed: false },
     ];
-    expect(downloadSize(rows, set("hd", "lib"))).toBe(10);
+    expect(downloadSize(rows, new Set(["nw", "sky"]))).toBe(10);
+  });
+});
+
+describe("a FOMOD option click", () => {
+  it("follows the group's rule", () => {
+    expect(fomodClick("exactlyOne", "optional", [0], 1)).toEqual([1]);
+    expect(fomodClick("atMostOne", "optional", [1], 1)).toEqual([]);
+    expect(fomodClick("any", "optional", [0], 2)).toEqual([0, 2]);
+    expect(fomodClick("any", "optional", [0, 2], 0)).toEqual([2]);
+    expect(fomodClick("any", "required", [0], 0)).toBeNull();
+    expect(fomodClick("all", "optional", [0, 1], 0)).toBeNull();
   });
 });
 
 describe("the author's draft", () => {
-  it("lists what the build would leave out of the wizard", () => {
-    const draft: InstallWizard = {
-      pages: [{ title: "", items: [group("one", ["a"]), group("any", [])] }],
-      presets: [{ name: "Пустой", mods: [] }, { name: "Два", mods: ["a", "b"] }],
+  it("lists what the build would leave out", () => {
+    const draft: Setup = {
+      pages: [{ title: "", items: [one("q", [choice("a", ["x"])]), many("empty", [])] }],
+      presets: [{ name: "Два", answers: { q: ["a", "b"] } }],
     };
-    expect(draftProblems({ ...draft, pages: [{ title: "Графика", items: [group("one", ["a", "b"])] }] })).toEqual([
-      "Пресет «Пустой»: в группе «Небо» выберите один вариант",
-      "Пресет «Два»: в группе «Небо» выберите один вариант",
-    ]);
     expect(draftProblems(draft)).toEqual([
       "У страницы 1 нет названия",
-      "В группе «Небо» не из чего выбирать",
-      "В группе «Небо» не из чего выбирать",
-      "Пресет «Пустой»: в группе «Небо» выберите один вариант",
+      "В вопросе «q» нужно хотя бы два варианта",
+      "В вопросе «empty» нет вариантов",
+      "Набор «Два»: в вопросе «q» выберите один вариант",
     ]);
+    expect(draftProblems(setup)).toEqual([]);
   });
 
-  it("offers the optional mods no page has yet", () => {
-    expect(unassigned(wizard, ["hd", "new", "lib"])).toEqual(["new"]);
-  });
-});
-
-describe("FOMOD mods in the wizard", () => {
-  it("get a step of their own when no page has them", () => {
-    expect(fomodOffPages({ ...wizard, fomod: ["hd", "core-ui"] })).toEqual(["core-ui"]);
-    expect(fomodOffPages(wizard)).toEqual([]);
-  });
-});
-
-describe("the picks the wizard starts from", () => {
-  it("keep one mod of an exclusive group switched on twice", () => {
-    expect(normalize(wizard, set("sky-a", "sky-b", "hud-a", "hud-b", "hd"))).toEqual(set("sky-a", "hud-a", "hd"));
+  it("knows which choices a mod is in", () => {
+    expect(modUsage(setup).get("nw")).toEqual(["weather: natural"]);
+    expect(modUsage(setup).get("cet")).toBeUndefined();
   });
 
-  it("are refused on a page when a group has two", () => {
-    expect(pageProblem(wizard.pages[0], set("sky-a", "sky-b"))).toContain("только один");
+  it("reads a mod's Nexus page from its link", () => {
+    expect(nexusOf("https://www.nexusmods.com/cyberpunk2077/mods/107")).toEqual({ game: "cyberpunk2077", modId: 107 });
+    expect(nexusOf(null)).toBeNull();
   });
 });

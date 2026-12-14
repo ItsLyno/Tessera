@@ -4,6 +4,7 @@ import { api, type FomodSelection, type FomodState, type FomodWizard as Wizard, 
 import { useApp } from "../store";
 import { Button } from "./Button";
 import { Dialog, DialogClose } from "./Dialog";
+import { fomodClick } from "./wizard/model";
 
 const groupHints: Record<GroupKind, string> = {
   exactlyOne: "один вариант",
@@ -99,23 +100,9 @@ export function FomodDialog({ source, onClose }: { source: FomodSource; onClose:
   const click = (group: number, plugin: number) => {
     if (!state || !wizard) return;
     const kind = state.kinds[at][group][plugin];
-    if (kind === "required" || kind === "notUsable") return;
-    const groupKind = steps[at].groups[group].kind;
     const current = state.selection[at];
-    const has = current[group].includes(plugin);
-    let options: number[];
-    switch (groupKind) {
-      case "all":
-        return;
-      case "exactlyOne":
-        options = [plugin];
-        break;
-      case "atMostOne":
-        options = has ? [] : [plugin];
-        break;
-      default:
-        options = has ? current[group].filter((p) => p !== plugin) : [...current[group], plugin];
-    }
+    const options = fomodClick(steps[at].groups[group].kind, kind, current[group], plugin);
+    if (!options) return;
     const step = current.map((g, i) => (i === group ? options : g));
     void evaluate(picked.map((p, i) => (i === at ? step : p)));
   };

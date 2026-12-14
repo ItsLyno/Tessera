@@ -2,9 +2,9 @@
 // so screens can be built and screenshotted without Windows or MO2.
 // The data is illustrative, not the real build.
 import type {
-  InstallWizard,
-  WizardChoices,
-  WizardInfo,
+  Answers,
+  Setup,
+  SetupInfo,
   CatalogDetails,
   CatalogFacets,
   CatalogPage,
@@ -233,54 +233,90 @@ let build: BuildInfo = {
     removed: ["Immersive Traffic"],
     ownCopies: [{ id: "better-netrunning", title: "Better Netrunning", optional: true, folder: "Better Netrunning (ваш)", renamedFrom: "Better Netrunning" }],
   },
-  wizard: null,
+  setup: null,
 };
 
-const mockWizard: InstallWizard = {
+function mockPicture(label: string, hue: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},70%,45%)"/><stop offset="1" stop-color="hsl(${(hue + 60) % 360},60%,12%)"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="520" cy="90" r="46" fill="hsl(${hue},90%,80%)" opacity="0.5"/><text x="32" y="320" font-family="sans-serif" font-size="34" font-weight="700" fill="white" opacity="0.85">${label}</text></svg>`;
+  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+}
+
+const mockImages: Record<string, string> = {
+  "natural.jpg": mockPicture("Natural Weather", 200),
+  "sky.jpg": mockPicture("Better Sky", 30),
+  "vanilla.jpg": mockPicture("Как в игре", 260),
+  "nova.jpg": mockPicture("Nova LUT", 320),
+  "neon.jpg": mockPicture("Neon Reflections", 290),
+  "hd.jpg": mockPicture("HD Reworked", 140),
+  "hyst.jpg": mockPicture("Hyst Body", 10),
+  "vtk.jpg": mockPicture("VTK Body", 180),
+  "rec.jpg": mockPicture("Рекомендуемая", 50),
+  "low.jpg": mockPicture("Для слабого ПК", 100),
+  "max.jpg": mockPicture("Всё сразу", 340),
+};
+
+const mockSetup: Setup = {
   pages: [
     {
       title: "Графика",
-      description: "Тяжёлые текстуры и свет. На слабом ПК лучше оставить только цветокоррекцию.",
+      description: "Погода, свет и текстуры. На слабом ПК лучше оставить погоду как в игре и не ставить HD-текстуры.",
       items: [
-        { kind: "mod", id: "hd-reworked-project" },
-        { kind: "group", title: "Погода и небо", description: "Две разные погодные системы: вместе они не работают.", pick: "one", mods: ["natural-weather", "better-sky"] },
-        { kind: "group", title: "Цветокоррекция", pick: "atMostOne", mods: ["nova-lut", "neon-reflections"] },
-      ],
-    },
-    {
-      title: "Геймплей",
-      items: [
-        { kind: "mod", id: "better-vehicle-handling" },
-        { kind: "mod", id: "immersive-rippers" },
-        { kind: "mod", id: "never-lose-your-car" },
-        { kind: "group", title: "Бой", description: "Можно взять любые.", pick: "any", mods: ["better-netrunning", "smarter-ai", "stealth-overhaul"] },
+        {
+          kind: "question",
+          id: "weather",
+          title: "Погода и небо",
+          description: "Две разные погодные системы: вместе они не работают.",
+          pick: "one",
+          choices: [
+            { id: "natural", title: "Natural Weather", description: "Живые облака, туман и дожди, ночь темнее.", image: "natural.jpg", mods: ["natural-weather", "neon-reflections"], default: true },
+            { id: "sky", title: "Better Sky", description: "Яркое небо и закаты, легче для видеокарты.", image: "sky.jpg", mods: ["better-sky"] },
+            { id: "vanilla", title: "Как в игре", description: "Без погодных модов.", image: "vanilla.jpg", mods: [] },
+          ],
+        },
+        {
+          kind: "question",
+          id: "look",
+          title: "Дополнительно",
+          pick: "many",
+          choices: [
+            { id: "nova", title: "Цветокоррекция Nova", description: "Реалистичные цвета без ReShade.", image: "nova.jpg", mods: ["nova-lut"], default: true },
+            { id: "hd", title: "HD-текстуры", description: "Город в высоком разрешении. Нужно 10+ ГБ видеопамяти.", image: "hd.jpg", mods: ["hd-reworked-project"] },
+          ],
+        },
       ],
     },
     {
       title: "Персонаж",
       items: [
-        { kind: "group", title: "Тело", pick: "one", mods: ["hyst-body", "vtk-body"] },
-        { kind: "mod", id: "appearance-menu-mod" },
+        {
+          kind: "question",
+          id: "body",
+          title: "Тело",
+          description: "Одежда из сборки подогнана под оба варианта.",
+          pick: "one",
+          choices: [
+            { id: "hyst", title: "Hyst Body", image: "hyst.jpg", mods: ["hyst-body"], default: true },
+            { id: "vtk", title: "VTK Body", image: "vtk.jpg", mods: ["vtk-body"] },
+          ],
+        },
+        { kind: "fomod", modId: "appearance-menu-mod" },
       ],
     },
   ],
-  fomod: ["appearance-menu-mod", "cyber-engine-tweaks"],
   presets: [
-    { name: "Рекомендуемая", description: "Как задумал автор", mods: ["natural-weather", "nova-lut", "better-vehicle-handling", "immersive-rippers", "better-netrunning", "smarter-ai", "hyst-body", "appearance-menu-mod"] },
-    { name: "Для слабого ПК", description: "Без тяжёлых текстур", mods: ["better-sky", "better-vehicle-handling", "hyst-body"] },
-    { name: "Всё сразу", description: "Максимум модов, 10+ ГБ", mods: ["hd-reworked-project", "natural-weather", "nova-lut", "better-vehicle-handling", "immersive-rippers", "never-lose-your-car", "better-netrunning", "smarter-ai", "stealth-overhaul", "vtk-body", "appearance-menu-mod"] },
+    { name: "Рекомендуемая", description: "Как задумал автор", image: "rec.jpg", answers: { weather: ["natural"], look: ["nova"], body: ["hyst"] } },
+    { name: "Для слабого ПК", description: "Без тяжёлых текстур и погоды", image: "low.jpg", answers: { weather: ["vanilla"], look: [] } },
+    { name: "Всё сразу", description: "Максимум красоты, 10+ ГБ", image: "max.jpg", answers: { weather: ["natural"], look: ["nova", "hd"] } },
   ],
 };
 
-let authorDraft: InstallWizard | null = mockWizard;
+let authorDraft: Setup | null = mockSetup;
 
-function wizardInfo(): WizardInfo {
-  const asked = new Set(mockWizard.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === "mod" ? [i.id] : i.mods))));
-  const picked = build.mods.flatMap((m) => (m.kind === "mod" && asked.has(m.id) && m.enabled && !m.removed ? [m.id] : []));
-  return { wizard: mockWizard, choices: { mods: picked }, pending: status.installedVersion ? ["better-vehicle-handling"] : [] };
+function setupInfo(): SetupInfo {
+  return { setup: mockSetup, answers: { questions: {} }, pending: status.installedVersion ? ["body"] : [] };
 }
 build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === "nova-lut" ? { ...m, description: "Реалистичная цветокоррекция и свет без ReShade." } : m)) };
-build = { ...build, wizard: wizardInfo() };
+build = { ...build, setup: setupInfo() };
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let progress: ((e: UpdateEvent) => void) | null = null;
@@ -881,21 +917,23 @@ export const mock = {
   localBuild: async () => {
     return settings.instances.find((i) => i.dir === settings.instanceDir)?.build ? build : null;
   },
-  applyInstallWizard: async (choices: WizardChoices) => {
+  applyInstallWizard: async (answers: Answers) => {
     await delay(300);
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
-    const asked = new Set(mockWizard.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === "mod" ? [i.id] : i.mods))));
-    const picked = new Set(choices.mods);
+    const asked = new Set(mockSetup.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === "question" ? i.choices.flatMap((c) => c.mods) : []))));
+    const picked = new Set(
+      mockSetup.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === "question" ? i.choices.filter((c) => answers.questions[i.id]?.includes(c.id)).flatMap((c) => c.mods) : []))),
+    );
     build = {
       ...build,
-      mods: build.mods.map((m) =>
-        m.kind === "mod" && asked.has(m.id)
-          ? { ...m, enabled: picked.has(m.id), removed: !picked.has(m.id) && !m.installed }
-          : m,
-      ),
+      mods: build.mods.map((m) => (m.kind === "mod" && asked.has(m.id) ? { ...m, enabled: picked.has(m.id), removed: !picked.has(m.id) && !m.installed } : m)),
+      setup: { ...setupInfo(), answers, pending: [] },
     };
-    build = { ...build, wizard: { ...wizardInfo(), pending: [] } };
     return build.mods.some((m) => m.kind === "mod" && picked.has(m.id) && !m.installed) || !build.upToDate;
+  },
+  setupImages: async () => {
+    await delay(200);
+    return mockImages;
   },
   startUpdate: async () => {
     if (settings.authorMode) throw new Error(AUTHOR_MODE_NO_UPDATE);
@@ -927,14 +965,26 @@ export const mock = {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы включать и выключать моды");
     build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, enabled } : m)) };
   },
-  authorWizard: async (): Promise<InstallWizard | null> => authorDraft,
+  authorWizard: async (): Promise<Setup | null> => authorDraft,
+  authorSetupImages: async () => ({ ...mockImages }),
+  authorSetupReadImage: async (_path: string) => mockPicture("Ваш скриншот", Math.floor(Math.random() * 360)),
+  authorSetupNexusImage: async (_game: string, modId: number) => {
+    await delay(400);
+    return mockPicture(`Nexus #${modId}`, modId % 360);
+  },
+  authorSetupSaveImage: async (data: string) => {
+    const name = `img-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    mockImages[name] = data;
+    return name;
+  },
+  pickImage: async () => "C:\\Users\\V\\Pictures\\shot.png",
   authorFomodMods: async () => {
     await delay(500);
     return ["Appearance Menu Mod", "Cyber Engine Tweaks", "Hyst Body"];
   },
-  authorSaveWizard: async (wizard: InstallWizard) => {
+  authorSaveWizard: async (setup: Setup) => {
     await delay(200);
-    authorDraft = wizard;
+    authorDraft = setup;
   },
   authorMetadata: async (): Promise<MetadataRow[]> => build.mods.flatMap((m) => m.kind === "mod" ? [{ folder: m.name, metadata: {
     id: m.id, title: m.title ?? "", author: m.author ?? "", description: m.description ?? "", core: !m.optional, requires: m.requires,
