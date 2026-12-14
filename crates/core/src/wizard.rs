@@ -9,7 +9,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::download::Downloader;
+use crate::fomod;
 use crate::manifest::{Manifest, ModSpec};
+use crate::mo2::Instance;
 use crate::modlist::{EntryState, ModList};
 use crate::plan;
 use crate::state::State;
@@ -238,6 +241,29 @@ impl Wizard {
         }
         (Some(wizard).filter(|w| !w.pages.is_empty() || !w.fomod.is_empty()), warnings)
     }
+}
+
+/// The FOMOD installer of a build mod and its images, from its config package: downloaded once
+/// into `.lyno/fomod-config/`, a few KB, so the wizard asks before the mod itself is downloaded.
+pub fn fomod_config(inst: &Instance, dl: &Downloader, spec: &ModSpec) -> Result<(fomod::Installer, HashMap<String, String>)> {
+    let config = &spec.fomod.as_ref().ok_or_else(|| Error::Fomod(format!("{} has no FOMOD installer", spec.name)))?.config;
+    let dir = inst.root().join(".lyno").join("fomod-config").join(&config.hash[..config.hash.len().min(16)]);
+    if !dir.join(fomod::CONFIG_FILE).is_file() {
+        let parts_dir = dir.with_extension("parts");
+        std::fs::create_dir_all(&parts_dir).map_err(|e| Error::io(&parts_dir, e))?;
+        let mut paths = Vec::with_capacity(config.parts.len());
+        for (i, part) in config.parts.iter().enumerate() {
+            let dest = parts_dir.join(format!("{i:03}"));
+            dl.fetch_part(part, &dest, &|| false, &mut |_| {})?;
+            paths.push(dest);
+        }
+        crate::package::unpack(&paths, &dir, &config.hash)?;
+        std::fs::remove_dir_all(&parts_dir).map_err(|e| Error::io(&parts_dir, e))?;
+    }
+    let read = |name: &str| std::fs::read(dir.join(name)).map_err(|e| Error::io(dir.join(name), e));
+    let installer = fomod::Installer::parse(&read(fomod::CONFIG_FILE)?)?;
+    let images = serde_json::from_slice(&read(fomod::IMAGES_FILE)?)?;
+    Ok((installer, images))
 }
 
 /// What the wizard starts from: installed mods as they are switched, the rest as the author has them.

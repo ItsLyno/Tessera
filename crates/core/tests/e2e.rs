@@ -582,20 +582,25 @@ fn players_pick_fomod_options_of_build_mods() {
     write(&author, "mods/HUD/archive/pc/mod/hud.archive", b"red hud");
     let list = std::fs::read_to_string(author.join("profiles/LYNO/modlist.txt")).unwrap();
     write(&author, "profiles/LYNO/modlist.txt", list.replace("+REDmod Thing", "+HUD\r\n+REDmod Thing").as_bytes());
-    let draft = Wizard { pages: vec![Page { title: "HUD".into(), description: String::new(), items: vec![Item::Mod { id: "hud".into() }] }], presets: vec![], fomod: vec!["hud".into()] };
+    let draft = Wizard { pages: vec![Page { title: "HUD".into(), description: String::new(), items: vec![Item::Mod { id: "hud".into() }] }], presets: vec![], fomod: vec!["hud".into(), "archive-mod".into()] };
     wizard::save_draft(&author, &draft).unwrap();
 
     let (base_url, _) = serve(release.clone());
     let out = tmp.path().join("out");
     let built = build(&author, &options("1.0.0", &base_url, &out, None), &mut |_| ModInfo::default(), &mut |_| {}).unwrap();
-    assert_eq!(built.warnings, Vec::<String>::new());
+    assert_eq!(built.warnings.len(), 1, "{:?}", built.warnings);
+    assert!(built.warnings[0].contains("\"Archive Mod\": players can't pick its FOMOD options"), "{:?}", built.warnings);
     upload(&built, &release);
     let m = built.manifest;
     assert_eq!(m.schema, lyno_core::manifest::SCHEMA_VERSION);
+    assert_eq!(m.wizard.as_ref().unwrap().fomod, ["hud"], "a mod without its archive ships as installed");
     let hud = m.mod_specs().find(|s| s.id == "hud").unwrap();
     assert_eq!(hud.fomod.as_ref().unwrap().default, Some(hud_choice("Red")));
 
     let user = Instance::new(tmp.path().join("user"));
+    let (installer, images) = wizard::fomod_config(&user, &Downloader::new(), hud).unwrap();
+    assert_eq!(installer.outline().steps[0].groups[0].plugins[1].name, "Blue", "the wizard asks before the archive is downloaded");
+    assert_eq!(images["fomod/red.png"], "data:image/png;base64,UE5H");
     let mut state = State::default();
     let mut picks = Choices { mods: ["hud".to_string()].into(), ..Default::default() };
     picks.fomod.insert("hud".into(), hud_choice("Blue"));

@@ -270,7 +270,15 @@ pub fn build(
         ModEntry::Mod(m) => Some((m.id.as_str(), m.optional)),
         ModEntry::Separator { .. } => None,
     });
-    let wizard = draft.and_then(|draft| draft.fit(shipped).0);
+    let with_fomod: HashSet<&str> = mods.iter().filter_map(|e| match e {
+        ModEntry::Mod(m) if m.fomod.is_some() => Some(m.id.as_str()),
+        _ => None,
+    }).collect();
+    let wizard = draft.and_then(|draft| draft.fit(shipped).0).map(|mut w| {
+        w.fomod.retain(|id| with_fomod.contains(id.as_str()));
+        w
+    });
+    let wizard = wizard.filter(|w| !w.pages.is_empty() || !w.fomod.is_empty());
     let game_exe = game_patch(opts.game, &inst);
     packer.cache.save()?;
     let Packer { assets, repacked, .. } = packer;

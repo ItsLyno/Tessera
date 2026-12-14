@@ -1362,12 +1362,12 @@ pub fn install_set_root(app: AppHandle, id: u64, root: String) -> CmdResult<()> 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FomodWizard {
-    outline: Outline,
+    pub(crate) outline: Outline,
     /// `data:` URLs by installer path.
-    images: HashMap<String, String>,
+    pub(crate) images: HashMap<String, String>,
     /// The choice of the installed version this file replaces.
-    previous: Option<Selection>,
-    state: Evaluated,
+    pub(crate) previous: Option<Selection>,
+    pub(crate) state: Evaluated,
 }
 
 fn fomod_of(app: &AppHandle, id: u64) -> CmdResult<(Arc<Parked>, Instance, String)> {

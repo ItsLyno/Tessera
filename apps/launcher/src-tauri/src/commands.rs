@@ -1041,6 +1041,59 @@ pub fn apply_install_wizard(state: TauriState<'_, AppState>, choices: lyno_core:
     Ok(!plan::plan(&manifest, &installed, &list).actions.is_empty())
 }
 
+fn build_fomod(state: &AppState, id: &str) -> CmdResult<(Instance, Manifest, lyno_core::fomod::Installer, std::collections::HashMap<String, String>)> {
+    let settings = state.settings.lock().unwrap().clone();
+    let inst = Instance::new(&settings.instance_dir);
+    let manifest = state.manifest.lock().unwrap().clone().or_else(|| installed_manifest(&inst)).ok_or("Сборка не установлена")?;
+    let spec = manifest.mod_specs().find(|m| m.id == id).ok_or("Этого мода нет в сборке")?;
+    let (installer, images) = lyno_core::wizard::fomod_config(&inst, &Downloader::new(), spec)
+        .map_err(|e| format!("Не удалось загрузить установщик мода: {e}"))?;
+    Ok((inst, manifest, installer, images))
+}
+
+/// The FOMOD installer of a build mod for the install wizard, at `choice` (the one picked in the
+/// wizard so far), else at the mod's current choice.
+#[tauri::command]
+pub async fn wizard_fomod(app: AppHandle, id: String, choice: Option<String>) -> CmdResult<crate::nexus::FomodWizard> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let (inst, manifest, installer, images) = build_fomod(&state, &id)?;
+        let installed = State::load(&install::state_path(&inst)).map_err(err)?;
+        let spec = manifest.mod_specs().find(|m| m.id == id).expect("build_fomod found it");
+        let choice = choice.as_deref().or_else(|| plan::fomod_choice(spec, &installed));
+        let previous = choice.and_then(lyno_core::fomod::decode_saved).map(|s| installer.restore(&s));
+        let ev = installer.evaluate(&previous.clone().unwrap_or_default(), &mod_install::file_states(&inst, &manifest.profile));
+        Ok(crate::nexus::FomodWizard { outline: installer.outline(), images, previous, state: ev })
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
+pub async fn wizard_fomod_eval(app: AppHandle, id: String, selection: lyno_core::fomod::Selection) -> CmdResult<lyno_core::fomod::Evaluated> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (inst, manifest, installer, _) = build_fomod(&app.state::<AppState>(), &id)?;
+        Ok(installer.evaluate(&selection, &mod_install::file_states(&inst, &manifest.profile)))
+    })
+    .await
+    .map_err(err)?
+}
+
+/// The wizard's FOMOD pick as the choice `apply_install_wizard` takes.
+#[tauri::command]
+pub async fn wizard_fomod_choice(app: AppHandle, id: String, selection: lyno_core::fomod::Selection) -> CmdResult<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (inst, manifest, installer, _) = build_fomod(&app.state::<AppState>(), &id)?;
+        let ev = installer.evaluate(&selection, &mod_install::file_states(&inst, &manifest.profile));
+        if let Some(step) = ev.valid.iter().position(|v| !v) {
+            return Err(format!("Шаг «{}»: выберите варианты", installer.steps[step].name));
+        }
+        Ok(lyno_core::fomod::encode_saved(&installer.save(&ev)))
+    })
+    .await
+    .map_err(err)?
+}
+
 /// Deletes an optional build mod for good: updates no longer bring it back. MO2 would write
 /// the list back on exit, so it must be closed.
 #[tauri::command]
