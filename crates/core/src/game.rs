@@ -75,8 +75,7 @@ impl Detect {
     /// Reads the version of the game's exe; `None` when it is missing or has no version resource.
     /// Only the headers and the resource section are read, not the 100 MB around them.
     pub fn exe_version(&self, game_dir: &Path) -> Option<ExeVersion> {
-        let mut file = File::open(self.exe_path(game_dir)).ok()?;
-        pe_version(&mut file)
+        read_exe_version(&self.exe_path(game_dir))
     }
 
     /// All installs found on this machine, Steam first.
@@ -200,6 +199,11 @@ pub fn check(game_version: &str, game_exe: Option<&str>, exe: &ExeVersion) -> Op
         found: readable.then_some(found),
         newer: ord.map(|o| o == Ordering::Greater),
     })
+}
+
+pub fn read_exe_version(path: &Path) -> Option<ExeVersion> {
+    let mut file = File::open(path).ok()?;
+    pe_version(&mut file)
 }
 
 /// The fixed part of `VS_VERSION_INFO` (`VS_FIXEDFILEINFO`): found by its signature in the

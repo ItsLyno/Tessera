@@ -126,6 +126,9 @@ impl GitHub {
         let file = channel.manifest_path();
         let path = format!("/repos/{}/commits?path={}&sha={BRANCH}&per_page=100", self.repo, encode(file));
         let (status, body) = self.call("GET", &path, None)?;
+        if status == 404 || status == 409 {
+            return Ok(Vec::new());
+        }
         let list = expect(status, &body, &[200], &format!("history of {file}"))?;
         let prefix = channel.commit_title("");
         Ok(list
@@ -138,6 +141,13 @@ impl GitHub {
                 Some((build, c["commit"]["committer"]["date"].as_str().unwrap_or_default().to_owned()))
             })
             .collect())
+    }
+
+    pub fn latest_manifest(&mut self) -> Result<Option<String>> {
+        if let Some(beta) = self.published_manifest(Channel::Beta)? {
+            return Ok(Some(beta));
+        }
+        self.published_manifest(Channel::Release)
     }
 
     /// The manifest of `channel` as commit `commit` published it.
@@ -361,13 +371,139 @@ fn encode(s: &str) -> String {
         .collect()
 }
 
+pub fn normalize_repo(input: &str) -> Result<String> {
+    let mut s = input.trim();
+    let lower = s.to_ascii_lowercase();
+    for prefix in ["https://github.com/", "http://github.com/", "github.com/"] {
+        if lower.starts_with(prefix) {
+            s = &s[prefix.len()..];
+            break;
+        }
+    }
+    s = s.trim_matches('/');
+    if s.len() >= 4 && s[s.len() - 4..].eq_ignore_ascii_case(".git") {
+        s = &s[..s.len() - 4];
+    }
+    s = s.trim_end_matches('/');
+    let valid = |part: &str| {
+        !part.is_empty()
+            && part != "."
+            && part != ".."
+            && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    };
+    let Some((owner, name)) = s.split_once('/') else {
+        return Err(Error::Release("укажите репозиторий в формате владелец/репозиторий".into()));
+    };
+    if !valid(owner) || !valid(name) || name.contains('/') {
+        return Err(Error::Release("укажите репозиторий в формате владелец/репозиторий".into()));
+    }
+    Ok(format!("{owner}/{name}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
+
+    fn serve_github(
+        handler: impl Fn(&str, &str, bool) -> (u16, Vec<u8>) + Send + Sync + 'static,
+    ) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut req = String::new();
+                if reader.read_line(&mut req).unwrap_or(0) == 0 {
+                    continue;
+                }
+                let mut raw = false;
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    if line == "\r\n" || line.is_empty() {
+                        break;
+                    }
+                    if line.to_ascii_lowercase().starts_with("accept:") && line.contains("raw") {
+                        raw = true;
+                    }
+                }
+                let target = req.split_whitespace().nth(1).unwrap_or("/");
+                let (path, query) = target.split_once('?').unwrap_or((target, ""));
+                let (status, body) = handler(path, query, raw);
+                let reason = if status < 300 { "OK" } else { "Error" };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status} {reason}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(&body);
+            }
+        });
+        format!("http://{addr}")
+    }
 
     #[test]
     fn encodes_names() {
         assert_eq!(encode("cet-0123.tar.zst.001"), "cet-0123.tar.zst.001");
         assert_eq!(encode("a b/с"), "a%20b%2F%D1%81");
+    }
+
+    #[test]
+    fn normalizes_github_repo_names() {
+        assert_eq!(normalize_repo("alice/my-pack").unwrap(), "alice/my-pack");
+        assert_eq!(normalize_repo("  https://github.com/alice/my-pack.git/  ").unwrap(), "alice/my-pack");
+        assert_eq!(normalize_repo("http://github.com/Alice_1/Pack-2.0").unwrap(), "Alice_1/Pack-2.0");
+        assert_eq!(normalize_repo("github.com/alice/pack/").unwrap(), "alice/pack");
+        for bad in ["", "alice", "alice/", "/pack", "alice/b/c", "alice/..", "alice/my pack"] {
+            assert!(normalize_repo(bad).is_err(), "{bad:?} should fail");
+        }
+    }
+
+    #[test]
+    fn empty_repo_returns_no_manifest_and_empty_history() {
+        let root = serve_github(|path, _, _| {
+            if path.ends_with("/commits") {
+                (409, br#"{"message":"Git Repository is empty."}"#.to_vec())
+            } else {
+                (404, br#"{"message":"Not Found"}"#.to_vec())
+            }
+        });
+        let mut gh = GitHub::with_roots("alice/empty", "tok", &root, &root);
+        assert_eq!(gh.latest_manifest().unwrap(), None);
+        assert!(gh.author_builds().unwrap().is_empty());
+    }
+
+    #[test]
+    fn latest_manifest_prefers_beta_and_falls_back_to_release() {
+        let beta_live = Arc::new(Mutex::new(false));
+        let flag = beta_live.clone();
+        let root = serve_github(move |path, _, raw| {
+            let has_beta = *flag.lock().unwrap();
+            if path.ends_with("build/manifest-beta.json") {
+                if !has_beta {
+                    (404, br#"{"message":"Not Found"}"#.to_vec())
+                } else if raw {
+                    (200, b"beta-body".to_vec())
+                } else {
+                    (200, br#"{"sha":"b1"}"#.to_vec())
+                }
+            } else if path.ends_with("build/manifest.json") {
+                if raw {
+                    (200, b"release-body".to_vec())
+                } else {
+                    (200, br#"{"sha":"r1"}"#.to_vec())
+                }
+            } else {
+                (404, br#"{"message":"Not Found"}"#.to_vec())
+            }
+        });
+        let mut gh = GitHub::with_roots("alice/pack", "tok", &root, &root);
+        assert_eq!(gh.latest_manifest().unwrap().as_deref(), Some("release-body"));
+        *beta_live.lock().unwrap() = true;
+        assert_eq!(gh.latest_manifest().unwrap().as_deref(), Some("beta-body"));
     }
 }
