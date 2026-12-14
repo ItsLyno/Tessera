@@ -1068,6 +1068,55 @@ fn personal_mods_stay_out_and_publish_goes_live_last() {
     assert_eq!(err, "nothing is published to beta yet");
 }
 
+#[test]
+fn publishes_with_reused_parts_from_renamed_repository() {
+    let tmp = tempfile::tempdir().unwrap();
+    let author = tmp.path().join("author");
+    let old_releases = tmp.path().join("old_releases");
+    let new_releases = tmp.path().join("new_releases");
+    let out = tmp.path().join("out");
+    author_instance(&author);
+
+    let (old_root, _) = serve(old_releases.clone());
+    let (new_root, _) = serve(new_releases.clone());
+    let mut no_info = |_: &ModMeta| ModInfo::default();
+    let no = AtomicBool::new(false);
+
+    let built1 = build(&author, &options("1.0.0", &format!("{old_root}/{}", release_tag("1.0.0")), &out, None), &mut no_info, &mut |_| {}).unwrap();
+    std::fs::write(out.join("manifest.json"), serde_json::to_string(&built1.manifest).unwrap()).unwrap();
+    let mut old_host = FakeHost { releases: old_releases, published: None, released: None, uploads: vec![], lose: None };
+    let old_opts = PublishOptions { out: &out, download_root: &old_root };
+    let m1 = publish(&mut old_host, &old_opts, &Downloader::new(), &no, &mut |_| true, &|_| {}).unwrap();
+
+    write(&author, "mods/Archive Mod/archive/pc/mod/a.archive", &noise(200_000, 9));
+    let built_wrong = build(&author, &options("1.1.0", &format!("{old_root}/{}", release_tag("1.1.0")), &out, Some(m1.clone())), &mut no_info, &mut |_| {}).unwrap();
+    std::fs::write(out.join("manifest.json"), serde_json::to_string(&built_wrong.manifest).unwrap()).unwrap();
+    let mut new_host = FakeHost { releases: new_releases, published: None, released: None, uploads: vec![], lose: None };
+    let new_opts = PublishOptions { out: &out, download_root: &new_root };
+    let err = publish(&mut new_host, &new_opts, &Downloader::new(), &no, &mut |_| true, &|_| {}).unwrap_err().to_string();
+    assert!(err.contains("not a release asset under"), "{err}");
+    assert!(new_host.uploads.is_empty());
+
+    let built2 = build(&author, &options("1.1.0", &format!("{new_root}/{}", release_tag("1.1.0")), &out, Some(m1)), &mut no_info, &mut |_| {}).unwrap();
+    std::fs::write(out.join("manifest.json"), serde_json::to_string(&built2.manifest).unwrap()).unwrap();
+    let live = publish(&mut new_host, &new_opts, &Downloader::new(), &no, &mut |_| true, &|_| {}).unwrap();
+    assert_eq!(live.build_version, "1.1.0");
+    assert!(!new_host.uploads.is_empty());
+    assert!(new_host.uploads.iter().all(|u| u.starts_with("archive-mod-")), "{:?}", new_host.uploads);
+    assert!(live.base.parts[0].url.starts_with(&old_root), "{}", live.base.parts[0].url);
+    let archive_mod = live.mod_specs().find(|m| m.id == "archive-mod").unwrap();
+    assert!(archive_mod.package.parts[0].url.starts_with(&new_root), "{}", archive_mod.package.parts[0].url);
+    promote(&mut new_host, &Downloader::new(), &|_| {}).unwrap();
+
+    let built3 = build(&author, &options("1.1.1", &format!("{new_root}/{}", release_tag("1.1.1")), &out, Some(live)), &mut no_info, &mut |_| {}).unwrap();
+    assert!(built3.assets.is_empty(), "{:?}", built3.assets);
+    std::fs::write(out.join("manifest.json"), serde_json::to_string(&built3.manifest).unwrap()).unwrap();
+    new_host.uploads.clear();
+    let live3 = publish(&mut new_host, &new_opts, &Downloader::new(), &no, &mut |_| true, &|_| {}).unwrap();
+    assert_eq!(live3.build_version, "1.1.1");
+    assert!(new_host.uploads.is_empty());
+}
+
 /// The author installs the build with the launcher like a player, keeps
 /// playing and editing mods there, and releases from that instance. Their
 /// changes show up as pending, not as damage; the release reuses every package

@@ -186,21 +186,38 @@ struct Asset {
 /// Parts that point at this version's release, i.e. the files `build` wrote.
 /// Reused packages point at older releases and are only checked.
 fn new_assets(manifest: &Manifest, out: &Path, root: &str, tag: &str) -> Result<Vec<Asset>> {
+    let root = root.trim_end_matches('/');
     let ours = format!("{root}/{tag}/");
     let mut assets = Vec::new();
     for part in std::iter::once(&manifest.base).chain(manifest.mod_specs().map(|m| &m.package)).flat_map(|p| &p.parts) {
-        if !part.url.starts_with(&format!("{root}/")) {
-            return Err(Error::Release(format!("{}: not a release asset under {root}", part.url)));
+        if let Some(name) = part.url.strip_prefix(&ours) {
+            if name.is_empty() || name.contains('/') {
+                return Err(Error::Release(format!("{}: not a release asset under {root}", part.url)));
+            }
+            let path = out.join(name);
+            let size = std::fs::metadata(&path).map_err(|e| Error::io(&path, e))?.len();
+            if size != part.size {
+                return Err(Error::Release(format!("{}: {size} bytes, the manifest says {} (rebuild)", path.display(), part.size)));
+            }
+            assets.push(Asset { name: name.to_owned(), path, size });
+            continue;
         }
-        let Some(name) = part.url.strip_prefix(&ours) else { continue };
-        let path = out.join(name);
-        let size = std::fs::metadata(&path).map_err(|e| Error::io(&path, e))?.len();
-        if size != part.size {
-            return Err(Error::Release(format!("{}: {size} bytes, the manifest says {} (rebuild)", path.display(), part.size)));
+        if !part.url.starts_with("https://") && !part.url.starts_with("http://") {
+            return Err(Error::Release(format!("{}: not an HTTP(S) URL", part.url)));
         }
-        assets.push(Asset { name: name.to_owned(), path, size });
+        if url_tag(&part.url) == Some(tag) {
+            return Err(Error::Release(format!("{}: not a release asset under {root} (rebuild)", part.url)));
+        }
     }
     Ok(assets)
+}
+
+fn url_tag(url: &str) -> Option<&str> {
+    let (dir, name) = url.rsplit_once('/')?;
+    if name.is_empty() {
+        return None;
+    }
+    dir.rsplit_once('/').map(|(_, tag)| tag)
 }
 
 fn upload(
@@ -238,4 +255,54 @@ fn upload(
         done += asset.size;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::manifest::tests::{manifest, spec};
+    use crate::manifest::{ModEntry, Package, Part};
+
+    fn with_part(url: &str, size: u64) -> Manifest {
+        let mut m = manifest(vec![ModEntry::Mod(spec("cet", "h1"))]);
+        m.base = Package { hash: "base".into(), size, parts: vec![Part { url: url.into(), size, blake3: "x".into() }] };
+        m.mods = vec![ModEntry::Mod({
+            let mut s = spec("cet", "h1");
+            s.package = Package {
+                hash: "h1".into(),
+                size: 4,
+                parts: vec![Part { url: "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/cet-h1.tar.zst.001".into(), size: 4, blake3: "y".into() }],
+            };
+            s
+        })];
+        m
+    }
+
+    #[test]
+    fn new_assets_handles_reused_roots_and_invalid_urls() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("cet-h1.tar.zst.001"), b"1234").unwrap();
+        let root = "https://github.com/ItsLyno/Tessera/releases/download";
+
+        let reused = with_part("https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.30/base-1.tar.zst.001", 3);
+        let assets = new_assets(&reused, tmp.path(), root, "build-1.4.3").unwrap();
+        assert_eq!(assets.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["cet-h1.tar.zst.001"]);
+
+        let assets = new_assets(&reused, tmp.path(), &format!("{root}/"), "build-1.4.3").unwrap();
+        assert_eq!(assets.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["cet-h1.tar.zst.001"]);
+
+        let wrong_repo = with_part("https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.3/base-1.tar.zst.001", 3);
+        let err = new_assets(&wrong_repo, tmp.path(), root, "build-1.4.3").err().unwrap().to_string();
+        assert!(err.contains("not a release asset under"), "{err}");
+
+        let non_http = with_part("file:///tmp/a.tar.zst.001", 3);
+        let err = new_assets(&non_http, tmp.path(), root, "build-1.4.3").err().unwrap().to_string();
+        assert!(err.contains("not an HTTP(S) URL"), "{err}");
+
+        std::fs::create_dir_all(tmp.path().join("sub")).unwrap();
+        std::fs::write(tmp.path().join("sub/a.tar.zst.001"), b"123").unwrap();
+        let nested = with_part("https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/sub/a.tar.zst.001", 3);
+        let err = new_assets(&nested, tmp.path(), root, "build-1.4.3").err().unwrap().to_string();
+        assert!(err.contains("not a release asset under"), "{err}");
+    }
 }
