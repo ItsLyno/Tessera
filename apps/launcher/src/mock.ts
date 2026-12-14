@@ -1016,10 +1016,10 @@ export const mock = {
     if (parts.length < 2) {
       throw new Error("Укажите репозиторий GitHub в формате владелец/название");
     }
-    if (!token?.startsWith("github_pat_")) {
+    if (token && !token.startsWith("github_pat_")) {
       throw new Error(`Токен не подходит: repository ${trimmedRepo}: GitHub answered 401: Bad credentials (the token is wrong or expired)`);
     }
-    secrets.github = true;
+    if (token) secrets.github = true;
     const { [settings.activeGame]: _, ...rest } = settings.authorRepos;
     const defaultRepo = settings.activeGame === "cyberpunk2077" ? "ItsLyno/Tessera" : null;
     const authorRepos = trimmedRepo === defaultRepo ? rest : { ...rest, [settings.activeGame]: trimmedRepo };

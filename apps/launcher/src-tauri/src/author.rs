@@ -423,16 +423,26 @@ pub async fn author_set_secret(app: AppHandle, secret: Secret, value: Option<Str
 pub async fn author_enable(app: AppHandle, repo: Option<String>, token: Option<String>) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let token = token.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
-    let check = token.clone().or_else(|| secrets::get(Secret::GithubToken)).ok_or("Вставьте токен GitHub")?;
+    let check = token.clone().or_else(|| secrets::get(Secret::GithubToken));
+    // A dev build (`pnpm app`) opens author mode without a token to work on the release page;
+    // publishing still asks GitHub with the token and fails without one.
+    if check.is_none() && !cfg!(debug_assertions) {
+        return Err("Вставьте токен GitHub".into());
+    }
     let repo = match repo.map(|r| r.trim().to_owned()).filter(|r| !r.is_empty()) {
         Some(r) => lyno_core::github::normalize_repo(&r).map_err(err)?,
         None => build_repo(&state)?,
     };
-    let repo_check = repo.clone();
-    tauri::async_runtime::spawn_blocking(move || GitHub::new(&repo_check, &check).check_access())
-        .await
-        .map_err(err)?
-        .map_err(|e| format!("Токен не подходит: {e}"))?;
+    match check {
+        Some(check) => {
+            let repo_check = repo.clone();
+            tauri::async_runtime::spawn_blocking(move || GitHub::new(&repo_check, &check).check_access())
+                .await
+                .map_err(err)?
+                .map_err(|e| format!("Токен не подходит: {e}"))?;
+        }
+        None => log::warn!("author mode on without a GitHub token: dev build"),
+    }
     if let Some(t) = &token {
         secrets::set(Secret::GithubToken, t).map_err(|e| format!("Не удалось сохранить в диспетчер учётных данных Windows: {e}"))?;
     }

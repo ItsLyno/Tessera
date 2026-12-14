@@ -774,11 +774,11 @@ function AuthorUnlock({ repo, onEnabled }: { repo: string; onEnabled: () => void
             spellCheck={false}
             autoComplete="off"
             aria-label="Токен GitHub"
-            placeholder="github_pat_…"
+            placeholder={import.meta.env.DEV ? "github_pat_… (в dev можно без токена)" : "github_pat_…"}
             onChange={(e) => setToken(e.target.value)}
             className="h-9 min-w-0 flex-1 rounded-control border border-input bg-input/32 px-3 font-mono text-[13px] outline-none focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
           />
-          <Button variant="primary" onClick={enable} disabled={busy || !repoInput.trim() || !token.trim()}>
+          <Button variant="primary" onClick={enable} disabled={busy || !repoInput.trim() || (!token.trim() && !import.meta.env.DEV)}>
             {busy && <Loader2 size={15} className="animate-spin" />}
             Включить
           </Button>
