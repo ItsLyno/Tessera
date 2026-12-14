@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InstallWizard, WizardItem } from "../../api";
-import { downloadSize, pageProblem, pagesFor, presetOf, toggle, wizardMode } from "./model";
+import { downloadSize, draftProblems, pageProblem, pagesFor, presetOf, toggle, unassigned, wizardMode } from "./model";
 
 const group = (pick: "any" | "one" | "atMostOne", mods: string[]): WizardItem => ({ kind: "group", title: "Небо", pick, mods });
 const one = (id: string): WizardItem => ({ kind: "mod", id });
@@ -75,5 +75,28 @@ describe("the download of the picks", () => {
       { id: "guns", size: 7, installed: false },
     ];
     expect(downloadSize(rows, set("hd", "lib"))).toBe(10);
+  });
+});
+
+describe("the author's draft", () => {
+  it("lists what the build would leave out of the wizard", () => {
+    const draft: InstallWizard = {
+      pages: [{ title: "", items: [group("one", ["a"]), group("any", [])] }],
+      presets: [{ name: "Пустой", mods: [] }, { name: "Два", mods: ["a", "b"] }],
+    };
+    expect(draftProblems({ ...draft, pages: [{ title: "Графика", items: [group("one", ["a", "b"])] }] })).toEqual([
+      "Пресет «Пустой»: в группе «Небо» выберите один вариант",
+      "Пресет «Два»: в группе «Небо» выберите один вариант",
+    ]);
+    expect(draftProblems(draft)).toEqual([
+      "У страницы 1 нет названия",
+      "В группе «Небо» не из чего выбирать",
+      "В группе «Небо» не из чего выбирать",
+      "Пресет «Пустой»: в группе «Небо» выберите один вариант",
+    ]);
+  });
+
+  it("offers the optional mods no page has yet", () => {
+    expect(unassigned(wizard, ["hd", "new", "lib"])).toEqual(["new"]);
   });
 });

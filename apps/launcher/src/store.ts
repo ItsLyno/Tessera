@@ -10,6 +10,7 @@ import {
   type BackupList,
   type BackupScope,
   type BuildInfo,
+  type InstallWizard,
   type BuiltRelease,
   type DownloadItem,
   type Games,
@@ -120,7 +121,10 @@ interface AppStore {
   startUpdate: (opts?: { skipWizard?: boolean }) => Promise<void>;
   /** The build's install wizard on screen. */
   wizard: WizardMode | null;
+  /** The author's draft shown as players will see it; picks are not saved. */
+  wizardPreview: InstallWizard | null;
   openWizard: (mode: WizardMode) => void;
+  previewWizard: (draft: InstallWizard) => void;
   closeWizard: () => void;
   /** Saves the picks and starts the update when they need one. Throws for the wizard to show. */
   applyWizard: (mods: string[]) => Promise<void>;
@@ -336,8 +340,10 @@ export const useApp = create<AppStore>((set, get) => ({
     }
   },
   wizard: null,
-  openWizard: (mode) => set({ wizard: mode }),
-  closeWizard: () => set({ wizard: null }),
+  wizardPreview: null,
+  openWizard: (mode) => set({ wizard: mode, wizardPreview: null }),
+  previewWizard: (draft) => set({ wizard: "full", wizardPreview: draft }),
+  closeWizard: () => set({ wizard: null, wizardPreview: null }),
   applyWizard: async (mods) => {
     const install = await api.applyInstallWizard({ mods });
     set({ wizard: null });

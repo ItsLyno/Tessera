@@ -125,6 +125,22 @@ pub fn author_save_metadata(state: TauriState<'_, AppState>, folder: String, met
     author::save_metadata(&inst, &crate::commands::profile(&inst), &folder, &metadata).map_err(err)
 }
 
+/// The install wizard's draft of the next release, `.lyno/wizard.json` of the author's instance.
+#[tauri::command]
+pub fn author_wizard(state: TauriState<'_, AppState>) -> CmdResult<Option<lyno_core::wizard::Wizard>> {
+    let settings = state.settings.lock().unwrap().clone();
+    if !settings.author_mode {
+        return Err("Доступно только в режиме автора".into());
+    }
+    lyno_core::wizard::load_draft(&settings.instance_dir).map_err(err)
+}
+
+#[tauri::command]
+pub fn author_save_wizard(state: TauriState<'_, AppState>, wizard: lyno_core::wizard::Wizard) -> CmdResult<()> {
+    let settings = ready(&state)?;
+    lyno_core::wizard::save_draft(&settings.instance_dir, &wizard).map_err(err)
+}
+
 #[tauri::command]
 pub async fn author_changes(app: AppHandle) -> CmdResult<author::Pending> {
     let settings = app.state::<AppState>().settings.lock().unwrap().clone();

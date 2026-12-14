@@ -271,6 +271,8 @@ const mockWizard: InstallWizard = {
   ],
 };
 
+let authorDraft: InstallWizard | null = mockWizard;
+
 function wizardInfo(): WizardInfo {
   const asked = new Set(mockWizard.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === "mod" ? [i.id] : i.mods))));
   const picked = build.mods.flatMap((m) => (m.kind === "mod" && asked.has(m.id) && m.enabled && !m.removed ? [m.id] : []));
@@ -923,6 +925,11 @@ export const mock = {
   setModEnabled: async (id: string, enabled: boolean) => {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы включать и выключать моды");
     build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, enabled } : m)) };
+  },
+  authorWizard: async (): Promise<InstallWizard | null> => authorDraft,
+  authorSaveWizard: async (wizard: InstallWizard) => {
+    await delay(200);
+    authorDraft = wizard;
   },
   authorMetadata: async (): Promise<MetadataRow[]> => build.mods.flatMap((m) => m.kind === "mod" ? [{ folder: m.name, metadata: {
     id: m.id, title: m.title ?? "", author: m.author ?? "", description: m.description ?? "", core: !m.optional, requires: m.requires,

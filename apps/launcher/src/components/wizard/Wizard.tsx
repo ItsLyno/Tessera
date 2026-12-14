@@ -2,7 +2,7 @@ import { ArrowLeft, Check, Layers, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { BuildInfo, ModRow, WizardItem, WizardPage, WizardPick } from "../../api";
+import type { BuildInfo, InstallWizard as InstallWizardDraft, ModRow, WizardInfo, WizardItem, WizardPage, WizardPick } from "../../api";
 import city from "../../assets/background.webp";
 import { formatBytes, plural } from "../../format";
 import { useApp } from "../../store";
@@ -21,17 +21,24 @@ const PICK_HINT: Record<WizardPick, string> = {
 };
 
 export function InstallWizard() {
-  const { build, mode, close } = useApp(useShallow((s) => ({ build: s.build, mode: s.wizard, close: s.closeWizard })));
-  if (!build?.wizard || !mode) return null;
+  const { build, mode, preview, close } = useApp(useShallow((s) => ({ build: s.build, mode: s.wizard, preview: s.wizardPreview, close: s.closeWizard })));
+  const info = preview ? previewInfo(build, preview) : build?.wizard;
+  if (!build || !info || !mode) return null;
   return (
     <MotionConfig reducedMotion="user">
-      <Flow key={mode} build={build} mode={mode} onClose={close} />
+      <Flow key={mode} build={build} info={info} mode={mode} preview={!!preview} onClose={close} />
     </MotionConfig>
   );
 }
 
-function Flow({ build, mode, onClose }: { build: BuildInfo; mode: WizardMode; onClose: () => void }) {
-  const info = build.wizard!;
+function previewInfo(build: BuildInfo | null, wizard: InstallWizardDraft): WizardInfo {
+  const asked = new Set(wizardMods(wizard));
+  const mods = (build?.mods ?? []).flatMap((m) => (m.kind === "mod" && asked.has(m.id) && m.enabled ? [m.id] : []));
+  return { wizard, choices: { mods }, pending: [] };
+}
+
+function Flow(props: { build: BuildInfo; info: WizardInfo; mode: WizardMode; preview: boolean; onClose: () => void }) {
+  const { build, info, mode, preview, onClose } = props;
   const wizard = info.wizard;
   const applyWizard = useApp((s) => s.applyWizard);
   const rows = useMemo(() => new Map(build.mods.flatMap((m) => (m.kind === "mod" ? [[m.id, m] as const] : []))), [build.mods]);
@@ -52,6 +59,7 @@ function Flow({ build, mode, onClose }: { build: BuildInfo; mode: WizardMode; on
   const firstInstall = build.installedVersion === null;
 
   const finish = async () => {
+    if (preview) return onClose();
     setBusy(true);
     setError(null);
     try {
@@ -97,7 +105,7 @@ function Flow({ build, mode, onClose }: { build: BuildInfo; mode: WizardMode; on
             body: <Summary asked={asked} rows={rows} picks={picks} />,
           };
 
-  const cta = index === steps.length - 1 ? (firstInstall ? "Установить сборку" : "Применить") : "Далее";
+  const cta = index < steps.length - 1 ? "Далее" : preview ? "Закрыть предпросмотр" : firstInstall ? "Установить сборку" : "Применить";
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-bg text-fg select-none">

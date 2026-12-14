@@ -69,3 +69,33 @@ export function presetOf(wizard: InstallWizard, picks: Set<string>): string | nu
 export function downloadSize(rows: { id: string; size: number; installed: boolean }[], picks: Set<string>): number {
   return rows.filter((r) => picks.has(r.id) && !r.installed).reduce((sum, r) => sum + r.size, 0);
 }
+
+function groups(wizard: InstallWizard) {
+  return wizard.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === "group" ? [i] : [])));
+}
+
+function groupProblem(wizard: InstallWizard, picks: Set<string>): string | null {
+  for (const g of groups(wizard)) {
+    const count = g.mods.filter((id) => picks.has(id)).length;
+    if (g.pick === "one" && count !== 1) return `в группе «${g.title}» выберите один вариант`;
+    if (g.pick === "atMostOne" && count > 1) return `в группе «${g.title}» можно выбрать только один вариант`;
+  }
+  return null;
+}
+
+export function draftProblems(wizard: InstallWizard): string[] {
+  const problems = wizard.pages.flatMap((p, i) => (p.title.trim() ? [] : [`У страницы ${i + 1} нет названия`]));
+  for (const g of groups(wizard)) {
+    if (g.mods.length < (g.pick === "any" ? 1 : 2)) problems.push(`В группе «${g.title}» не из чего выбирать`);
+  }
+  for (const preset of wizard.presets ?? []) {
+    const problem = groupProblem(wizard, new Set(preset.mods));
+    if (problem) problems.push(`Пресет «${preset.name}»: ${problem}`);
+  }
+  return problems;
+}
+
+export function unassigned(wizard: InstallWizard, optional: string[]): string[] {
+  const asked = new Set(wizardMods(wizard));
+  return optional.filter((id) => !asked.has(id));
+}

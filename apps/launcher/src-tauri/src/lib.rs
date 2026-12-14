@@ -163,6 +163,8 @@ pub fn run() {
             backup::backup_cancel,
             author::author_metadata,
             author::author_save_metadata,
+            author::author_wizard,
+            author::author_save_wizard,
             author::author_changes,
             author::author_adopt,
             author::author_rollback,

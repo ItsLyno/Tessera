@@ -997,6 +997,9 @@ export const api = !import.meta.env.DEV || isTauri()
       restoreBuildMod: (id: string) => invoke<void>("restore_build_mod", { id }),
       authorMetadata: () => invoke<MetadataRow[]>("author_metadata"),
       authorSaveMetadata: (folder: string, metadata: AuthorMetadata) => invoke<void>("author_save_metadata", { folder, metadata }),
+      /** The install wizard's draft of the next release; null before the first save. */
+      authorWizard: () => invoke<InstallWizard | null>("author_wizard"),
+      authorSaveWizard: (wizard: InstallWizard) => invoke<void>("author_save_wizard", { wizard }),
       authorChanges: () => invoke<Pending>("author_changes"),
       /** Records the published build as installed: the author has just released it from this instance. */
       authorAdopt: () => invoke<void>("author_adopt"),

@@ -10,6 +10,7 @@ import { ReleaseBuilder } from "../components/ReleaseBuilder";
 import { releaseSections } from "../components/releaseSections";
 import { Section } from "../components/Section";
 import { UpdateProgress } from "../components/UpdateProgress";
+import { WizardEditor } from "../components/wizard/WizardEditor";
 import { plural } from "../format";
 import { useApp } from "../store";
 
@@ -181,6 +182,10 @@ export function Release() {
             </ul>
           )}
         </div>
+      </Section>
+
+      <Section id="wizard" title={releaseSections.wizard}>
+        <WizardEditor />
       </Section>
 
       <Section id="version" title={releaseSections.version}>
