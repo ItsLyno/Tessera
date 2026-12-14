@@ -173,10 +173,27 @@ pub async fn author_changes(app: AppHandle) -> CmdResult<author::Pending> {
 /// author has just released it from this instance with `lyno-pack`. Fails if
 /// the build has mods this instance doesn't (it was released from elsewhere).
 #[tauri::command]
-pub fn author_adopt(state: TauriState<'_, AppState>) -> CmdResult<()> {
+pub async fn author_adopt(app: AppHandle) -> CmdResult<()> {
+    let repo = {
+        let state = app.state::<AppState>();
+        ready(&state)?;
+        build_repo(&state)?
+    };
+    let token = secrets::get(Secret::GithubToken).unwrap_or_default();
+    let manifest = tauri::async_runtime::spawn_blocking(move || fetch_published(&repo, &token))
+        .await
+        .map_err(err)?
+        .map_err(|e| format!("Нет связи с GitHub: {e}"))?
+        .ok_or("В репозитории ещё нет опубликованной сборки")?;
+    let state = app.state::<AppState>();
     let settings = ready(&state)?;
-    let manifest = state.manifest.lock().unwrap().clone().ok_or("Нет связи с GitHub: опубликованная версия не загружена")?;
-    adopt(&Instance::new(&settings.instance_dir), state.game(), &manifest, None)
+    let game = state.game();
+    if manifest.game != game.id {
+        return Err(format!("В репозитории сборка для другой игры ({}), а не для {}", manifest.game, game.name));
+    }
+    adopt(&Instance::new(&settings.instance_dir), game, &manifest, None)?;
+    *state.manifest.lock().unwrap() = Some(manifest);
+    Ok(())
 }
 
 fn adopt(inst: &Instance, game: &Game, manifest: &Manifest, out: Option<&std::path::Path>) -> CmdResult<()> {
@@ -236,17 +253,28 @@ pub async fn author_versions(app: AppHandle) -> CmdResult<Versions> {
 /// verify found changed, they get the build's files again.
 #[tauri::command]
 pub async fn author_revert(app: AppHandle, commit: String, beta: bool, edited: Vec<String>) -> CmdResult<()> {
-    let (settings, published) = {
+    let (settings, cached, repo) = {
         let state = app.state::<AppState>();
         let settings = ready(&state)?;
-        let published = state.manifest.lock().unwrap().clone().ok_or("Нет связи с GitHub: не видно, какая версия опубликована")?;
-        (settings, published)
+        let cached = state.manifest.lock().unwrap().clone();
+        (settings, cached, build_repo(&state)?)
     };
     if running_processes(&app.state::<AppState>()) != (false, false) {
         return Err("Закройте игру и Mod Organizer 2 перед откатом".into());
     }
     let token = secrets::get(Secret::GithubToken).ok_or("Добавьте токен GitHub")?;
-    let repo = build_repo(&app.state::<AppState>())?;
+    let published = match cached {
+        Some(m) => m,
+        None => {
+            let repo_fetch = repo.clone();
+            let token_fetch = token.clone();
+            tauri::async_runtime::spawn_blocking(move || fetch_published(&repo_fetch, &token_fetch))
+                .await
+                .map_err(err)?
+                .map_err(|e| format!("Нет связи с GitHub: {e}"))?
+                .ok_or("В репозитории нет опубликованной версии")?
+        }
+    };
     let channel = if beta { Channel::Beta } else { Channel::Release };
     let text = tauri::async_runtime::spawn_blocking(move || GitHub::new(&repo, &token).manifest_at(&commit, channel))
         .await
@@ -351,12 +379,16 @@ pub async fn author_set_secret(app: AppHandle, secret: Secret, value: Option<Str
 /// updates. Editing `settings.json` by hand still works and still can't
 /// publish anything without such a token.
 #[tauri::command]
-pub async fn author_enable(app: AppHandle, token: Option<String>) -> CmdResult<()> {
+pub async fn author_enable(app: AppHandle, repo: Option<String>, token: Option<String>) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let token = token.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
     let check = token.clone().or_else(|| secrets::get(Secret::GithubToken)).ok_or("Вставьте токен GitHub")?;
-    let repo = build_repo(&state)?;
-    tauri::async_runtime::spawn_blocking(move || GitHub::new(&repo, &check).check_access())
+    let repo = match repo.map(|r| r.trim().to_owned()).filter(|r| !r.is_empty()) {
+        Some(r) => lyno_core::github::normalize_repo(&r).map_err(err)?,
+        None => build_repo(&state)?,
+    };
+    let repo_check = repo.clone();
+    tauri::async_runtime::spawn_blocking(move || GitHub::new(&repo_check, &check).check_access())
         .await
         .map_err(err)?
         .map_err(|e| format!("Токен не подходит: {e}"))?;
@@ -364,10 +396,12 @@ pub async fn author_enable(app: AppHandle, token: Option<String>) -> CmdResult<(
         secrets::set(Secret::GithubToken, t).map_err(|e| format!("Не удалось сохранить в диспетчер учётных данных Windows: {e}"))?;
     }
     let mut settings = state.settings.lock().unwrap().clone();
+    settings.set_author_repo(state.game(), Some(&repo));
     settings.author_mode = true;
     settings.save(&state.settings_path).map_err(err)?;
     *state.settings.lock().unwrap() = settings;
-    log::info!("author mode on");
+    *state.manifest.lock().unwrap() = None;
+    log::info!("author mode on ({repo})");
     Ok(())
 }
 
@@ -384,6 +418,9 @@ pub fn author_built(app: AppHandle) -> CmdResult<Option<BuiltRelease>> {
     let Some(m) = std::fs::read_to_string(out.join("manifest.json")).ok().and_then(|t| Manifest::from_json(&t).ok()) else {
         return Ok(None);
     };
+    if m.game != state.game().id {
+        return Ok(None);
+    }
     let installed = installed_manifest(&Instance::new(&settings.instance_dir)).map(|m| m.build_version);
     if installed.as_deref() == Some(m.build_version.as_str()) {
         return Ok(None);
@@ -406,7 +443,10 @@ pub async fn author_preflight(app: AppHandle, game_version: String) -> CmdResult
     let settings = app.state::<AppState>().settings.lock().unwrap().clone();
     let out = out_dir(&app, &settings)?;
     let inst = Instance::new(&settings.instance_dir);
-    let profile = installed_manifest(&inst).ok_or("Сборка не установлена")?.profile;
+    if !inst.is_installed() {
+        return Ok(Vec::new());
+    }
+    let profile = installed_manifest(&inst).map(|m| m.profile).unwrap_or_else(|| crate::commands::profile(&inst));
     let game = app.state::<AppState>().game();
     // Reads every meta.ini: off the UI thread.
     tauri::async_runtime::spawn_blocking(move || lyno_core::publish::preflight(inst.root(), game, &profile, game_version.trim(), &out))
@@ -415,25 +455,76 @@ pub async fn author_preflight(app: AppHandle, game_version: String) -> CmdResult
         .map_err(|e| format!("Не удалось проверить список модов: {e}"))
 }
 
-/// Packs the instance into `out/` in the background against the installed
-/// build, which must be the published one: the release is a diff of this
-/// instance, and an unaccepted newer build would be silently reverted. Unless
-/// the author went back from it on purpose ([`author_revert`]).
-#[tauri::command]
-pub fn author_build(app: AppHandle, version: String, game_version: String, notes: Vec<String>) -> CmdResult<()> {
-    let state = app.state::<AppState>();
-    let settings = ready(&state)?;
-    if running_processes(&app.state::<AppState>()) != (false, false) {
-        return Err("Закройте игру и Mod Organizer 2: MO2 переписывает список модов при выходе".into());
+fn fetch_published(repo: &str, token: &str) -> lyno_core::Result<Option<Manifest>> {
+    let Some(text) = GitHub::new(repo, token).latest_manifest()? else {
+        return Ok(None);
+    };
+    Ok(Some(Manifest::from_json(&text)?))
+}
+
+fn detect_mo2_version(inst: &Instance) -> String {
+    lyno_core::game::read_exe_version(&inst.exe())
+        .map(|v| format!("{}.{}.{}", v.product[0], v.product[1], v.product[2]))
+        .unwrap_or_else(|| "2.5.2".into())
+}
+
+struct PlannedBuild {
+    name: String,
+    profile: String,
+    mo2_version: String,
+    previous: Option<Manifest>,
+    changelog: Vec<ChangelogEntry>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn plan_build(
+    game: &Game,
+    repo: &str,
+    version: &str,
+    notes: &[String],
+    custom_name: Option<&str>,
+    instance_name: Option<&str>,
+    inst_profile: &str,
+    mo2_version: &str,
+    installed: Option<Manifest>,
+    published: Option<Manifest>,
+    reverted_from: Option<&str>,
+) -> CmdResult<PlannedBuild> {
+    let mut changelog = Vec::new();
+    if !notes.is_empty() {
+        let date = time::OffsetDateTime::now_utc().format(time::macros::format_description!("[year]-[month]-[day]")).ok();
+        changelog.push(ChangelogEntry { version: version.to_owned(), date, notes: notes.to_vec() });
     }
-    let (version, game_version) = (version.trim().to_owned(), game_version.trim().to_owned());
-    if version.is_empty() || game_version.is_empty() {
-        return Err("Укажите версию сборки и версию игры".into());
+    let repo_name = repo.split('/').nth(1).unwrap_or(repo);
+    let fallback_name = |installed_name: Option<&str>| {
+        custom_name
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .or(installed_name)
+            .or_else(|| instance_name.map(str::trim).filter(|s| !s.is_empty()))
+            .or_else(|| (!repo_name.trim().is_empty()).then_some(repo_name))
+            .unwrap_or(&game.name)
+            .to_owned()
+    };
+    let Some(published) = published else {
+        return Ok(PlannedBuild {
+            name: fallback_name(None),
+            profile: inst_profile.to_owned(),
+            mo2_version: mo2_version.to_owned(),
+            previous: None,
+            changelog,
+        });
+    };
+    if published.game != game.id {
+        return Err(format!("В репозитории сборка для другой игры ({}), а не для {}", published.game, game.name));
     }
-    let inst = Instance::new(&settings.instance_dir);
-    let installed = installed_manifest(&inst).ok_or("Сборка не установлена")?;
-    let published = state.manifest.lock().unwrap().clone().ok_or("Нет связи с GitHub: не видно, какая версия опубликована")?;
-    if published.build_version != installed.build_version && reverted_from(&inst).as_ref() != Some(&published.build_version) {
+    let installed = installed.ok_or_else(|| {
+        format!(
+            "В репозитории уже опубликована версия {}, но в этой папке сборка не установлена. Сначала примите или установите её.",
+            published.build_version
+        )
+    })?;
+    if published.build_version != installed.build_version && reverted_from != Some(published.build_version.as_str()) {
         return Err(format!(
             "Опубликована версия {}, а установлена {}. Сначала примите опубликованную версию.",
             published.build_version, installed.build_version
@@ -442,29 +533,90 @@ pub fn author_build(app: AppHandle, version: String, game_version: String, notes
     if version == published.build_version {
         return Err(format!("Версия {version} уже опубликована, укажите новую"));
     }
-    let out = out_dir(&app, &settings)?;
-    std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-
-    let notes: Vec<String> = notes.into_iter().map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).collect();
-    let mut changelog = Vec::new();
-    if !notes.is_empty() {
-        let date = time::OffsetDateTime::now_utc().format(time::macros::format_description!("[year]-[month]-[day]")).ok();
-        changelog.push(ChangelogEntry { version: version.clone(), date, notes: notes.clone() });
-    }
     changelog.extend(published.changelog.iter().filter(|e| e.version != version).cloned());
-    let cancel = Arc::new(AtomicBool::new(false));
-    let opts = BuildOptions {
-        game: app.state::<AppState>().game(),
-        name: published.name.clone(),
-        profile: published.profile.clone(),
-        build_version: version.clone(),
-        game_version: game_version.clone(),
-        mo2_version: published.mo2_version.clone(),
-        base_url: format!("{}/{}", github_download_root(&build_repo(&state)?), release_tag(&version)),
-        out_dir: out.clone(),
-        // Packages are reused from the build these folders hold.
+    Ok(PlannedBuild {
+        name: fallback_name(Some(&published.name)),
+        profile: published.profile,
+        mo2_version: published.mo2_version,
         previous: Some(installed),
         changelog,
+    })
+}
+
+#[tauri::command]
+pub async fn author_build(
+    app: AppHandle,
+    version: String,
+    game_version: String,
+    notes: Vec<String>,
+    name: Option<String>,
+) -> CmdResult<()> {
+    let (settings, repo) = {
+        let state = app.state::<AppState>();
+        let settings = ready(&state)?;
+        if running_processes(&state) != (false, false) {
+            return Err("Закройте игру и Mod Organizer 2: MO2 переписывает список модов при выходе".into());
+        }
+        (settings, build_repo(&state)?)
+    };
+    let (version, game_version) = (version.trim().to_owned(), game_version.trim().to_owned());
+    if version.is_empty() || game_version.is_empty() {
+        return Err("Укажите версию сборки и версию игры".into());
+    }
+    let inst = Instance::new(&settings.instance_dir);
+    if !inst.is_installed() {
+        return Err("Сначала установите или подключите Mod Organizer 2".into());
+    }
+    let token = secrets::get(Secret::GithubToken).unwrap_or_default();
+    let repo_fetch = repo.clone();
+    let published = tauri::async_runtime::spawn_blocking(move || fetch_published(&repo_fetch, &token))
+        .await
+        .map_err(err)?
+        .map_err(|e| format!("Нет связи с GitHub: {e}"))?;
+    let state = app.state::<AppState>();
+    let settings = ready(&state)?;
+    if running_processes(&state) != (false, false) {
+        return Err("Закройте игру и Mod Organizer 2: MO2 переписывает список модов при выходе".into());
+    }
+    let inst = Instance::new(&settings.instance_dir);
+    if !inst.is_installed() {
+        return Err("Сначала установите или подключите Mod Organizer 2".into());
+    }
+    *state.manifest.lock().unwrap() = published.clone();
+    let game = state.game();
+    let installed = installed_manifest(&inst);
+    let reverted = reverted_from(&inst);
+    let inst_name = settings.active().map(|i| i.name.clone());
+    let inst_profile = crate::commands::profile(&inst);
+    let mo2_version = detect_mo2_version(&inst);
+    let notes: Vec<String> = notes.into_iter().map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).collect();
+    let planned = plan_build(
+        game,
+        &repo,
+        &version,
+        &notes,
+        name.as_deref(),
+        inst_name.as_deref(),
+        &inst_profile,
+        &mo2_version,
+        installed,
+        published,
+        reverted.as_deref(),
+    )?;
+    let out = out_dir(&app, &settings)?;
+    std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let cancel = Arc::new(AtomicBool::new(false));
+    let opts = BuildOptions {
+        game,
+        name: planned.name,
+        profile: planned.profile,
+        build_version: version.clone(),
+        game_version,
+        mo2_version: planned.mo2_version,
+        base_url: format!("{}/{}", github_download_root(&repo), release_tag(&version)),
+        out_dir: out,
+        previous: planned.previous,
+        changelog: planned.changelog,
         pack: PackOptions::default(),
         hash_cache: true,
         cancel: Some(cancel.clone()),
@@ -668,5 +820,80 @@ fn run_publish(app: &AppHandle, repo: &str, token: &str, out: &std::path::Path, 
 pub fn author_cancel(state: TauriState<'_, AppState>) {
     if let Some(flag) = state.author_job.lock().unwrap().as_ref() {
         flag.store(true, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lyno_core::games::cyberpunk;
+    use lyno_core::manifest::{Package, SCHEMA_VERSION};
+
+    fn test_manifest(version: &str, game: &str, name: &str) -> Manifest {
+        Manifest {
+            schema: SCHEMA_VERSION,
+            name: name.into(),
+            game: game.into(),
+            build_version: version.into(),
+            game_version: "2.31".into(),
+            game_exe: None,
+            mo2_version: "2.5.1".into(),
+            profile: "CustomProfile".into(),
+            redmod: false,
+            changelog: vec![ChangelogEntry { version: version.into(), date: None, notes: vec!["prev".into()] }],
+            base: Package { hash: "h".into(), size: 1, parts: vec![] },
+            mods: vec![],
+            wizard: None,
+        }
+    }
+
+    #[test]
+    fn plans_first_and_subsequent_builds_for_any_repo() {
+        let cp = cyberpunk();
+        let notes = vec!["first".to_owned()];
+
+        let first = plan_build(cp, "alice/my-pack", "1.0.0", &notes, Some("My Pack"), Some("Inst"), "Default", "2.5.2", None, None, None).unwrap();
+        assert_eq!(first.name, "My Pack");
+        assert_eq!(first.profile, "Default");
+        assert_eq!(first.mo2_version, "2.5.2");
+        assert!(first.previous.is_none());
+        assert_eq!(first.changelog.len(), 1);
+        assert_eq!(first.changelog[0].version, "1.0.0");
+
+        let from_inst = plan_build(cp, "alice/my-pack", "1.0.0", &notes, None, Some("My MO2"), "Default", "2.5.2", None, None, None).unwrap();
+        assert_eq!(from_inst.name, "My MO2");
+
+        let from_repo = plan_build(cp, "alice/my-pack", "1.0.0", &notes, None, None, "Default", "2.5.2", None, None, None).unwrap();
+        assert_eq!(from_repo.name, "my-pack");
+
+        let other = test_manifest("1.4.2", "cyberpunk2077", "LYNO//HARDWIRED");
+        let fork = plan_build(cp, "alice/my-pack", "1.0.0", &notes, None, None, "LYNO", "2.5.2", Some(other), None, None).unwrap();
+        assert!(fork.previous.is_none());
+        assert_eq!(fork.changelog.len(), 1);
+        assert_eq!(fork.name, "my-pack");
+
+        let m1 = test_manifest("1.0.0", "cyberpunk2077", "Alice Pack");
+        let next = plan_build(cp, "alice/my-pack", "1.0.1", &["fix".into()], None, None, "Other", "2.5.0", Some(m1.clone()), Some(m1.clone()), None).unwrap();
+        assert_eq!(next.previous.as_ref().map(|m| m.build_version.as_str()), Some("1.0.0"));
+        assert_eq!(next.profile, "CustomProfile");
+        assert_eq!(next.mo2_version, "2.5.1");
+        assert_eq!(next.name, "Alice Pack");
+        assert_eq!(next.changelog.iter().map(|c| c.version.as_str()).collect::<Vec<_>>(), ["1.0.1", "1.0.0"]);
+
+        let missing_local = plan_build(cp, "alice/my-pack", "1.0.1", &notes, None, None, "Default", "2.5.2", None, Some(m1.clone()), None);
+        assert!(missing_local.err().unwrap().contains("1.0.0"));
+
+        let m11 = test_manifest("1.1.0", "cyberpunk2077", "Alice Pack");
+        let un_adopted = plan_build(cp, "alice/my-pack", "1.2.0", &notes, None, None, "Default", "2.5.2", Some(m1.clone()), Some(m11.clone()), None);
+        assert!(un_adopted.err().unwrap().contains("примите"));
+
+        let reverted = plan_build(cp, "alice/my-pack", "1.2.0", &notes, None, None, "Default", "2.5.2", Some(m1), Some(m11.clone()), Some("1.1.0"));
+        assert!(reverted.is_ok());
+
+        let dup = plan_build(cp, "alice/my-pack", "1.1.0", &notes, None, None, "Default", "2.5.2", Some(m11.clone()), Some(m11), None);
+        assert!(dup.is_err());
+
+        let wrong_game = test_manifest("1.0.0", "stardewvalley", "Farm");
+        assert!(plan_build(cp, "alice/my-pack", "1.0.1", &notes, None, None, "Default", "2.5.2", Some(wrong_game.clone()), Some(wrong_game), None).is_err());
     }
 }
