@@ -186,6 +186,13 @@ impl Manifest {
         })
     }
 
+    pub fn packages(&self) -> impl Iterator<Item = &Package> {
+        std::iter::once(&self.base)
+            .chain(self.mod_specs().map(|m| &m.package))
+            .chain(self.mod_specs().filter_map(|m| m.fomod.as_ref().map(|f| &f.config)))
+            .chain(self.setup.as_ref().and_then(|s| s.images.as_ref()))
+    }
+
     /// The build has a Coop mod set (the author's Coop profile was there when it was made).
     pub fn has_coop(&self) -> bool {
         self.mod_specs().any(|m| m.coop.is_some())

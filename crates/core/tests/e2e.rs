@@ -1236,6 +1236,73 @@ fn publishes_with_reused_parts_from_renamed_repository() {
     assert!(new_host.uploads.is_empty());
 }
 
+#[test]
+fn publish_uploads_and_checks_setup_images_and_fomod_configs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let author = tmp.path().join("author");
+    let releases = tmp.path().join("releases");
+    let out = tmp.path().join("out");
+    author_instance(&author);
+    write(&author, "downloads/HUD-1-1.zip", &hud_zip());
+    write(&author, "mods/HUD/meta.ini", format!("[General]\nmodid=9\ninstallationFile=HUD-1-1.zip\n[LYNO]\nfomod={}\n", hud_choice("Red")).as_bytes());
+    write(&author, "mods/HUD/r6/scripts/hud.reds", b"hud core");
+    write(&author, "mods/HUD/archive/pc/mod/hud.archive", b"red hud");
+    let list = std::fs::read_to_string(author.join("profiles/LYNO/modlist.txt")).unwrap();
+    write(&author, "profiles/LYNO/modlist.txt", list.replace("+REDmod Thing", "+HUD\r\n+REDmod Thing").as_bytes());
+
+    let picture = wizard::save_image(&author, b"JPEG wizard preview").unwrap();
+    let question = Question {
+        id: "extras".into(),
+        title: "Extras".into(),
+        description: String::new(),
+        pick: Pick::One,
+        choices: vec![
+            choice("archive", &["archive-mod"], Some(picture.clone())),
+            choice("redmod", &["redmod-thing"], None),
+        ],
+    };
+    let draft = Setup {
+        pages: vec![Page {
+            title: "Setup".into(),
+            description: String::new(),
+            items: vec![Item::Question(question), Item::Fomod { mod_id: "hud".into() }],
+        }],
+        ..Default::default()
+    };
+    wizard::save_draft(&author, &draft).unwrap();
+
+    let (root, _) = serve(releases.clone());
+    let base_url = format!("{root}/{}", release_tag("1.0.0"));
+    let built = build(&author, &options("1.0.0", &base_url, &out, None), &mut |_| ModInfo::default(), &mut |_| {}).unwrap();
+    std::fs::write(out.join("manifest.json"), serde_json::to_string(&built.manifest).unwrap()).unwrap();
+
+    let mut host = FakeHost { releases: releases.clone(), published: None, released: None, uploads: vec![], lose: None };
+    let opts = PublishOptions { out: &out, download_root: &root };
+    let no = AtomicBool::new(false);
+    let live = publish(&mut host, &opts, &Downloader::new(), &no, &mut |_| true, &|_| {}).unwrap();
+
+    let setup_asset = live.setup.as_ref().unwrap().images.as_ref().unwrap().parts[0].url.rsplit('/').next().unwrap().to_owned();
+    let fomod_asset = live.mod_specs().find(|m| m.id == "hud").unwrap().fomod.as_ref().unwrap().config.parts[0].url.rsplit('/').next().unwrap().to_owned();
+    assert!(host.uploads.contains(&setup_asset), "{:?}", host.uploads);
+    assert!(host.uploads.contains(&fomod_asset), "{:?}", host.uploads);
+
+    let user = Instance::new(tmp.path().join("user"));
+    let images = wizard::images(&user, &Downloader::new(), live.setup.as_ref().unwrap()).unwrap();
+    assert!(images[&picture].starts_with("data:image/jpeg;base64,"));
+    let hud = live.mod_specs().find(|m| m.id == "hud").unwrap();
+    let (_, fomod_images) = wizard::fomod_config(&user, &Downloader::new(), hud).unwrap();
+    assert_eq!(fomod_images["fomod/red.png"], "data:image/png;base64,UE5H");
+
+    std::fs::remove_file(releases.join(release_tag("1.0.0")).join(&setup_asset)).unwrap();
+    std::fs::remove_file(releases.join(release_tag("1.0.0")).join(&fomod_asset)).unwrap();
+    let errors = check_published(&live, &Downloader::new(), &|_, _| {});
+    assert_eq!(errors.len(), 2, "{errors:?}");
+    assert!(errors.iter().any(|e| e.contains(&setup_asset)), "{errors:?}");
+    assert!(errors.iter().any(|e| e.contains(&fomod_asset)), "{errors:?}");
+    let err = promote(&mut host, &Downloader::new(), &|_| {}).unwrap_err().to_string();
+    assert!(err.starts_with("2 part(s) are not downloadable"), "{err}");
+}
+
 /// The author installs the build with the launcher like a player, keeps
 /// playing and editing mods there, and releases from that instance. Their
 /// changes show up as pending, not as damage; the release reuses every package

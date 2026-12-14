@@ -519,10 +519,7 @@ fn base_warnings(files: &[FileEntry]) -> Vec<String> {
 /// older releases, before the manifest goes live. Returns one message per
 /// broken part; empty means every player can download the build.
 pub fn check_published(manifest: &Manifest, downloader: &Downloader, progress: &(dyn Fn(usize, usize) + Sync)) -> Vec<String> {
-    let parts: Vec<&Part> = std::iter::once(&manifest.base)
-        .chain(manifest.mod_specs().map(|m| &m.package))
-        .flat_map(|p| &p.parts)
-        .collect();
+    let parts: Vec<&Part> = manifest.packages().flat_map(|p| &p.parts).collect();
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let errors = Mutex::new(Vec::new());

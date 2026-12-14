@@ -161,7 +161,7 @@ pub fn promote(host: &mut dyn Host, downloader: &Downloader, log: &(dyn Fn(Event
 }
 
 fn check_parts(manifest: &Manifest, downloader: &Downloader, log: &(dyn Fn(Event) + Sync)) -> Result<()> {
-    let parts = std::iter::once(&manifest.base).chain(manifest.mod_specs().map(|m| &m.package)).map(|p| p.parts.len()).sum();
+    let parts = manifest.packages().map(|p| p.parts.len()).sum();
     log(Event::Checking { done: 0, total: parts });
     let broken = check_published(manifest, downloader, &|done, total| log(Event::Checking { done, total }));
     if broken.is_empty() {
@@ -189,7 +189,7 @@ fn new_assets(manifest: &Manifest, out: &Path, root: &str, tag: &str) -> Result<
     let root = root.trim_end_matches('/');
     let ours = format!("{root}/{tag}/");
     let mut assets = Vec::new();
-    for part in std::iter::once(&manifest.base).chain(manifest.mod_specs().map(|m| &m.package)).flat_map(|p| &p.parts) {
+    for part in manifest.packages().flat_map(|p| &p.parts) {
         if let Some(name) = part.url.strip_prefix(&ours) {
             if name.is_empty() || name.contains('/') {
                 return Err(Error::Release(format!("{}: not a release asset under {root}", part.url)));
@@ -304,5 +304,39 @@ mod tests {
         let nested = with_part("https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/sub/a.tar.zst.001", 3);
         let err = new_assets(&nested, tmp.path(), root, "build-1.4.3").err().unwrap().to_string();
         assert!(err.contains("not a release asset under"), "{err}");
+    }
+
+    #[test]
+    fn new_assets_includes_setup_images_and_fomod_config() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("cet-h1.tar.zst.001"), b"1234").unwrap();
+        std::fs::write(tmp.path().join("cet.fomod-f1.tar.zst.001"), b"12345").unwrap();
+        std::fs::write(tmp.path().join("setup-images-i1.tar.zst.001"), b"123456").unwrap();
+        let root = "https://github.com/ItsLyno/Tessera/releases/download";
+
+        let mut m = with_part("https://github.com/ItsLyno/Tessera/releases/download/build-1.4.2/base-1.tar.zst.001", 3);
+        if let ModEntry::Mod(spec) = &mut m.mods[0] {
+            spec.fomod = Some(crate::manifest::FomodSpec {
+                config: Package {
+                    hash: "f1".into(),
+                    size: 5,
+                    parts: vec![Part { url: format!("{root}/build-1.4.3/cet.fomod-f1.tar.zst.001"), size: 5, blake3: "z".into() }],
+                },
+                default: None,
+            });
+        }
+        m.setup = Some(crate::wizard::Setup {
+            pages: vec![],
+            presets: vec![],
+            images: Some(Package {
+                hash: "i1".into(),
+                size: 6,
+                parts: vec![Part { url: format!("{root}/build-1.4.3/setup-images-i1.tar.zst.001"), size: 6, blake3: "w".into() }],
+            }),
+        });
+
+        let assets = new_assets(&m, tmp.path(), root, "build-1.4.3").unwrap();
+        let names: Vec<&str> = assets.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["cet-h1.tar.zst.001", "cet.fomod-f1.tar.zst.001", "setup-images-i1.tar.zst.001"]);
     }
 }
