@@ -14,14 +14,12 @@ import {
   Link2,
   Loader2,
   Radio,
-  X,
 } from "lucide-react";
 import { animate, AnimatePresence, motion, MotionConfig, useMotionValue, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "../Badge";
 import { api, gameDir, setGameDir } from "../../api";
 import Wordmark from "../../assets/tessera-logo.svg?react";
-import { DitherLayer } from "../../background";
 import { formatBytes } from "../../format";
 import { activeInstance, useApp } from "../../store";
 import { Button } from "../Button";
@@ -30,6 +28,7 @@ import { GamePicker } from "../GamePicker";
 import { WindowControls } from "../Topbar";
 import { cameraAt, focusFor, poseAt, poseOf, stepsFor, type Mode, type Pose, type StepId } from "./flow";
 import { LauncherMock } from "./LauncherMock";
+import { BLUR_SWAP, Dots, ErrorBanner, Scene } from "./parts";
 import { sceneOf } from "./scenes";
 
 const MotionWordmark = motion.create(Wordmark);
@@ -40,12 +39,6 @@ const TOPBAR_H = 48;
 const MAX_ZOOM = 2.2;
 const FLIGHT = { duration: 1.15, ease: [0.65, 0, 0.35, 1] as const };
 const SETTLE = { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const };
-const BLUR_SWAP = {
-  initial: { opacity: 0, filter: "blur(10px)", y: 6 },
-  animate: { opacity: 1, filter: "blur(0px)", y: 0 },
-  exit: { opacity: 0, filter: "blur(10px)", y: -6 },
-  transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const },
-};
 const FULL_VIEW: StepId[] = ["welcome", "almost", "done"];
 const FINISH_MS = 1150;
 
@@ -766,26 +759,6 @@ function useCamera(target: Pose, move: string, dip: number, ready: boolean, inst
   return { x, y, scale };
 }
 
-function Scene({ picture, hidden }: { picture: string; hidden: boolean }) {
-  return (
-    <motion.div className="absolute inset-0" initial={false} animate={{ opacity: hidden ? 0 : 1 }} transition={{ duration: 0.6 }}>
-      <AnimatePresence initial={false}>
-        <motion.div
-          key={picture}
-          className="absolute inset-0"
-          initial={{ opacity: 0, scale: 1.06 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <DitherLayer picture={picture} opacity={0.6} className="absolute inset-0" />
-        </motion.div>
-      </AnimatePresence>
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_40%,transparent_30%,rgb(0_0_0/0.75))]" />
-    </motion.div>
-  );
-}
-
 function Intro({ gameName, onDone }: { gameName: string; onDone: () => void }) {
   useEffect(() => {
     const t = setTimeout(onDone, 3100);
@@ -875,22 +848,6 @@ function FinaleLogo({ center, finishing }: { center: { x: number; y: number }; f
   );
 }
 
-function Dots({ count, index }: { count: number; index: number }) {
-  return (
-    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={count} aria-valuenow={index + 1}>
-      {Array.from({ length: count }, (_, i) => (
-        <motion.span
-          key={i}
-          className="h-1.5 rounded-full"
-          initial={false}
-          animate={{ width: i === index ? 20 : 6, backgroundColor: i === index ? "rgb(245 245 245)" : "rgb(245 245 245 / 0.22)" }}
-          transition={{ type: "spring", stiffness: 400, damping: 30 }}
-        />
-      ))}
-    </div>
-  );
-}
-
 type Tone = "checking" | "ready" | "warn";
 
 function OptionRow(props: { icon: ReactNode; title: string; sub?: string; right?: ReactNode; tone?: Tone; mono?: boolean; progress?: number }) {
@@ -943,17 +900,5 @@ function ModeTile(props: { active: boolean; icon: ReactNode; title: string; sub:
         </motion.span>
       )}
     </button>
-  );
-}
-
-function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () => void }) {
-  return (
-    <div role="alert" className="mt-4 flex w-full max-w-[520px] items-start gap-3 rounded-xl border border-bad/30 bg-surface/90 px-4 py-3 text-left text-[13px] text-bad backdrop-blur-md">
-      <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-      <span className="flex-1">{message}</span>
-      <button type="button" onClick={onDismiss} aria-label="Закрыть" className="text-muted hover:text-fg">
-        <X size={14} />
-      </button>
-    </div>
   );
 }

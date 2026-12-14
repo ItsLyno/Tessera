@@ -233,6 +233,17 @@ pub struct BuildInfo {
     online: bool,
     /// The finished update to the installed build; none after a first install.
     last_update: Option<LastUpdateInfo>,
+    /// The build's install wizard; none in author mode.
+    wizard: Option<WizardInfo>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WizardInfo {
+    wizard: lyno_core::wizard::Wizard,
+    choices: lyno_core::wizard::Choices,
+    /// The wizard's mods the installed build didn't have: the update asks about them.
+    pending: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -459,7 +470,10 @@ fn build_info_for(
         let have = installed.mods.get(&m.id);
         let enabled = m
             .optional
-            .then(|| have.and_then(|h| current_states.get(h.folder.as_str())).map(|&s| s == EntryState::Enabled))
+            .then(|| match have {
+                Some(h) => current_states.get(h.folder.as_str()).map(|&s| s == EntryState::Enabled),
+                None => installed.picked.contains(&m.id).then_some(true),
+            })
             .flatten()
             .unwrap_or(m.enabled);
         ModRow::Mod {
@@ -494,6 +508,14 @@ fn build_info_for(
         Some(_) => build_rows(inst, game, manifest, &installed, &current, author_mode, spec_row),
     };
 
+    let wizard = manifest.wizard.clone().filter(|_| !author_mode).map(|wizard| WizardInfo {
+        wizard,
+        choices: lyno_core::wizard::current(manifest, &installed, &current),
+        pending: installed_manifest(inst)
+            .filter(|_| installed.build_version.is_some())
+            .map(|m| lyno_core::wizard::pending(manifest, &m))
+            .unwrap_or_default(),
+    });
     Ok(BuildInfo {
         name: manifest.name.clone(),
         latest_version: manifest.build_version.clone(),
@@ -533,6 +555,7 @@ fn build_info_for(
                 .collect();
             Some(LastUpdateInfo { from: u.from.clone()?, to: u.to.clone(), removed: u.removed.clone(), own_copies })
         }),
+        wizard,
     })
 }
 
@@ -987,6 +1010,35 @@ pub fn set_mod_enabled(state: TauriState<'_, AppState>, id: String, enabled: boo
     list.save(&path).map_err(err)?;
     log::info!("mod {id} {}", if enabled { "enabled" } else { "disabled" });
     Ok(())
+}
+
+/// The player's picks in the install wizard. Returns whether the build now has something to
+/// download: the wizard then starts the update, which brings the picked mods in.
+#[tauri::command]
+pub fn apply_install_wizard(state: TauriState<'_, AppState>, choices: lyno_core::wizard::Choices) -> CmdResult<bool> {
+    let inst = editable(&state)?;
+    let settings = state.settings.lock().unwrap().clone();
+    if !settings.build() {
+        return Err(NOT_BUILD.into());
+    }
+    if settings.author_mode {
+        return Err(AUTHOR_MODE_NO_UPDATE.into());
+    }
+    let manifest = state.manifest.lock().unwrap().clone().ok_or("Сначала нужно загрузить манифест сборки")?;
+    let path = inst.modlist_path(&manifest.profile);
+    let mut list = ModList::load(&path).unwrap_or_default();
+    let mut installed = install::load_state(&inst, &manifest, &list).map_err(err)?;
+    lyno_core::wizard::apply(&manifest, &mut installed, &mut list, &choices).map_err(|e| match e {
+        lyno_core::Error::Manifest(message) => message,
+        e => e.to_string(),
+    })?;
+    if path.is_file() {
+        snapshot(&inst, &manifest.profile, "Перед выбором в мастере установки", false);
+        list.save(&path).map_err(err)?;
+    }
+    installed.save(&install::state_path(&inst)).map_err(err)?;
+    log::info!("install wizard: {} mod(s) picked", choices.mods.len());
+    Ok(!plan::plan(&manifest, &installed, &list).actions.is_empty())
 }
 
 /// Deletes an optional build mod for good: updates no longer bring it back. MO2 would write

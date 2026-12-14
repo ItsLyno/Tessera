@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { wizardMode, type WizardMode } from "./components/wizard/model";
 import {
   api,
   type ArchiveTarget,
@@ -115,7 +116,14 @@ interface AppStore {
   removeGame: (id: string) => Promise<boolean>;
   refreshBuild: () => Promise<void>;
   saveSettings: (s: Settings) => Promise<boolean>;
-  startUpdate: () => Promise<void>;
+  /** Opens the install wizard instead on a first install or an update with new choices, unless `skipWizard`. */
+  startUpdate: (opts?: { skipWizard?: boolean }) => Promise<void>;
+  /** The build's install wizard on screen. */
+  wizard: WizardMode | null;
+  openWizard: (mode: WizardMode) => void;
+  closeWizard: () => void;
+  /** Saves the picks and starts the update when they need one. Throws for the wizard to show. */
+  applyWizard: (mods: string[]) => Promise<void>;
   /** Official MO2 into a new instance; progress shows as an update's. */
   startMo2Setup: (dir?: string | null) => Promise<void>;
   requires: RequireInfo[] | null;
@@ -312,7 +320,13 @@ export const useApp = create<AppStore>((set, get) => ({
       return false;
     }
   },
-  startUpdate: async () => {
+  startUpdate: async (opts) => {
+    const { build } = get();
+    const mode = opts?.skipWizard ? null : wizardMode(build?.wizard ?? null, build?.installedVersion ?? null);
+    if (mode) {
+      set({ wizard: mode });
+      return;
+    }
     set({ progress: noProgress });
     try {
       await api.startUpdate();
@@ -320,6 +334,15 @@ export const useApp = create<AppStore>((set, get) => ({
     } catch (e) {
       set({ progress: null, error: String(e) });
     }
+  },
+  wizard: null,
+  openWizard: (mode) => set({ wizard: mode }),
+  closeWizard: () => set({ wizard: null }),
+  applyWizard: async (mods) => {
+    const install = await api.applyInstallWizard({ mods });
+    set({ wizard: null });
+    if (install) await get().startUpdate({ skipWizard: true });
+    else await get().refreshBuild();
   },
   requires: null,
   refreshRequires: async () => {

@@ -14,6 +14,7 @@ import { Mods } from "./pages/Mods";
 import { checkDue, primaryAction, useApp, type Page } from "./store";
 
 const Onboarding = lazy(() => import("./components/onboarding/Onboarding").then((m) => ({ default: m.Onboarding })));
+const InstallWizard = lazy(() => import("./components/wizard/Wizard").then((m) => ({ default: m.InstallWizard })));
 const FomodWizard = lazy(() => import("./components/FomodWizard").then((m) => ({ default: m.FomodWizard })));
 const RootPicker = lazy(() => import("./components/RootPicker").then((m) => ({ default: m.RootPicker })));
 const Catalog = lazy(() => import("./pages/Catalog").then((m) => ({ default: m.Catalog })));
@@ -51,6 +52,7 @@ export default function App() {
     closeOnboarding,
     setPage,
     startUpdate,
+    wizardOpen,
   } = useApp(
     useShallow((s) => ({
       page: s.page,
@@ -68,6 +70,7 @@ export default function App() {
       closeOnboarding: s.closeOnboarding,
       setPage: s.setPage,
       startUpdate: s.startUpdate,
+      wizardOpen: s.wizard !== null,
     })),
   );
   // First start without any MO2 instance, a player updating from a launcher before the tour, or re-opened from
@@ -201,6 +204,7 @@ export default function App() {
           {fomodJob !== null && <FomodWizard key={fomodJob} jobId={fomodJob} onClose={() => setFomodJob(null)} />}
           {rootJob !== null && <RootPicker key={rootJob} jobId={rootJob} onClose={() => setRootJob(null)} />}
           {settingsOpen && <Settings />}
+          {wizardOpen && <InstallWizard />}
         </Suspense>
         <InstallDialog />
         <GameRunning />

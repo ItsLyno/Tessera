@@ -31,6 +31,7 @@ import {
   TriangleAlert,
   Undo2,
   UserRound,
+  Wand2,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -146,6 +147,7 @@ export function Mods() {
     progress,
     backupProgress,
     openSettings,
+    openWizard,
     setModEnabled,
     settings,
     nexus,
@@ -169,6 +171,7 @@ export function Mods() {
       progress: s.progress,
       backupProgress: s.backupProgress,
       openSettings: s.openSettings,
+      openWizard: s.openWizard,
       setModEnabled: s.setModEnabled,
       settings: s.settings,
       nexus: s.nexus,
@@ -949,6 +952,9 @@ export function Mods() {
             <PageMenu
               items={[
                 { label: "Перечитать с диска", hint: "F5", icon: RotateCw, disabled: reloading, onClick: () => void reload() },
+                ...(build?.wizard
+                  ? [{ label: "Мастер установки", icon: Wand2, title: "Выбрать, какие моды сборки поставить", disabled: locked, onClick: () => openWizard("full") }]
+                  : []),
                 { label: "История списка", icon: History, title: "Вернуть порядок и включённость модов, как было раньше", onClick: () => setHistory(true) },
                 { label: "Бекапы…", icon: Archive, title: "Снимки сборки, модов и настроек для этой игры", onClick: () => openSettings("backups") },
                 { label: "Найти сломанный мод", icon: SearchCheck, title: "Найти мод, из-за которого вылетает или ломается игра, выключая половину модов за шаг", onClick: () => setBisecting(true) },

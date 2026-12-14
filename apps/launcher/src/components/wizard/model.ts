@@ -1,0 +1,71 @@
+import type { InstallWizard, WizardInfo, WizardItem, WizardPage } from "../../api";
+
+export type WizardMode = "full" | "pending";
+
+export function wizardMode(info: WizardInfo | null, installedVersion: string | null): WizardMode | null {
+  if (!info) return null;
+  if (installedVersion === null) return "full";
+  return info.pending.length > 0 ? "pending" : null;
+}
+
+export function itemMods(item: WizardItem): string[] {
+  return item.kind === "mod" ? [item.id] : item.mods;
+}
+
+export function wizardMods(wizard: InstallWizard): string[] {
+  return wizard.pages.flatMap((p) => p.items.flatMap(itemMods));
+}
+
+export function pagesFor(wizard: InstallWizard, pending: string[]): WizardPage[] {
+  if (pending.length === 0) return wizard.pages;
+  const asked = new Set(pending);
+  return wizard.pages
+    .map((page) => ({ ...page, items: page.items.filter((item) => itemMods(item).some((id) => asked.has(id))) }))
+    .filter((page) => page.items.length > 0);
+}
+
+function groupOf(wizard: InstallWizard, id: string) {
+  for (const page of wizard.pages) {
+    for (const item of page.items) {
+      if (item.kind === "group" && item.mods.includes(id)) return item;
+    }
+  }
+  return null;
+}
+
+export function toggle(wizard: InstallWizard, requires: (id: string) => string[], picks: Set<string>, id: string, on: boolean): Set<string> {
+  const asked = new Set(wizardMods(wizard));
+  const next = new Set(picks);
+  const remove = (mod: string) => {
+    if (!next.delete(mod)) return;
+    for (const other of [...next]) if (requires(other).includes(mod)) remove(other);
+  };
+  const add = (mod: string) => {
+    if (!asked.has(mod) || next.has(mod)) return;
+    const group = groupOf(wizard, mod);
+    if (group && group.pick !== "any") for (const sibling of group.mods) if (sibling !== mod) remove(sibling);
+    next.add(mod);
+    for (const dep of requires(mod)) add(dep);
+  };
+  if (on) add(id);
+  else if (groupOf(wizard, id)?.pick !== "one") remove(id);
+  return next;
+}
+
+export function pageProblem(page: WizardPage, picks: Set<string>): string | null {
+  for (const item of page.items) {
+    if (item.kind === "group" && item.pick === "one" && !item.mods.some((id) => picks.has(id))) {
+      return `Выберите вариант в группе «${item.title}»`;
+    }
+  }
+  return null;
+}
+
+export function presetOf(wizard: InstallWizard, picks: Set<string>): string | null {
+  const preset = wizard.presets?.find((p) => p.mods.length === picks.size && p.mods.every((id) => picks.has(id)));
+  return preset?.name ?? null;
+}
+
+export function downloadSize(rows: { id: string; size: number; installed: boolean }[], picks: Set<string>): number {
+  return rows.filter((r) => picks.has(r.id) && !r.installed).reduce((sum, r) => sum + r.size, 0);
+}

@@ -372,6 +372,36 @@ export interface BuildInfo {
   downloaded: number;
   online: boolean;
   lastUpdate: LastUpdate | null;
+  /** The build's install wizard; null without one and in author mode. */
+  wizard: WizardInfo | null;
+}
+
+export type WizardPick = "any" | "one" | "atMostOne";
+export type WizardItem =
+  | { kind: "mod"; id: string }
+  | { kind: "group"; title: string; description?: string; pick: WizardPick; mods: string[] };
+export interface WizardPage {
+  title: string;
+  description?: string;
+  items: WizardItem[];
+}
+export interface WizardPreset {
+  name: string;
+  description?: string;
+  mods: string[];
+}
+export interface InstallWizard {
+  pages: WizardPage[];
+  presets?: WizardPreset[];
+}
+export interface WizardChoices {
+  mods: string[];
+}
+export interface WizardInfo {
+  wizard: InstallWizard;
+  choices: WizardChoices;
+  /** The wizard's mods the installed build didn't have: the update asks about them. */
+  pending: string[];
 }
 
 export interface GameInstall {
@@ -953,6 +983,8 @@ export const api = !import.meta.env.DEV || isTauri()
       fetchBuild: () => invoke<BuildInfo | null>("fetch_build"),
       localBuild: () => invoke<BuildInfo | null>("local_build"),
       startUpdate: () => invoke<void>("start_update"),
+      /** Saves the install wizard's picks; true when the build now has something to install. */
+      applyInstallWizard: (choices: WizardChoices) => invoke<boolean>("apply_install_wizard", { choices }),
       cancelUpdate: () => invoke<void>("cancel_update"),
       /** Null when cancelled. */
       verifyBuild: () => invoke<VerifyReport | null>("verify_build"),

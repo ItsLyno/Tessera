@@ -148,6 +148,7 @@ pub fn run() {
             commands::start_repair,
             commands::set_mod_enabled,
             commands::remove_build_mod,
+            commands::apply_install_wizard,
             commands::restore_build_mod,
             commands::last_run,
             commands::build_versions,

@@ -35,6 +35,7 @@ describe("refreshLocalMods", () => {
       downloaded: 0,
       online: true,
       lastUpdate: null,
+      wizard: null,
     });
     const userModsSpy = vi.spyOn(api, "userMods").mockResolvedValue([
       { kind: "mod", name: "MyMod", enabled: true, version: "1.0", nexusUrl: null, after: null, buildId: null },

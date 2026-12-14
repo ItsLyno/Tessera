@@ -2,6 +2,9 @@
 // so screens can be built and screenshotted without Windows or MO2.
 // The data is illustrative, not the real build.
 import type {
+  InstallWizard,
+  WizardChoices,
+  WizardInfo,
   CatalogDetails,
   CatalogFacets,
   CatalogPage,
@@ -230,7 +233,51 @@ let build: BuildInfo = {
     removed: ["Immersive Traffic"],
     ownCopies: [{ id: "better-netrunning", title: "Better Netrunning", optional: true, folder: "Better Netrunning (ваш)", renamedFrom: "Better Netrunning" }],
   },
+  wizard: null,
 };
+
+const mockWizard: InstallWizard = {
+  pages: [
+    {
+      title: "Графика",
+      description: "Тяжёлые текстуры и свет. На слабом ПК лучше оставить только цветокоррекцию.",
+      items: [
+        { kind: "mod", id: "hd-reworked-project" },
+        { kind: "group", title: "Погода и небо", description: "Две разные погодные системы: вместе они не работают.", pick: "one", mods: ["natural-weather", "better-sky"] },
+        { kind: "group", title: "Цветокоррекция", pick: "atMostOne", mods: ["nova-lut", "neon-reflections"] },
+      ],
+    },
+    {
+      title: "Геймплей",
+      items: [
+        { kind: "mod", id: "better-vehicle-handling" },
+        { kind: "mod", id: "immersive-rippers" },
+        { kind: "mod", id: "never-lose-your-car" },
+        { kind: "group", title: "Бой", description: "Можно взять любые.", pick: "any", mods: ["better-netrunning", "smarter-ai", "stealth-overhaul"] },
+      ],
+    },
+    {
+      title: "Персонаж",
+      items: [
+        { kind: "group", title: "Тело", pick: "one", mods: ["hyst-body", "vtk-body"] },
+        { kind: "mod", id: "appearance-menu-mod" },
+      ],
+    },
+  ],
+  presets: [
+    { name: "Рекомендуемая", description: "Как задумал автор", mods: ["natural-weather", "nova-lut", "better-vehicle-handling", "immersive-rippers", "better-netrunning", "smarter-ai", "hyst-body", "appearance-menu-mod"] },
+    { name: "Для слабого ПК", description: "Без тяжёлых текстур", mods: ["better-sky", "better-vehicle-handling", "hyst-body"] },
+    { name: "Всё сразу", description: "Максимум модов, 10+ ГБ", mods: ["hd-reworked-project", "natural-weather", "nova-lut", "better-vehicle-handling", "immersive-rippers", "never-lose-your-car", "better-netrunning", "smarter-ai", "stealth-overhaul", "vtk-body", "appearance-menu-mod"] },
+  ],
+};
+
+function wizardInfo(): WizardInfo {
+  const asked = new Set(mockWizard.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === "mod" ? [i.id] : i.mods))));
+  const picked = build.mods.flatMap((m) => (m.kind === "mod" && asked.has(m.id) && m.enabled && !m.removed ? [m.id] : []));
+  return { wizard: mockWizard, choices: { mods: picked }, pending: status.installedVersion ? ["better-vehicle-handling"] : [] };
+}
+build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === "nova-lut" ? { ...m, description: "Реалистичная цветокоррекция и свет без ReShade." } : m)) };
+build = { ...build, wizard: wizardInfo() };
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let progress: ((e: UpdateEvent) => void) | null = null;
@@ -830,6 +877,22 @@ export const mock = {
   },
   localBuild: async () => {
     return settings.instances.find((i) => i.dir === settings.instanceDir)?.build ? build : null;
+  },
+  applyInstallWizard: async (choices: WizardChoices) => {
+    await delay(300);
+    if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
+    const asked = new Set(mockWizard.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === "mod" ? [i.id] : i.mods))));
+    const picked = new Set(choices.mods);
+    build = {
+      ...build,
+      mods: build.mods.map((m) =>
+        m.kind === "mod" && asked.has(m.id)
+          ? { ...m, enabled: picked.has(m.id), removed: !picked.has(m.id) && !m.installed }
+          : m,
+      ),
+    };
+    build = { ...build, wizard: { ...wizardInfo(), pending: [] } };
+    return build.mods.some((m) => m.kind === "mod" && picked.has(m.id) && !m.installed) || !build.upToDate;
   },
   startUpdate: async () => {
     if (settings.authorMode) throw new Error(AUTHOR_MODE_NO_UPDATE);
