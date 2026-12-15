@@ -73,6 +73,7 @@ import {
   type UserGroup,
   type UserMod,
 } from "../modsModel";
+import { buildModView, userModView } from "../modInspector";
 import { activeInstance, useApp } from "../store";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
@@ -84,6 +85,7 @@ import { pressToDrag } from "../components/DragGhost";
 import { GameCover } from "../components/GamePicker";
 import { InstanceSetup } from "../components/InstanceSetup";
 import { LogViewer } from "../components/LogViewer";
+import { ModInspector } from "../components/ModInspector";
 import { ModMetadataEditor } from "../components/ModMetadataEditor";
 import { ModlistHistory } from "../components/ModlistHistory";
 import { Bisect } from "../components/Bisect";
@@ -136,6 +138,8 @@ const DEFAULT_VIEWPORT_HEIGHT = 800;
 const OVERSCAN_ROWS = 8;
 
 const EMPTY_NEEDS: Need[] = [];
+
+const openModFolder = (t: Target) => (t.id ? api.openModFolder(t.id) : api.openUserModFolder(t.folder));
 const EMPTY_DEPS: BuildMod[] = [];
 
 export function Mods() {
@@ -453,6 +457,19 @@ export function Mods() {
     }
     return list;
   }, [targets, selected]);
+
+  const lastTo = build?.lastUpdate?.to ?? null;
+  const inspected = useMemo(() => {
+    if (selected.size !== 1) return null;
+    const folder = selected.values().next().value as string;
+    const target = targets.get(folder);
+    if (!target || target.kind !== "mod") return null;
+    const ctx = { priority: priority.get(folder), update: nexusUpdate.get(folder) };
+    const mod = target.id ? buildIndex.byId.get(target.id) : undefined;
+    if (mod) return { target, view: buildModView(mod, { ...ctx, index: buildIndex, lastTo }) };
+    const row = (userMods ?? []).find((r): r is UserMod => r.kind === "mod" && r.name === folder);
+    return row ? { target, view: userModView(row, ctx) } : null;
+  }, [selected, targets, priority, nexusUpdate, buildIndex, lastTo, userMods]);
 
   const switchMany = useCallback(
     (ts: Target[], enabled: boolean) => {
@@ -1061,6 +1078,18 @@ export function Mods() {
             <p className="px-5 py-8 text-center text-[13px] text-muted">Ничего не найдено</p>
           )}
         </div>
+        {inspected && (
+          <ModInspector
+            view={inspected.view}
+            installed={inspected.target.installed}
+            needs={inspected.target.needs}
+            onClose={() => setSelected(new Set())}
+            onMenu={(x, y) => openFolderMenu(inspected.target.folder, x, y)}
+            onFolder={() => void run(() => openModFolder(inspected.target))}
+            onConflicts={() => setDialog({ kind: "conflicts", target: inspected.target })}
+            onOpenUrl={(url) => void run(() => api.openUrl(url))}
+          />
+        )}
       </div>
 
       {menu && (
@@ -1339,7 +1368,7 @@ function ModMenu(props: {
               icon: FolderOpen,
               disabled: !t.installed,
               title: t.installed ? undefined : "Мод ещё не установлен",
-              onClick: () => run(() => (t.id ? api.openModFolder(t.id) : api.openUserModFolder(t.folder))),
+              onClick: () => run(() => openModFolder(t)),
             },
             {
               label: "Открыть на Nexus",
