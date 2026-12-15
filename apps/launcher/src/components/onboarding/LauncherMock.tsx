@@ -138,8 +138,6 @@ const NAV: ({ name: string; color: string; count: number } | { section: string; 
   { name: "Patches & Compatibility", color: AMBER, count: 6 },
 ];
 
-const ROW = "flex h-8 w-full items-center rounded-md px-2 text-left text-[13px]";
-
 export interface MockProps {
   step: StepId;
   scene: string;
@@ -172,7 +170,7 @@ export function LauncherMock(props: MockProps) {
 
 type Demo = MockProps & { phase: number };
 
-function MockSidebar({ step, phase, game, gameFound }: Demo) {
+export function MockSidebar({ step, phase, game, gameFound }: Demo) {
   const scanning = step === "game" && phase === 0;
   const found = step === "game" && phase === 1;
   const downloading = step === "nexus" && phase < 3;
@@ -194,10 +192,14 @@ function MockSidebar({ step, phase, game, gameFound }: Demo) {
           {downloading ? "Загрузки" : "Библиотека"}
           <PanelLeftClose size={16} className="text-muted" />
         </div>
-        <div className="mx-2 mb-2 shrink-0 rounded-lg bg-surface">
+        <div
+          className={`mx-2 mb-2 shrink-0 overflow-hidden rounded-lg bg-surface ring-1 transition-[box-shadow] duration-500 ${
+            found ? "ring-accent/60 shadow-[0_0_24px_-4px_var(--color-accent)]" : "ring-transparent"
+          }`}
+        >
           <div
-            className={`relative flex w-full items-center gap-2.5 overflow-hidden rounded-lg border bg-surface p-1.5 transition-[border-color,box-shadow] duration-500 ${
-              found ? "border-accent/60 shadow-[0_0_24px_-4px_var(--color-accent)]" : "border-line"
+            className={`relative flex w-full items-center gap-2.5 overflow-hidden p-1.5 transition-colors duration-500 ${
+              found ? "bg-accent/[0.06]" : ""
             }`}
           >
             {game ? <GameCover game={game} className="h-8 w-6 text-[11px]" /> : <span className="h-8 w-6 rounded-md bg-raised" />}
@@ -215,10 +217,10 @@ function MockSidebar({ step, phase, game, gameFound }: Demo) {
               />
             )}
           </div>
-          <div className={`${ROW} gap-2 border-t border-line text-muted`}>
+          <div className="flex h-8 w-full items-center gap-2 border-t border-line pr-3 pl-3.5 text-[13px] text-muted">
             <span className="mx-1 size-2 rounded-full bg-accent" />
             <span className="flex-1">LYNO</span>
-            <ChevronDown size={14} />
+            <ChevronDown size={14} className="text-faint" />
           </div>
         </div>
         {downloading ? <MockDownloads phase={phase} /> : (
