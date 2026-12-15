@@ -3,6 +3,7 @@ mod backup;
 mod browser;
 mod cache;
 mod commands;
+mod library;
 mod lock_window;
 mod nexus;
 mod requires;
@@ -81,6 +82,9 @@ pub fn run() {
             if let Some(url) = nxm_arg(&args) {
                 nexus::receive(app, url);
             }
+            if let Some(link) = library::link_arg(&args) {
+                library::receive_link(app, link);
+            }
         }))
         .plugin(log_plugin())
         .plugin(tauri_plugin_opener::init())
@@ -120,6 +124,14 @@ pub fn run() {
             let args: Vec<String> = std::env::args().collect();
             if let Some(url) = nxm_arg(&args) {
                 nexus::receive(app.handle(), url);
+            }
+            if let Some(link) = library::link_arg(&args) {
+                library::receive_link(app.handle(), link);
+            }
+            if !cfg!(debug_assertions) {
+                if let Err(e) = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| lyno_core::library::register_link_handler(&exe).map_err(|e| e.to_string())) {
+                    log::warn!("tessera:// links: {e}");
+                }
             }
             Ok(())
         })
@@ -218,6 +230,14 @@ pub fn run() {
             nexus::nexus_catalog,
             nexus::nexus_catalog_facets,
             nexus::nexus_catalog_mod,
+            nexus::library_collections,
+            library::library_wabbajack,
+            library::library_tessera,
+            library::library_preview,
+            library::library_add,
+            library::library_remove,
+            library::library_install,
+            library::library_take_link,
             nexus::translate_text,
             nexus::nexus_resolve_downloads,
             nexus::nexus_open_download,

@@ -1,0 +1,5 @@
+{
+  "builds": [
+    { "manifest": "https://raw.githubusercontent.com/ItsLyno/Tessera/main/build/manifest.json" }
+  ]
+}

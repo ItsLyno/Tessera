@@ -39,6 +39,7 @@ import { Dialog, DialogClose } from "../components/Dialog";
 import { PageTitle } from "../components/PageTitle";
 import { SegmentedGroup, SegmentedItem } from "../components/SegmentedControl";
 import { Skeleton } from "../components/Skeleton";
+import { TileSkeleton } from "../components/TileSkeleton";
 import { Slot } from "../components/Slot";
 import { cachedNexusDetails, loadNexusDetails, setBounded } from "../nexusDetails";
 import {
@@ -818,19 +819,6 @@ function Thumbnail({ src, className }: { src: string | null; className: string }
     <img src={src} alt="" loading="lazy" decoding="async" className={`${className} bg-raised object-cover`} />
   ) : (
     <div className={`${className} bg-raised`} />
-  );
-}
-
-function TileSkeleton() {
-  return (
-    <div className="panel overflow-hidden">
-      <Skeleton className="aspect-video w-full rounded-none" />
-      <div className="space-y-2 px-4 py-3.5">
-        <Skeleton shape="pill" className="h-3 w-3/4" />
-        <Skeleton shape="pill" className="h-2.5 w-1/3" />
-        <Skeleton shape="pill" className="h-2.5 w-full" />
-      </div>
-    </div>
   );
 }
 

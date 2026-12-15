@@ -12,7 +12,7 @@ use lyno_core::download::Downloader;
 use lyno_core::games::Game;
 use lyno_core::install::{self, Installer};
 use lyno_core::github::{GitHub, PublishedBuild};
-use lyno_core::manifest::{ChangelogEntry, Manifest};
+use lyno_core::manifest::{About, ChangelogEntry, Manifest};
 use lyno_core::mo2::Instance;
 use lyno_core::nexus::Nexus;
 use lyno_core::package::PackOptions;
@@ -601,6 +601,7 @@ pub async fn author_build(
     game_version: String,
     notes: Vec<String>,
     name: Option<String>,
+    about: Option<About>,
 ) -> CmdResult<()> {
     let (settings, repo) = {
         let state = app.state::<AppState>();
@@ -657,6 +658,11 @@ pub async fn author_build(
     let out = out_dir(&app, &settings)?;
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     let cancel = Arc::new(AtomicBool::new(false));
+    let previous_about = planned.previous.as_ref().and_then(|m| m.about.clone());
+    let about = match about {
+        Some(change) => About::overlay(previous_about, change),
+        None => previous_about,
+    };
     let opts = BuildOptions {
         game,
         name: planned.name,
@@ -671,6 +677,7 @@ pub async fn author_build(
         pack: PackOptions::default(),
         hash_cache: true,
         cancel: Some(cancel.clone()),
+        about,
     };
     *state.author_job.lock().unwrap() = Some(cancel);
     *state.built.lock().unwrap() = None;
@@ -895,6 +902,7 @@ mod tests {
             base: Package { hash: "h".into(), size: 1, parts: vec![] },
             mods: vec![],
             setup: None,
+            about: None,
         }
     }
 

@@ -11,7 +11,7 @@ use crate::download::Downloader;
 use crate::games::{Game, CYBERPUNK};
 use crate::files::{self, FileList};
 use crate::hash_cache::HashCache;
-use crate::manifest::{ChangelogEntry, Manifest, FomodSpec, ModEntry, ModSpec, NexusRef, Package, Part, COOP_PROFILE, SCHEMA_VERSION, SCHEMA_WITHOUT_FOMOD};
+use crate::manifest::{About, ChangelogEntry, Manifest, FomodSpec, ModEntry, ModSpec, NexusRef, Package, Part, COOP_PROFILE, SCHEMA_VERSION, SCHEMA_WITHOUT_FOMOD};
 use crate::meta::ModMeta;
 use crate::mo2::Instance;
 use crate::modlist::{Entry, EntryState, ModList};
@@ -66,6 +66,7 @@ pub struct BuildOptions {
     /// Checked before each package: a package being packed is finished first.
     /// A cancelled build resumes like an interrupted one.
     pub cancel: Option<Arc<AtomicBool>>,
+    pub about: Option<About>,
 }
 
 /// Extra info for a mod, e.g. from the Nexus API.
@@ -303,6 +304,7 @@ pub fn build(
         base,
         mods,
         setup,
+        about: opts.about.clone().or_else(|| opts.previous.as_ref().and_then(|m| m.about.clone())),
     };
     manifest.validate()?;
     for m in manifest.mod_specs().filter(|m| m.enabled) {

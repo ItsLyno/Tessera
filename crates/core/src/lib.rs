@@ -21,6 +21,7 @@ pub mod games;
 pub mod github;
 pub mod hash;
 pub mod hash_cache;
+pub mod library;
 pub mod history;
 pub mod install;
 pub mod manifest;

@@ -98,6 +98,7 @@ pub fn save_settings(state: TauriState<'_, AppState>, mut settings: Settings) ->
         settings.instances = current.instances.clone();
         settings.games = current.games.clone();
         settings.active_game = current.active_game.clone();
+        settings.library_urls = current.library_urls.clone();
         if settings.author_mode && !current.author_mode {
             return Err("Режим автора включается по токену GitHub: «Я автор сборки» внизу настроек".into());
         }
@@ -247,6 +248,7 @@ pub struct BuildInfo {
     last_update: Option<LastUpdateInfo>,
     /// The build's install wizard; none in author mode.
     setup: Option<SetupInfo>,
+    about: Option<lyno_core::manifest::About>,
 }
 
 #[derive(Serialize)]
@@ -568,6 +570,7 @@ fn build_info_for(
             Some(LastUpdateInfo { from: u.from.clone()?, to: u.to.clone(), removed: u.removed.clone(), own_copies })
         }),
         setup,
+        about: manifest.about.clone(),
     })
 }
 
@@ -2270,11 +2273,16 @@ pub fn disk_free(path: PathBuf) -> Option<u64> {
 /// Selects the build's instance, creating it at `dir` (or the default place); installing it is `start_update`.
 #[tauri::command]
 pub fn instance_add_build(app: AppHandle, dir: Option<PathBuf>) -> CmdResult<()> {
+    let game = app.state::<AppState>().game();
+    let modpack = app.state::<AppState>().settings.lock().unwrap().modpack_name(game).ok_or_else(|| format!("У {} нет сборки, которую ставит лаунчер", game.name))?;
+    add_build_instance(&app, dir, modpack)
+}
+
+pub(crate) fn add_build_instance(app: &AppHandle, dir: Option<PathBuf>, modpack: String) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let data_dir = app.path().app_local_data_dir().map_err(err)?;
     let custom = dir.is_some();
     let game = state.game();
-    let modpack = state.settings.lock().unwrap().modpack_name(game).ok_or_else(|| format!("У {} нет сборки, которую ставит лаунчер", game.name))?;
     let target = settings::resolve_install_dir(dir, settings::build_dir(&data_dir, &game.id))?;
     let known = state.settings.lock().unwrap().build_instance(&game.id).cloned();
     let new = |dir| InstanceEntry { name: modpack.clone(), dir, game: game.id.clone(), build: true };

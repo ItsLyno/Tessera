@@ -18,6 +18,7 @@ const Onboarding = lazy(() => import("./components/onboarding/Onboarding").then(
 const InstallWizard = lazy(() => import("./components/wizard/Wizard").then((m) => ({ default: m.InstallWizard })));
 const FomodWizard = lazy(() => import("./components/FomodWizard").then((m) => ({ default: m.FomodWizard })));
 const RootPicker = lazy(() => import("./components/RootPicker").then((m) => ({ default: m.RootPicker })));
+const Builds = lazy(() => import("./pages/Builds").then((m) => ({ default: m.Builds })));
 const Catalog = lazy(() => import("./pages/Catalog").then((m) => ({ default: m.Catalog })));
 const Release = lazy(() => import("./pages/Release").then((m) => ({ default: m.Release })));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
@@ -33,6 +34,7 @@ function checkIfDue() {
 const pages: Record<Page, ComponentType> = {
   mods: Mods,
   catalog: Catalog,
+  builds: Builds,
   release: Release,
 };
 
@@ -128,6 +130,12 @@ export default function App() {
     const unlistenAuthor = api.onAuthorEvent(onAuthorEvent);
     const unlistenBackup = api.onBackup(onBackupEvent, onBackupFinished);
     const unlistenCovers = api.onCoversChanged(() => void useApp.getState().refreshGames());
+    const takeLink = () =>
+      void api.libraryTakeLink().then((link) => {
+        if (link) useApp.setState({ libraryLink: link, page: "builds", settingsOpen: false });
+      });
+    takeLink();
+    const unlistenLink = api.onLibraryLink(takeLink);
     const unlistenNexus = api.onNexus({
       job: onNexusJob,
       check: (p) => useApp.setState({ nexusChecking: p }),
@@ -166,6 +174,7 @@ export default function App() {
       void unlisten.then((f) => f());
       void unlistenVerify.then((f) => f());
       void unlistenAuthor.then((f) => f());
+      void unlistenLink.then((f) => f());
       void unlistenBackup.then((f) => f());
       void unlistenNexus.then((f) => f());
       void unlistenCovers.then((f) => f());

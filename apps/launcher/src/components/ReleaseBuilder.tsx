@@ -66,6 +66,11 @@ export function ReleaseBuilder({
     gameVersion: build?.gameVersion ?? status?.gamePatch ?? "",
     notes: "",
   });
+  const [about, setAbout] = useState({
+    description: build?.about?.description ?? "",
+    author: build?.about?.author ?? "",
+    cover: build?.about?.cover ?? "",
+  });
   const [editing, setEditing] = useState(false);
   const [preflight, setPreflight] = useState<string[]>([]);
 
@@ -86,6 +91,11 @@ export function ReleaseBuilder({
       gameVersion: f.gameVersion || patch,
     }));
   }, [build?.gameVersion, status?.gamePatch, firstRelease, defaultName]);
+  useEffect(() => {
+    const saved = build?.about;
+    if (!saved) return;
+    setAbout((a) => (a.description || a.author || a.cover ? a : { description: saved.description ?? "", author: saved.author ?? "", cover: saved.cover ?? "" }));
+  }, [build?.about]);
 
   if (authorRun) {
     return (
@@ -127,7 +137,7 @@ export function ReleaseBuilder({
   const submit = () => {
     setEditing(false);
     void startAuthorJob("build", () =>
-      api.authorBuild(form.version, form.gameVersion, notes, firstRelease ? form.name.trim() : null),
+      api.authorBuild(form.version, form.gameVersion, notes, firstRelease ? form.name.trim() : null, about),
     );
   };
 
@@ -155,6 +165,22 @@ export function ReleaseBuilder({
           <TextInput value={form.gameVersion} onChange={(gameVersion) => setForm({ ...form, gameVersion })} />
         </Labeled>
       </div>
+      <details className="group rounded-lg border border-line px-3 py-2">
+        <summary className="cursor-pointer text-[13px] text-muted select-none hover:text-fg">Карточка в библиотеке сборок</summary>
+        <div className="space-y-3 pt-3">
+          <Labeled label="Описание">
+            <TextInput value={about.description} onChange={(description) => setAbout({ ...about, description })} />
+          </Labeled>
+          <div className="grid grid-cols-2 gap-3">
+            <Labeled label="Автор">
+              <TextInput value={about.author} onChange={(author) => setAbout({ ...about, author })} />
+            </Labeled>
+            <Labeled label="Обложка — ссылка https на картинку 16:9">
+              <TextInput value={about.cover} onChange={(cover) => setAbout({ ...about, cover })} />
+            </Labeled>
+          </div>
+        </div>
+      </details>
       <Labeled label="Что изменилось — по строке на пункт, игроки увидят это в лаунчере">
         <textarea
           value={form.notes}

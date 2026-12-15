@@ -1,4 +1,4 @@
-import { Download, Layers, LayoutGrid, Loader2, PanelLeftClose, PanelLeftOpen, Rocket, Settings, type LucideIcon } from "lucide-react";
+import { Boxes, Download, Layers, LayoutGrid, Loader2, PanelLeftClose, PanelLeftOpen, Rocket, Settings, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import SymbolMark from "../assets/tessera-symbol.svg?react";
@@ -14,7 +14,7 @@ const WIDTH_KEY = "lyno.sidebarWidth";
 const COLLAPSED_KEY = "lyno.sidebarCollapsed";
 const WIDTH_DEFAULT = 272;
 const clampWidth = (w: number) => Math.min(480, Math.max(260, w));
-const titles = { mods: "Библиотека", catalog: "Фильтры Nexus", release: "Выпуск" };
+const titles = { mods: "Библиотека", catalog: "Фильтры Nexus", builds: "Сборки", release: "Выпуск" };
 const firstReleaseSections = new Set(["wizard", "version", "channels", "access"]);
 
 export function Sidebar() {
@@ -69,6 +69,7 @@ export function Sidebar() {
         </div>
         <RailButton label="Моды" icon={Layers} active={page === "mods" && !downloads} onClick={() => navigate("mods")} />
         <RailButton label="Каталог Nexus" icon={LayoutGrid} active={page === "catalog" && !downloads} onClick={() => navigate("catalog")} />
+        <RailButton label="Сборки" icon={Boxes} active={page === "builds" && !downloads} onClick={() => navigate("builds")} />
         <DownloadButton active={downloads} onClick={() => {
           setDownloads(!downloads || collapsed);
           collapse(false);

@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::library::{LibraryBuild, LibraryPage};
 use crate::meta::ModMeta;
 use crate::publish::ModInfo;
 use crate::{Error, Result};
@@ -576,6 +577,95 @@ fn catalog_page(v: &serde_json::Value, game: &str) -> CatalogPage {
     CatalogPage { game: game.to_owned(), total: mods["totalCount"].as_u64().unwrap_or_default(), mods: mods_of_page }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CollectionSort {
+    #[default]
+    Downloads,
+    Endorsements,
+    Updated,
+}
+
+impl CollectionSort {
+    fn field(self) -> &'static str {
+        match self {
+            CollectionSort::Downloads => "downloads",
+            CollectionSort::Endorsements => "endorsements",
+            CollectionSort::Updated => "updatedAt",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CollectionQuery {
+    pub text: String,
+    pub sort: CollectionSort,
+    pub adult: bool,
+    pub offset: u64,
+}
+
+impl NexusApi {
+    pub fn collections(&self, game: &str, query: &CollectionQuery) -> Result<LibraryPage> {
+        const QUERY: &str = "query($filter: CollectionsSearchFilter, $sort: [CollectionsSearchSort!], $offset: Int, $count: Int) { \
+            collectionsV2(filter: $filter, sort: $sort, offset: $offset, count: $count) { totalCount nodes { \
+            slug name summary endorsements totalDownloads updatedAt adultContent user { name } category { name } \
+            latestPublishedRevision { revisionNumber modCount totalSize adultContent gameVersions { reference } } \
+            tileImage { url thumbnailUrl(size: med) } } } }";
+        Ok(collections_page(&self.graphql(QUERY, collection_variables(game, query))?, game))
+    }
+}
+
+fn collection_variables(game: &str, query: &CollectionQuery) -> serde_json::Value {
+    let mut filter = serde_json::json!({ "gameDomain": [{ "value": game, "op": "EQUALS" }] });
+    let text = query.text.trim();
+    if !text.is_empty() {
+        filter["generalSearch"] = serde_json::json!([{ "value": text, "op": "WILDCARD" }]);
+    }
+    if !query.adult {
+        filter["adultContent"] = serde_json::json!([{ "value": false, "op": "EQUALS" }]);
+    }
+    serde_json::json!({
+        "filter": filter,
+        "sort": [{ query.sort.field(): { "direction": "DESC" } }],
+        "offset": query.offset,
+        "count": CATALOG_PAGE,
+    })
+}
+
+fn collection(n: &serde_json::Value, game: &str) -> Option<LibraryBuild> {
+    let text = |v: &serde_json::Value| unescape(v.as_str().unwrap_or_default().trim());
+    let https = |v: &serde_json::Value| v.as_str().filter(|u| u.starts_with("https://")).map(str::to_owned);
+    let slug = n["slug"].as_str().filter(|s| !s.is_empty())?;
+    let revision = &n["latestPublishedRevision"];
+    let flag = |v: &serde_json::Value| v.as_bool().unwrap_or(false);
+    Some(LibraryBuild {
+        id: slug.to_owned(),
+        name: text(&n["name"]),
+        author: text(&n["user"]["name"]),
+        summary: text(&n["summary"]),
+        image: https(&n["tileImage"]["thumbnailUrl"]).or_else(|| https(&n["tileImage"]["url"])),
+        version: revision["revisionNumber"].as_u64().map(|r| r.to_string()),
+        game_version: revision["gameVersions"][0]["reference"].as_str().map(str::to_owned),
+        mods: parse_u64(&revision["modCount"]),
+        size: parse_u64(&revision["totalSize"]),
+        adult: flag(&n["adultContent"]) || flag(&revision["adultContent"]),
+        endorsements: parse_u64(&n["endorsements"]),
+        downloads: parse_u64(&n["totalDownloads"]),
+        updated_at: text(&n["updatedAt"]),
+        url: format!("https://www.nexusmods.com/games/{game}/collections/{slug}"),
+        tags: n["category"]["name"].as_str().map(|c| vec![unescape(c.trim())]).unwrap_or_default(),
+    })
+}
+
+fn collections_page(v: &serde_json::Value, game: &str) -> LibraryPage {
+    let found = &v["data"]["collectionsV2"];
+    LibraryPage {
+        total: found["totalCount"].as_u64().unwrap_or_default(),
+        builds: found["nodes"].as_array().into_iter().flatten().filter_map(|n| collection(n, game)).collect(),
+    }
+}
+
 fn parse_mod_details(v: &serde_json::Value, game: &str) -> ModDetails {
     let node = &v["data"]["legacyModsByDomain"]["nodes"][0];
     if node.is_null() {
@@ -901,5 +991,49 @@ mod tests {
         assert_eq!(files[0].file_name, "main.zip");
         assert_eq!(files[0].size_in_bytes, Some(2_147_483_648));
         assert_eq!(files[1].size_in_bytes, Some(102_400));
+    }
+
+    #[test]
+    fn collection_query_filters_by_game_text_and_adult_content() {
+        let query = CollectionQuery { text: " night city ".into(), sort: CollectionSort::Updated, offset: 30, ..CollectionQuery::default() };
+        let v = collection_variables("cyberpunk2077", &query);
+        assert_eq!(v["filter"]["gameDomain"], serde_json::json!([{ "value": "cyberpunk2077", "op": "EQUALS" }]));
+        assert_eq!(v["filter"]["generalSearch"], serde_json::json!([{ "value": "night city", "op": "WILDCARD" }]));
+        assert_eq!(v["filter"]["adultContent"], serde_json::json!([{ "value": false, "op": "EQUALS" }]));
+        assert_eq!(v["sort"], serde_json::json!([{ "updatedAt": { "direction": "DESC" } }]));
+        assert_eq!((v["offset"].as_u64(), v["count"].as_u64()), (Some(30), Some(30)));
+
+        let all = CollectionQuery { adult: true, ..CollectionQuery::default() };
+        let v = collection_variables("cyberpunk2077", &all);
+        assert_eq!(v["filter"].as_object().unwrap().keys().collect::<Vec<_>>(), ["gameDomain"]);
+        assert_eq!(v["sort"], serde_json::json!([{ "downloads": { "direction": "DESC" } }]));
+    }
+
+    #[test]
+    fn reads_a_page_of_collections() {
+        let v = serde_json::json!({ "data": { "collectionsV2": { "totalCount": 1472, "nodes": [
+            { "slug": "rcuccp", "name": "NCR - CORE 2.5", "summary": "300+ Mods &amp; more", "endorsements": 4012, "totalDownloads": 644282,
+              "updatedAt": "2026-12-15T06:05:38Z", "adultContent": false, "user": { "name": "rVeinz" }, "category": { "name": "Total Overhaul" },
+              "latestPublishedRevision": { "revisionNumber": 196, "modCount": 445, "totalSize": "655974422", "adultContent": true,
+                                           "gameVersions": [{ "reference": "2.5.0.0" }] },
+              "tileImage": { "url": "https://media.nexusmods.com/f/a/full.webp", "thumbnailUrl": "https://media.nexusmods.com/f/a/t/med/full.webp" } },
+            { "slug": "empty", "name": "Draft", "user": { "name": "x" }, "latestPublishedRevision": null, "tileImage": null },
+            { "name": "No slug" }
+        ] } } });
+        let page = collections_page(&v, "cyberpunk2077");
+        assert_eq!(page.total, 1472);
+        assert_eq!(page.builds.len(), 2);
+        let ncr = &page.builds[0];
+        assert_eq!((ncr.id.as_str(), ncr.name.as_str(), ncr.author.as_str()), ("rcuccp", "NCR - CORE 2.5", "rVeinz"));
+        assert_eq!(ncr.summary, "300+ Mods & more");
+        assert_eq!(ncr.url, "https://www.nexusmods.com/games/cyberpunk2077/collections/rcuccp");
+        assert_eq!(ncr.image.as_deref(), Some("https://media.nexusmods.com/f/a/t/med/full.webp"));
+        assert_eq!((ncr.version.as_deref(), ncr.game_version.as_deref()), (Some("196"), Some("2.5.0.0")));
+        assert_eq!((ncr.mods, ncr.size), (Some(445), Some(655_974_422)));
+        assert_eq!((ncr.endorsements, ncr.downloads), (Some(4012), Some(644_282)));
+        assert_eq!(ncr.tags, ["Total Overhaul"]);
+        assert!(ncr.adult);
+        let draft = &page.builds[1];
+        assert_eq!((draft.mods, draft.size, draft.image.as_ref()), (None, None, None));
     }
 }

@@ -54,6 +54,35 @@ pub struct Manifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /// The install wizard. Launchers before it ignore the field and show none.
     pub setup: Option<crate::wizard::Setup>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub about: Option<About>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct About {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+}
+
+impl About {
+    pub fn overlay(base: Option<About>, change: About) -> Option<About> {
+        let base = base.unwrap_or_default();
+        let pick = |new: Option<String>, old: Option<String>| match new {
+            Some(v) => Some(v.trim().to_owned()).filter(|v| !v.is_empty()),
+            None => old,
+        };
+        let about = About {
+            description: pick(change.description, base.description),
+            author: pick(change.author, base.author),
+            cover: pick(change.cover, base.cover),
+        };
+        (about != About::default()).then_some(about)
+    }
 }
 
 fn cyberpunk() -> String {
@@ -333,6 +362,7 @@ pub(crate) mod tests {
             base: package("base"),
             mods,
             setup: None,
+            about: None,
         }
     }
 
@@ -378,5 +408,14 @@ pub(crate) mod tests {
     fn nexus_url() {
         let n = NexusRef { game: "cyberpunk2077".into(), mod_id: 107 };
         assert_eq!(n.url(), "https://www.nexusmods.com/cyberpunk2077/mods/107");
+    }
+
+    #[test]
+    fn about_changes_only_the_given_fields_and_empty_ones_clear() {
+        let base = About { description: Some("old".into()), author: Some("Lyno".into()), cover: Some("https://x/c.png".into()) };
+        let changed = About::overlay(Some(base.clone()), About { description: Some(" new ".into()), cover: Some(" ".into()), author: None });
+        assert_eq!(changed, Some(About { description: Some("new".into()), author: Some("Lyno".into()), cover: None }));
+        assert_eq!(About::overlay(Some(base.clone()), About::default()), Some(base));
+        assert_eq!(About::overlay(None, About { author: Some("".into()), ..About::default() }), None);
     }
 }

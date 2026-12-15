@@ -55,6 +55,8 @@ export interface Settings {
   beta: boolean;
   autoInstall: Record<string, AutoInstallMode>;
   backup?: Record<string, BackupSettings>;
+  /** Manifests of builds the player added to the library by link. */
+  libraryUrls?: string[];
 }
 
 export function backupSettings(s: Settings): BackupSettings {
@@ -374,6 +376,14 @@ export interface BuildInfo {
   lastUpdate: LastUpdate | null;
   /** The build's install wizard; null without one and in author mode. */
   setup: SetupInfo | null;
+  /** The build's card in the library. */
+  about: About | null;
+}
+
+export interface About {
+  description?: string | null;
+  author?: string | null;
+  cover?: string | null;
 }
 
 export type SetupPick = "one" | "many";
@@ -656,6 +666,61 @@ export interface CatalogPage {
   game: string;
   total: number;
   mods: CatalogMod[];
+}
+
+export type CollectionSort = "downloads" | "endorsements" | "updated";
+
+export interface CollectionQuery {
+  text: string;
+  sort: CollectionSort;
+  adult: boolean;
+  offset: number;
+}
+
+export interface LibraryBuild {
+  id: string;
+  name: string;
+  author: string;
+  summary: string;
+  image: string | null;
+  version: string | null;
+  gameVersion: string | null;
+  mods: number | null;
+  size: number | null;
+  adult: boolean;
+  endorsements: number | null;
+  downloads: number | null;
+  updatedAt: string;
+  url: string;
+  tags: string[];
+}
+
+export interface TesseraBuild extends LibraryBuild {
+  manifest: string;
+  game: string;
+  /** In the launcher's list of checked builds. */
+  verified: boolean;
+  /** Added by the player by link: they may take it out of the list. */
+  own: boolean;
+  installed: boolean;
+}
+
+export interface FailedBuild {
+  manifest: string;
+  verified: boolean;
+  error: string;
+}
+
+export interface TesseraView {
+  builds: TesseraBuild[];
+  failed: FailedBuild[];
+  /** The list of checked builds didn't load: only the player's own are shown. */
+  registryUnavailable: boolean;
+}
+
+export interface LibraryPage {
+  total: number;
+  builds: LibraryBuild[];
 }
 
 export interface CatalogFile {
@@ -1057,8 +1122,8 @@ export const api = !import.meta.env.DEV || isTauri()
       authorRevert: (commit: string, beta: boolean, edited: string[]) => invoke<void>("author_revert", { commit, beta, edited }),
       /** What the build would warn about from the mod list alone, before hours of packing. */
       authorPreflight: (gameVersion: string) => invoke<string[]>("author_preflight", { gameVersion }),
-      authorBuild: (version: string, gameVersion: string, notes: string[], name?: string | null) =>
-        invoke<void>("author_build", { version, gameVersion, notes, name: name || null }),
+      authorBuild: (version: string, gameVersion: string, notes: string[], name?: string | null, about?: About | null) =>
+        invoke<void>("author_build", { version, gameVersion, notes, name: name || null, about: about ?? null }),
       authorPublish: () => invoke<void>("author_publish"),
       /** Beta → release: the manifest is copied, no part is uploaded. */
       authorPromote: () => invoke<void>("author_promote"),
@@ -1122,6 +1187,18 @@ export const api = !import.meta.env.DEV || isTauri()
       nexusCatalog: (query: CatalogQuery) => invoke<CatalogPage>("nexus_catalog", { query }),
       nexusCatalogFacets: (adult: boolean) => invoke<CatalogFacets>("nexus_catalog_facets", { adult }),
       nexusCatalogMod: (modId: number) => invoke<CatalogDetails>("nexus_catalog_mod", { modId }),
+      libraryCollections: (query: CollectionQuery) => invoke<LibraryPage>("library_collections", { query }),
+      libraryWabbajack: (refresh: boolean) => invoke<LibraryBuild[]>("library_wabbajack", { refresh }),
+      libraryTessera: () => invoke<TesseraView>("library_tessera"),
+      /** A build by its manifest, repository or tessera:// link, without adding it. */
+      libraryPreview: (input: string) => invoke<TesseraBuild>("library_preview", { input }),
+      libraryAdd: (manifest: string) => invoke<void>("library_add", { manifest }),
+      libraryRemove: (manifest: string) => invoke<void>("library_remove", { manifest }),
+      /** Makes the build the game's and selects its instance; installing it is `startUpdate`. */
+      libraryInstall: (manifest: string, dir?: string | null) => invoke<void>("library_install", { manifest, dir: dir || null }),
+      /** The tessera:// link the launcher was started with or got since. */
+      libraryTakeLink: () => invoke<string | null>("library_take_link"),
+      onLibraryLink: (handler: () => void): Promise<UnlistenFn> => listen("library-link", handler),
       translateText: (text: string, targetLang: string) => invoke<string>("translate_text", { text, targetLang }),
       nexusResolveDownloads: (mods: ResolveMod[]) => invoke<FileDownload[]>("nexus_resolve_downloads", { mods }),
       nexusOpenDownload: (items: WebDownloadItem[]) => invoke<void>("nexus_open_download", { items }),

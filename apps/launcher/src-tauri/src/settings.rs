@@ -106,6 +106,8 @@ pub struct Settings {
     pub auto_install: BTreeMap<String, AutoInstallMode>,
     #[serde(default)]
     pub backup: BTreeMap<String, BackupSettings>,
+    #[serde(default)]
+    pub library_urls: Vec<String>,
 }
 
 /// The only game of launchers before 1.3.
@@ -175,6 +177,7 @@ impl Settings {
             update_check_hours: default_update_check_hours(),
             auto_install: BTreeMap::new(),
             backup: BTreeMap::new(),
+            library_urls: Vec::new(),
         }
     }
 
@@ -271,6 +274,14 @@ impl Settings {
     /// The release manifest of `game`'s modpack; none for a game without one.
     pub fn manifest_url(&self, game: &Game) -> Option<String> {
         self.manifest_urls.get(&game.id).cloned().or_else(|| game.modpack.as_ref().map(|m| m.manifest.clone()))
+    }
+
+    pub fn use_modpack(&mut self, game: &Game, url: &str) {
+        if game.modpack.as_ref().is_some_and(|m| m.manifest == url) {
+            self.manifest_urls.remove(&game.id);
+        } else {
+            self.manifest_urls.insert(game.id.clone(), url.to_owned());
+        }
     }
 
     /// The `owner/repo` the author publishes `game`'s modpack to: set by hand, else the one its manifest is in.
@@ -595,5 +606,17 @@ mod tests {
         let saved = serde_json::to_string(&s).unwrap();
         let loaded = Settings::parse(&saved).unwrap();
         assert_eq!(loaded.backup.get("cyberpunk2077").unwrap().auto_keep, 5);
+    }
+
+    #[test]
+    fn a_library_build_becomes_the_games_modpack_and_the_built_in_one_needs_no_override() {
+        let mut s = Settings::defaults(Path::new("/data"));
+        let farm = "https://raw.githubusercontent.com/Me/Farm/main/build/manifest.json";
+        s.use_modpack(cyberpunk(), farm);
+        assert_eq!(s.manifest_url(cyberpunk()).as_deref(), Some(farm));
+        let built_in = cyberpunk().modpack.as_ref().unwrap().manifest.clone();
+        s.use_modpack(cyberpunk(), &built_in);
+        assert!(s.manifest_urls.is_empty());
+        assert_eq!(s.manifest_url(cyberpunk()), Some(built_in));
     }
 }

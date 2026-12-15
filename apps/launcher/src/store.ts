@@ -39,7 +39,7 @@ import {
   type WebDownloadItem,
 } from "./api";
 
-export type Page = "mods" | "catalog" | "release";
+export type Page = "mods" | "catalog" | "builds" | "release";
 export type SettingsTab = "game" | "backups" | "games" | "background" | "updates" | "nexus" | "tools";
 
 export interface Progress {
@@ -63,6 +63,8 @@ const AUTHOR_LOG_LINES = 6;
 
 interface AppStore {
   page: Page;
+  /** A tessera:// link to show on the builds page. */
+  libraryLink: string | null;
   settingsTab: SettingsTab;
   settingsOpen: boolean;
   settings: Settings | null;
@@ -234,6 +236,7 @@ function saveSeenProblems(keys: string[]) {
 
 export const useApp = create<AppStore>((set, get) => ({
   page: "mods",
+  libraryLink: null,
   settingsTab: "game",
   settingsOpen: false,
   settings: null,

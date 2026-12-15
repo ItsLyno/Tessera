@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::{Parser, Subcommand};
-use lyno_core::manifest::{ChangelogEntry, Manifest};
+use lyno_core::manifest::{About, ChangelogEntry, Manifest};
 use lyno_core::nexus::Nexus;
 use lyno_core::package::PackOptions;
 use lyno_core::publish::{build, BuildOptions};
@@ -69,6 +69,15 @@ enum Command {
         out: PathBuf,
         #[arg(long, default_value_t = 6)]
         zstd_level: i32,
+        /// The build's description in the launcher's library; kept from the previous build when not given, "" removes it.
+        #[arg(long)]
+        description: Option<String>,
+        /// The build's author shown in the library.
+        #[arg(long)]
+        author: Option<String>,
+        /// Cover picture of the build in the library: an https URL, 16:9.
+        #[arg(long)]
+        cover: Option<String>,
     },
     /// Upload the assets from `build` and push the manifest to the beta channel.
     ///
@@ -125,6 +134,9 @@ fn build_cmd(command: Command) -> ExitCode {
         nexus_key,
         out,
         zstd_level,
+        description,
+        author,
+        cover,
     } = command
     else {
         unreachable!()
@@ -151,6 +163,7 @@ fn build_cmd(command: Command) -> ExitCode {
         changelog.extend(prev.changelog.iter().filter(|e| e.version != build_version).cloned());
     }
 
+    let about = About::overlay(previous.as_ref().and_then(|m| m.about.clone()), About { description, author, cover });
     let opts = BuildOptions {
         game,
         name,
@@ -165,6 +178,7 @@ fn build_cmd(command: Command) -> ExitCode {
         pack: PackOptions { zstd_level, ..Default::default() },
         hash_cache: !no_cache,
         cancel: None,
+        about,
     };
 
     let mut nexus = Nexus::new(nexus_key);

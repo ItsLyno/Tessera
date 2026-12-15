@@ -9,6 +9,7 @@ import type {
   CatalogFacets,
   CatalogPage,
   CatalogQuery,
+  CollectionQuery,
   ArchiveTarget,
   AuthorMetadata,
   BackupEvent,
@@ -68,6 +69,11 @@ import type {
   ResolveMod,
   FileDownload,
   WebDownloadItem,
+  LibraryBuild,
+  LibraryPage,
+  TesseraBuild,
+  TesseraView,
+  About,
 } from "./api";
 // Read only inside calls, after api.ts (which imports this file) has run.
 import { gameDir, OVERWRITE } from "./api";
@@ -234,6 +240,7 @@ let build: BuildInfo = {
     ownCopies: [{ id: "better-netrunning", title: "Better Netrunning", optional: true, folder: "Better Netrunning (ваш)", renamedFrom: "Better Netrunning" }],
   },
   setup: null,
+  about: { description: "Night City, переписанный под живую игру", author: "Lyno", cover: null },
 };
 
 function mockPicture(label: string, hue: number): string {
@@ -719,6 +726,56 @@ async function simulateInstall(id: number, file: string, after: string | null, n
   nexusHandlers?.limits(limits);
   nexusHandlers?.changed();
 }
+const libraryBuild = (name: string, i: number, extra: Partial<LibraryBuild>): LibraryBuild => ({
+  id: `mock-${i}`,
+  name,
+  author: i % 2 ? "rVeinz" : "Apodeictic",
+  summary: `${name}: сборка для проверки библиотеки без настоящих Nexus и Wabbajack.`,
+  image: null,
+  version: String(10 + i),
+  gameVersion: "2.5.0.0",
+  mods: 40 + i * 37,
+  size: (3 + i) * 1_700_000_000,
+  adult: i === 3,
+  endorsements: 4_000 - i * 310,
+  downloads: 640_000 - i * 41_000,
+  updatedAt: new Date(Date.UTC(2026, 11, 14 - i)).toISOString(),
+  url: "https://www.nexusmods.com/games/cyberpunk2077/collections",
+  tags: [i % 2 ? "Total Overhaul" : "Themed"],
+  ...extra,
+});
+
+const mockCollections = ["NCR - CORE 2.5", "High-Res Graphics Pack", "CET+Essentials", "Edgerunners Life", "Night City Reborn", "Lite Visuals"]
+  .map((name, i) => libraryBuild(name, i, {}));
+
+const mockWabbajack = ["PunkCity", "Night City Refined", "Ghost of the Grid", "Ultraviolence"].map((name, i) =>
+  libraryBuild(name, i, { id: `repo/${name}`, version: `3.${i}`, gameVersion: null, endorsements: null, downloads: null, url: "https://www.wabbajack.org/" }),
+);
+
+const tesseraBuild = (name: string, i: number, extra: Partial<TesseraBuild>): TesseraBuild => ({
+  ...libraryBuild(name, i, {}),
+  id: `https://raw.githubusercontent.com/${extra.author ?? "ItsLyno"}/${name.replace(/\W/g, "")}/main/build/manifest.json`,
+  manifest: `https://raw.githubusercontent.com/${extra.author ?? "ItsLyno"}/${name.replace(/\W/g, "")}/main/build/manifest.json`,
+  game: "cyberpunk2077",
+  version: "1.4.2",
+  gameVersion: "2.31",
+  endorsements: null,
+  downloads: null,
+  adult: false,
+  verified: true,
+  own: false,
+  installed: false,
+  ...extra,
+});
+
+const mockTessera: TesseraBuild[] = [
+  tesseraBuild("LYNO//HARDWIRED", 0, { author: "ItsLyno", summary: "Night City, переписанный под живую игру", installed: true }),
+  tesseraBuild("Chrome Nights", 1, { author: "Vex", summary: "Сборка про ночной город и машины" }),
+  tesseraBuild("Edge Lite", 2, { author: "nomad", summary: "Лёгкая сборка для слабых ПК", verified: false }),
+].map((b) => ({ ...b, id: b.manifest }));
+
+let libraryUrls: string[] = [];
+
 const catalogNames = [
   "Cyber Engine Tweaks",
   "Better Vehicle Handling",
@@ -1067,7 +1124,7 @@ export const mock = {
     }
     return warnings;
   },
-  authorBuild: async (version: string, gameVersion: string, notes: string[], name?: string | null) => {
+  authorBuild: async (version: string, gameVersion: string, notes: string[], name?: string | null, _about?: About | null) => {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2: MO2 переписывает список модов при выходе");
     if (status.installedVersion !== null && build.latestVersion !== status.installedVersion && revertedFrom !== build.latestVersion) {
       throw new Error(`Опубликована версия ${build.latestVersion}, а установлена ${status.installedVersion}. Сначала примите опубликованную версию.`);
@@ -1412,6 +1469,49 @@ export const mock = {
             : b.updatedAt.localeCompare(a.updatedAt),
       );
     return { game: "cyberpunk2077", total: found.length, mods: found.slice(query.offset, query.offset + 30) };
+  },
+  libraryCollections: async (query: CollectionQuery): Promise<LibraryPage> => {
+    await delay(300);
+    const text = query.text.trim().toLowerCase();
+    const found = mockCollections
+      .filter((b) => (query.adult || !b.adult) && `${b.name} ${b.summary}`.toLowerCase().includes(text))
+      .sort((a, b) =>
+        query.sort === "updated" ? b.updatedAt.localeCompare(a.updatedAt)
+          : query.sort === "endorsements" ? (b.endorsements ?? 0) - (a.endorsements ?? 0)
+            : (b.downloads ?? 0) - (a.downloads ?? 0),
+      );
+    return { total: found.length, builds: found.slice(query.offset, query.offset + 30) };
+  },
+  libraryTessera: async (): Promise<TesseraView> => {
+    await delay(400);
+    return {
+      builds: mockTessera.filter((b) => b.verified || libraryUrls.includes(b.manifest)).map((b) => ({ ...b, own: libraryUrls.includes(b.manifest) })),
+      failed: libraryUrls.filter((u) => !mockTessera.some((b) => b.manifest === u)).map((manifest) => ({ manifest, verified: false, error: "HTTP 404" })),
+      registryUnavailable: false,
+    };
+  },
+  libraryPreview: async (input: string): Promise<TesseraBuild> => {
+    await delay(300);
+    const found = mockTessera.find((b) => input.includes(b.manifest) || input.includes(b.author));
+    if (!found) throw new Error("Не удалось прочитать сборку: HTTP 404");
+    return { ...found, own: libraryUrls.includes(found.manifest) };
+  },
+  libraryAdd: async (manifest: string) => {
+    if (!libraryUrls.includes(manifest)) libraryUrls = [...libraryUrls, manifest];
+  },
+  libraryRemove: async (manifest: string) => {
+    libraryUrls = libraryUrls.filter((u) => u !== manifest);
+  },
+  libraryInstall: async (manifest: string, _dir?: string | null) => {
+    await delay(300);
+    const found = mockTessera.find((b) => b.manifest === manifest);
+    if (found && !found.installed) throw new Error(`У Cyberpunk 2077 уже установлена сборка «LYNO//HARDWIRED»: пока у игры может быть только одна сборка`);
+  },
+  libraryTakeLink: async (): Promise<string | null> => null,
+  onLibraryLink: async (_handler: () => void) => () => {},
+  libraryWabbajack: async (_refresh: boolean): Promise<LibraryBuild[]> => {
+    await delay(800);
+    return mockWabbajack;
   },
   nexusCatalogFacets: async (adult: boolean): Promise<CatalogFacets> => {
     await delay(200);

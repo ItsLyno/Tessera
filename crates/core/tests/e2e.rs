@@ -10,7 +10,7 @@ use lyno_core::author::{adopt, pending, Pending};
 use lyno_core::download::Downloader;
 use lyno_core::games;
 use lyno_core::install::{state_path, Event, Installer};
-use lyno_core::manifest::Manifest;
+use lyno_core::manifest::{About, Manifest};
 use lyno_core::meta::ModMeta;
 use lyno_core::mo2::Instance;
 use lyno_core::modlist::{Entry, EntryState, ModList};
@@ -141,6 +141,7 @@ fn options(version: &str, base_url: &str, out: &Path, previous: Option<Manifest>
         pack: PackOptions { part_size: 100 * 1024, zstd_level: 1 },
         hash_cache: true,
         cancel: None,
+        about: None,
     }
 }
 
@@ -347,6 +348,33 @@ fn going_back_to_an_older_build_repacks_nothing() {
     assert_eq!(built.assets, []);
     let packages = |m: &Manifest| m.mod_specs().map(|s| s.package.clone()).collect::<Vec<_>>();
     assert_eq!(packages(&built.manifest), packages(&m1));
+}
+
+/// The library shows a build by the card in its manifest; the author sets it once, later builds keep it.
+#[test]
+fn build_card_carries_over_to_the_next_release() {
+    let tmp = tempfile::tempdir().unwrap();
+    let author = tmp.path().join("author");
+    author_instance(&author);
+    let mut no_info = |_: &ModMeta| ModInfo::default();
+    let out = tmp.path().join("out");
+    let about = About {
+        description: Some("Night City, harder".into()),
+        author: Some("Lyno".into()),
+        cover: Some("https://example.com/cover.webp".into()),
+    };
+    let first = BuildOptions { about: Some(about.clone()), ..options("1.0.0", "http://localhost/r", &out, None) };
+    let m1 = build(&author, &first, &mut no_info, &mut |_| {}).unwrap().manifest;
+    assert_eq!(m1.about.as_ref(), Some(&about));
+
+    let m2 = build(&author, &options("1.1.0", "http://localhost/r", &out, Some(m1.clone())), &mut no_info, &mut |_| {}).unwrap().manifest;
+    assert_eq!(m2.about, Some(about));
+
+    let json = serde_json::to_value(&m2).unwrap();
+    assert_eq!(json["about"]["cover"], "https://example.com/cover.webp");
+    let mut old = json.clone();
+    old.as_object_mut().unwrap().remove("about");
+    assert_eq!(Manifest::from_json(&old.to_string()).unwrap().about, None, "builds before the card still read");
 }
 
 /// The author puts the folder back to the installed build itself: a deleted build mod comes
