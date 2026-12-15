@@ -12,6 +12,7 @@ import { Topbar } from "./components/Topbar";
 import { highlightDropLine, resolveDropSpot } from "./dropZone";
 import { Mods } from "./pages/Mods";
 import { checkDue, primaryAction, useApp, type Page } from "./store";
+import { useApplyWindowGlass } from "./windowGlass";
 
 const Onboarding = lazy(() => import("./components/onboarding/Onboarding").then((m) => ({ default: m.Onboarding })));
 const InstallWizard = lazy(() => import("./components/wizard/Wizard").then((m) => ({ default: m.InstallWizard })));
@@ -79,6 +80,7 @@ export default function App() {
   const showOnboarding = onboardingOpen || firstRun || (!!settings && !tourSeen);
   const PageView = pages[page];
   useAccentTheme();
+  useApplyWindowGlass();
 
   useEffect(() => {
     const {
@@ -191,7 +193,7 @@ export default function App() {
     <Toaster>
       <div className="flex h-full">
         <Sidebar />
-        <div className="relative isolate flex min-w-0 flex-1 flex-col">
+        <div className="relative isolate flex min-w-0 flex-1 flex-col bg-bg">
           <BackgroundLayer fade className="absolute inset-x-0 top-0 -z-10 h-34 [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]" />
           <Topbar />
           <main className={`relative min-h-0 flex-1 overflow-y-auto ${page === "mods" ? "" : "px-6 pt-5 pb-6"}`}>

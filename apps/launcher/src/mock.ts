@@ -1504,6 +1504,7 @@ export const mock = {
     return job.id;
   },
   allowBackground: async (_path: string) => {},
+  setWindowGlass: async (_enabled: boolean) => false,
   pickBackground: async (): Promise<string | null> => null,
   pickFolder: async (defaultPath?: string): Promise<string | null> => defaultPath ?? "D:\\Modding\\LYNO-HARDWIRED",
   defaultPaths: async () => ({

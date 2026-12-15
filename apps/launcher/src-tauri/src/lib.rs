@@ -125,6 +125,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::allow_background,
+            commands::set_window_glass,
             commands::save_settings,
             commands::detect_games,
             commands::games,

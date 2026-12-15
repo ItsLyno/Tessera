@@ -12,16 +12,17 @@ export interface Background {
   /** The player's file for `custom`; read through the asset protocol, never copied. */
   path: string | null;
   intensity: number;
+  glass: boolean;
 }
 
 export const useBackground = create<Background>()(
-  persist(() => ({ source: "default", path: null, intensity: 45 }) as Background, {
+  persist(() => ({ source: "default", path: null, intensity: 45, glass: true }) as Background, {
     name: "lyno-background",
     version: 2,
     migrate: (old) => {
       const prev = old as { source?: string; path?: string | null };
       const source = prev.source === "custom" ? "custom" : prev.source === "none" ? "none" : "default";
-      return { source, path: prev.path ?? null, intensity: 45 };
+      return { source, path: prev.path ?? null, intensity: 45, glass: true };
     },
   }),
 );

@@ -62,7 +62,7 @@ export function Sidebar() {
   };
   const title = downloads ? "Загрузки" : titles[page];
   return (
-    <aside style={{ width: collapsed ? 52 : width }} className="relative z-30 flex shrink-0 bg-bg">
+    <aside style={{ width: collapsed ? 52 : width }} className="relative z-30 flex shrink-0 bg-bg glass:bg-glass">
       <nav aria-label="Разделы" className="flex w-[52px] shrink-0 flex-col items-center gap-1 border-r border-line pb-2">
         <div data-tauri-drag-region className="mb-1 flex h-12 w-full items-center justify-center">
           <SymbolMark role="img" aria-label="Tessera" className="pointer-events-none w-6 text-accent" />

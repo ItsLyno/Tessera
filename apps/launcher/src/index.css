@@ -37,6 +37,7 @@
   --color-ok: var(--color-emerald-400);
   --color-warn: var(--color-amber-400);
   --color-bad: var(--color-red-400);
+  --color-glass: color-mix(in srgb, var(--color-bg) 40%, transparent);
 
   --animate-skeleton: skeleton 2.4s infinite;
 
@@ -57,10 +58,17 @@
   }
 }
 
+@custom-variant glass (&:where([data-glass] *));
+
 html,
 body,
 #root {
   height: 100%;
+}
+
+html[data-glass],
+html[data-glass] body {
+  background: transparent;
 }
 
 body {

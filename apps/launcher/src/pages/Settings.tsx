@@ -22,6 +22,8 @@ import { Integrity } from "../components/Integrity";
 import { NexusAccount } from "../components/NexusAccount";
 import { Dialog, DialogClose } from "../components/Dialog";
 import { useBackground, type Background } from "../background";
+import { WindowGlassOption } from "../components/WindowGlassOption";
+import { useWindowGlass } from "../windowGlass";
 import { downloadLabel, plural } from "../format";
 import { activeInstance, isRepairOnly, useApp, type SettingsTab } from "../store";
 import { GamePlugins } from "../components/GamePlugins";
@@ -344,6 +346,7 @@ export const SETTINGS_TABS: [SettingsTab, string, LucideIcon][] = [
 // Applied at once and kept on this machine: a look has nothing to review before saving.
 function BackgroundSettings() {
   const bg = useBackground();
+  const glassActive = useWindowGlass((s) => s.active);
   const set = (patch: Partial<Background>) => useBackground.setState(patch);
   const pick = async () => {
     const path = await api.pickBackground();
@@ -385,6 +388,12 @@ function BackgroundSettings() {
           </div>
         </Field>
       )}
+      <Field
+        label="Окно"
+        hint="Материал Mica из Windows 11 за левой панелью: она слегка окрашивается цветом обоев. Список модов остаётся непрозрачным."
+      >
+        <WindowGlassOption wanted={bg.glass} active={glassActive} onChange={(glass) => set({ glass })} />
+      </Field>
     </div>
   );
 }

@@ -1137,6 +1137,7 @@ export const api = !import.meta.env.DEV || isTauri()
       pickArchives: async () =>
         (await tauriOpen({ multiple: true, filters: [{ name: "Архивы модов", extensions: ["zip", "7z", "rar"] }] })) ?? [],
       allowBackground: (path: string) => invoke<void>("allow_background", { path }),
+      setWindowGlass: (enabled: boolean) => invoke<boolean>("set_window_glass", { enabled }),
       pickBackground: async () =>
         (await tauriOpen({ filters: [{ name: "Изображения и GIF", extensions: ["gif", "png", "jpg", "jpeg", "webp"] }] })) ?? null,
       pickFolder: async (defaultPath?: string): Promise<string | null> => {
