@@ -1,11 +1,11 @@
 {
-  "version": "2.7.0",
-  "notes": "• Мастер установки с вопросами, картинками и визуальным редактором\n• Переработанный интерфейс страницы выпуска: сворачиваемые списки изменений, фильтры и поиск по модам и файлам",
-  "pub_date": "2026-12-14T12:33:03Z",
+  "version": "2.8.0",
+  "notes": "• Библиотека сборок: готовые сборки Tessera, списки Wabbajack и коллекции Nexus, а также несколько сборок для одной игры\n• Боковая панель с подробностями выбранного мода, описанием и информацией с Nexus\n• Выбор готовой сборки прямо в мастере первого запуска и переключатель Coop рядом с кнопкой игры",
+  "pub_date": "2026-12-15T18:50:02Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/ItsLyno/Tessera/releases/download/launcher-v2.7.0/Tessera_2.7.0_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUejR0VmZ4WmllZkRpN08wWnRVbGRhVDVUYjdjVFhzWjkxZ3B6YXUvaFNZUmtsTGQvR3ZTRUNzbFJCeW5QMmI2M2VIRnJqTkNOb3piK1R4UkFNWGVITmVLRVVoMFExcUFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjUxNTgyCWZpbGU6VGVzc2VyYV8yLjcuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi43LjAKWG13VFdlclJjZGpnSXltR0pyczdWaHRRZWFqWWZxRFpiYXJuaDlYSWRKNWFIUUxkbXluM1VNc1Rzb1JFQXlDZ1Q1N1JkQitSSXBGeXBGVjlPSzdRRGc9PQo="
+      "url": "https://github.com/ItsLyno/Tessera/releases/download/launcher-v2.8.0/Tessera_2.8.0_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUejR0VmZ4WmllZkVHeGM4Y0hzN3QvbWM5d2R4K0RUcEJNUUZNdzg1UjEwc3h3bHVtcFZabHcxN3o0M2VzSGR0ZGlteXFaTjFMckZYWWdoektOUW9DSzhMd0paVENGclFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzYwNjAyCWZpbGU6VGVzc2VyYV8yLjguMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi44LjAKTmw2a01Jd1FYaVh6elQwZFVKR1RyWitHckw5ZDNFaitKeHNNaldqN09NeXBDOUd4cmRmNk5KQXJ6ZzloSkwrcE5QQk40cXlYNnVBY2dOakg3VnNPQkE9PQo="
     }
   }
 }
