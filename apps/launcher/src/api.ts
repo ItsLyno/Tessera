@@ -482,19 +482,27 @@ export interface Games {
 
 export interface ProfileRow {
   name: string;
-  /** build: the build's list; coop: the author's set; own: a profile of the player's MO2. */
-  kind: "build" | "coop" | "own";
   active: boolean;
 }
 
-export interface InstanceProfiles {
+/** A build is one entry: its profile and Coop are the launcher's, Coop is switched next to Play. */
+export interface BuildInstance {
+  kind: "build";
   name: string;
   dir: string;
-  build: boolean;
   active: boolean;
-  /** Empty for a build not installed yet. */
+  installed: boolean;
+}
+
+export interface OwnInstance {
+  kind: "own";
+  name: string;
+  dir: string;
+  active: boolean;
   profiles: ProfileRow[];
 }
+
+export type InstanceProfiles = BuildInstance | OwnInstance;
 
 export type UpdateEvent =
   | { kind: "step"; index: number; total: number; label: string }

@@ -1,15 +1,16 @@
-import { ChevronDown, Download, FolderCog, FolderSearch, Loader2, Play, Wrench } from "lucide-react";
+import { ChevronDown, Download, FolderCog, FolderSearch, Loader2, Play, Users, Wrench } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Executable } from "../api";
-import { primaryAction, useApp, type PrimaryAction, type Progress } from "../store";
+import { activeInstance, primaryAction, useApp, type PrimaryAction, type Progress } from "../store";
 import { Button } from "./Button";
 
 /** The launcher's one job, reachable from every page: start the game (or get it ready), MO2 and its tools. */
 export function Launch() {
-  const { status, build, progress, settings, run, setPage, openSettings, startUpdate } = useApp();
+  const { status, build, progress, settings, run, setPage, openSettings, startUpdate, switchInstance } = useApp();
   const [launching, setLaunching] = useState(false);
   const action = primaryAction(status, build, !!progress, settings);
   const toolsOff = !status?.mo2Installed || !!progress;
+  const coop = !!activeInstance(settings)?.modpack && !!status?.coopAvailable;
 
   const onPrimary = async () => {
     switch (action) {
@@ -35,6 +36,20 @@ export function Launch() {
         <FolderCog size={16} />
         MO2
       </Button>
+      {coop && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={status.coopActive}
+          disabled={!!progress || status.gameRunning || status.mo2Running}
+          className={status.coopActive ? "text-accent" : ""}
+          title={status.coopActive ? "Coop: только моды автора, как у всех игроков. Нажмите, чтобы вернуть свой список" : "Coop: играть только с модами автора, как у всех игроков"}
+          onClick={() => void switchInstance(() => api.setCoop(!status.coopActive))}
+        >
+          <Users size={16} />
+          Coop
+        </Button>
+      )}
       <Button
         variant="primary"
         size="sm"

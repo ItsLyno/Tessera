@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { InstanceProfiles, ProfileRow } from "./api";
+import type { OwnInstance, ProfileRow } from "./api";
 import { profileActions } from "./profiles";
 
-const own = (name: string, active = false): ProfileRow => ({ name, kind: "own", active });
-const instance = (active: boolean, profiles: ProfileRow[], build = false): InstanceProfiles => ({ name: "MO2", dir: "D:/MO2", build, active, profiles });
+const own = (name: string, active = false): ProfileRow => ({ name, active });
+const instance = (active: boolean, profiles: ProfileRow[]): OwnInstance => ({ kind: "own", name: "MO2", dir: "D:/MO2", active, profiles });
 
 describe("profile actions", () => {
   it("edit the player's profiles of the active instance, deleting only when another is left", () => {
@@ -14,11 +14,8 @@ describe("profile actions", () => {
     expect(profileActions(single, single.profiles[0])).toEqual(["rename", "copy"]);
   });
 
-  it("only open profiles of another instance and the build's", () => {
+  it("only open profiles of another instance", () => {
     const other = instance(false, [own("Default"), own("Test")]);
     expect(profileActions(other, other.profiles[0])).toEqual(["open"]);
-    const build = instance(true, [{ name: "LYNO", kind: "build", active: true }, { name: "Coop", kind: "coop", active: false }], true);
-    expect(profileActions(build, build.profiles[0])).toEqual([]);
-    expect(profileActions(build, build.profiles[1])).toEqual(["open"]);
   });
 });

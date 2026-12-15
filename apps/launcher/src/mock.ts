@@ -65,7 +65,6 @@ import type {
   FileDropHandlers,
   Games,
   InstanceProfiles,
-  ProfileRow,
   ResolveMod,
   FileDownload,
   WebDownloadItem,
@@ -1762,19 +1761,14 @@ export const mock = {
       .filter((i) => i.game === settings.activeGame)
       .map((i) => {
         const here = i.dir === settings.instanceDir;
-        if (i.modpack) {
-          const rows: ProfileRow[] = [{ name: "LYNO", kind: "build", active: here && !status.coopActive }];
-          if (status.coopAvailable) rows.push({ name: "Coop", kind: "coop", active: here && status.coopActive });
-          return { name: i.name, dir: i.dir, build: true, active: here, profiles: rows };
-        }
+        if (i.modpack) return { kind: "build" as const, name: i.name, dir: i.dir, active: here, installed: !here || !!status.installedVersion };
         const own = ownOf(i.dir);
-        return { name: i.name, dir: i.dir, build: false, active: here, profiles: own.list.map((name) => ({ name, kind: "own" as const, active: here && own.selected === name })) };
+        return { kind: "own" as const, name: i.name, dir: i.dir, active: here, profiles: own.list.map((name) => ({ name, active: here && own.selected === name })) };
       }),
   profileSelect: async (dir: string, name: string) => {
     const entry = settings.instances.find((i) => i.dir === dir)!;
     if (dir !== settings.instanceDir) useInstance(entry);
-    if (entry.modpack) status = { ...status, coopActive: name === "Coop" };
-    else ownOf(dir).selected = name;
+    ownOf(dir).selected = name;
   },
   profileCreate: async (name: string, _copyFrom: string | null) => {
     const own = activeOwn();

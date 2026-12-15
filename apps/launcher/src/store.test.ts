@@ -94,7 +94,7 @@ describe("refreshLocalMods", () => {
       coopAvailable: false,
       coopActive: false,
     };
-    const profileTree = [{ name: "LYNO", dir: "/inst", build: true, active: true, profiles: [{ name: "LYNO", kind: "build" as const, active: true }] }];
+    const profileTree = [{ kind: "build" as const, name: "LYNO", dir: "/inst", active: true, installed: true }];
 
     vi.spyOn(api, "getSettings").mockImplementation(async () => structuredClone(settings));
     vi.spyOn(api, "getStatus").mockImplementation(async () => structuredClone(status));

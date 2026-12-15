@@ -46,7 +46,7 @@ describe("launcher navigation", () => {
     expect(rail).toMatch(/aria-label="Моды"[^>]*aria-current="page"/);
     for (const label of ["Каталог Nexus", "Загрузки", "Настройки"]) expect(rail).toContain(`aria-label="${label}"`);
     expect(rail).not.toContain("Выпуск");
-    expect(html).toContain('aria-label="Профиль');
+    expect(html).toContain('aria-label="Сборка: LYNO//HARDWIRED"');
     expect(html).toContain("LYNO");
     expect(html).not.toContain(">Coop<");
     expect(html).not.toContain("Nexus: не выполнен вход");

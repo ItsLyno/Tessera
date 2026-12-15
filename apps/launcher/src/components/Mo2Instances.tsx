@@ -1,7 +1,7 @@
-import { Check, FolderOpen, Plus, Unlink, Users } from "lucide-react";
+import { Check, FolderOpen, Plus, Unlink } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "./Badge";
-import { api, type InstanceProfiles, type ProfileRow } from "../api";
+import { api, type InstanceProfiles, type OwnInstance, type ProfileRow } from "../api";
 import { profileActions, type ProfileAction } from "../profiles";
 import { useApp } from "../store";
 import { Button } from "./Button";
@@ -32,14 +32,14 @@ function InstanceCard({ instance, onEdit }: { instance: InstanceProfiles; onEdit
   const { switchInstance, progress, run } = useApp();
   const [confirm, setConfirm] = useState(false);
   const busy = !!progress;
-  const own = !instance.build && instance.active;
+  const own = instance.kind === "own" && instance.active;
   return (
     <div className={`panel ${instance.active ? "ring-1 ring-accent" : ""}`}>
       <div className="flex items-center gap-3 px-5 pt-4 pb-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-sm font-medium">{instance.name}</span>
-            <Badge variant="secondary">{instance.build ? "сборка" : "свой MO2"}</Badge>
+            <Badge variant="secondary">{instance.kind === "build" ? "сборка" : "свой MO2"}</Badge>
             {instance.active && (
               <span className="flex items-center gap-1 text-[12px] text-accent">
                 <Check size={13} />
@@ -79,33 +79,36 @@ function InstanceCard({ instance, onEdit }: { instance: InstanceProfiles; onEdit
           Лаунчер забудет эту установку. Папка, моды и профили останутся на диске: её можно подключить снова.
         </p>
       )}
-      <ul className="mx-5 divide-y divide-line/60 border-t border-line/60">
-        {instance.profiles.length === 0 && <li className="py-2.5 text-[13px] text-muted">Сборка ещё не установлена</li>}
-        {instance.profiles.map((p) => (
-          <ProfileLine key={p.name} instance={instance} row={p} onEdit={onEdit} />
-        ))}
-      </ul>
+      {instance.kind === "own" && (
+        <ul className="mx-5 divide-y divide-line/60 border-t border-line/60">
+          {instance.profiles.map((p) => (
+            <ProfileLine key={p.name} instance={instance} row={p} onEdit={onEdit} />
+          ))}
+        </ul>
+      )}
       <div className="px-5 py-3">
-        {own ? (
+        {instance.kind === "build" ? (
+          <p className="text-[12px] text-faint">
+            {instance.installed ? "Профили сборки пишет лаунчер, Coop включается у кнопки «Играть»." : "Сборка ещё не установлена."}
+          </p>
+        ) : own ? (
           <Button
             size="sm"
             disabled={busy}
-            onClick={() => onEdit({ kind: "create", from: instance.profiles.find((p) => p.active)?.name ?? "Default" })}
+            onClick={() => onEdit({ kind: "create", from: instance.kind === "own" ? instance.profiles.find((p) => p.active)?.name ?? "Default" : "Default" })}
           >
             <Plus size={14} />
             Новый профиль
           </Button>
         ) : (
-          <p className="text-[12px] text-faint">
-            {instance.build ? "Профили сборки пишет лаунчер." : "Профили меняются у активной установки."}
-          </p>
+          <p className="text-[12px] text-faint">Профили меняются у активной установки.</p>
         )}
       </div>
     </div>
   );
 }
 
-function ProfileLine(props: { instance: InstanceProfiles; row: ProfileRow; onEdit: (e: ProfileEdit) => void }) {
+function ProfileLine(props: { instance: OwnInstance; row: ProfileRow; onEdit: (e: ProfileEdit) => void }) {
   const { switchInstance, progress } = useApp();
   const { instance, row, onEdit } = props;
   const act = (action: ProfileAction) => {
@@ -116,11 +119,7 @@ function ProfileLine(props: { instance: InstanceProfiles; row: ProfileRow; onEdi
   };
   return (
     <li className="flex h-11 items-center gap-2.5 text-[13px]">
-      {row.kind === "coop" ? (
-        <Users size={15} className={row.active ? "text-accent" : "text-faint"} />
-      ) : (
-        <span className={`mx-1 size-2 shrink-0 rounded-full ${row.active ? "bg-accent" : "bg-faint/60"}`} />
-      )}
+      <span className={`mx-1 size-2 shrink-0 rounded-full ${row.active ? "bg-accent" : "bg-faint/60"}`} />
       <span className={`min-w-0 flex-1 truncate ${row.active ? "font-medium" : "text-muted"}`}>{row.name}</span>
       {profileActions(instance, row).map((a) => (
         <Button key={a} size="sm" variant="ghost" disabled={!!progress} onClick={() => act(a)}>

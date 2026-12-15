@@ -2445,26 +2445,21 @@ fn fetch_covers(app: &AppHandle, catalog: &[&'static Game], covers: &Path) {
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct ProfileRow {
     name: String,
-    /// `build`: the build's own list; `coop`: the author's set; `own`: one of the player's MO2.
-    kind: &'static str,
     active: bool,
 }
 
+/// A build is one entry: its profile and Coop are the launcher's (Coop is `set_coop`); a player's MO2 has
+/// whatever profiles it has.
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct InstanceProfiles {
-    name: String,
-    dir: PathBuf,
-    build: bool,
-    active: bool,
-    profiles: Vec<ProfileRow>,
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum InstanceProfiles {
+    Build { name: String, dir: PathBuf, active: bool, installed: bool },
+    Own { name: String, dir: PathBuf, active: bool, profiles: Vec<ProfileRow> },
 }
 
-/// The active game's instances with their MO2 profiles. The build's are its own list and Coop,
-/// which the launcher writes; a player's MO2 has whatever profiles it has.
+/// The active game's instances with the profiles of the player's own MO2.
 #[tauri::command]
 pub async fn profiles(app: AppHandle) -> CmdResult<Vec<InstanceProfiles>> {
     let state = app.state::<AppState>();
@@ -2478,30 +2473,17 @@ pub async fn profiles(app: AppHandle) -> CmdResult<Vec<InstanceProfiles>> {
             .filter(|i| i.game == game.id)
             .map(|i| {
                 let inst = Instance::new(&i.dir);
-                let here = i.dir == settings.instance_dir;
-                let manifest = cache.installed_manifest(&inst);
-                let current = manifest
-                    .as_ref()
-                    .filter(|_| i.modpack.is_some())
-                    .map(|m| if m.has_coop() && coop::is_active(&inst) { COOP_PROFILE.to_owned() } else { m.profile.clone() })
-                    .or_else(|| inst.selected_profile())
-                    .unwrap_or_else(|| DEFAULT_PROFILE.to_owned());
-                let profiles = match manifest.filter(|_| i.modpack.is_some()) {
-                    Some(m) => {
-                        let mut rows = vec![ProfileRow { name: m.profile.clone(), kind: "build", active: here && current == m.profile }];
-                        if m.has_coop() {
-                            rows.push(ProfileRow { name: COOP_PROFILE.into(), kind: "coop", active: here && current == COOP_PROFILE });
-                        }
-                        rows
-                    }
-                    None if i.modpack.is_some() => Vec::new(),
-                    None => lyno_core::profiles::list(&inst)
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(|name| ProfileRow { active: here && name == current, name, kind: "own" })
-                        .collect(),
-                };
-                InstanceProfiles { name: i.name.clone(), dir: i.dir.clone(), build: i.modpack.is_some(), active: here, profiles }
+                let (name, dir, active) = (i.name.clone(), i.dir.clone(), i.dir == settings.instance_dir);
+                if i.modpack.is_some() {
+                    return InstanceProfiles::Build { name, dir, active, installed: cache.installed_manifest(&inst).is_some() };
+                }
+                let current = inst.selected_profile().unwrap_or_else(|| DEFAULT_PROFILE.to_owned());
+                let profiles = lyno_core::profiles::list(&inst)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|name| ProfileRow { active: active && name == current, name })
+                    .collect();
+                InstanceProfiles::Own { name, dir, active, profiles }
             })
             .collect()
     })
@@ -2509,20 +2491,17 @@ pub async fn profiles(app: AppHandle) -> CmdResult<Vec<InstanceProfiles>> {
     .map_err(err)
 }
 
-/// Opens profile `name` of instance `dir`, switching to the instance first.
+/// Opens profile `name` of the player's MO2 at `dir`, switching to the instance first.
 #[tauri::command]
 pub fn profile_select(state: TauriState<'_, AppState>, dir: PathBuf, name: String) -> CmdResult<()> {
     let entry = state.settings.lock().unwrap().instances.iter().find(|i| i.dir == dir).cloned();
     let entry = entry.ok_or("Эта папка MO2 не добавлена в лаунчер")?;
     if state.settings.lock().unwrap().instance_dir != dir {
-        use_instance(&state, entry.clone())?;
+        use_instance(&state, entry)?;
     }
     let inst = Instance::new(&dir);
     if profile(&inst) == name {
         return Ok(());
-    }
-    if entry.modpack.is_some() {
-        return switch_coop(&state, name == COOP_PROFILE);
     }
     own_profiles(&state)?;
     lyno_core::profiles::select(&inst, &name).map_err(err)?;

@@ -1,7 +1,7 @@
 import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, Ellipsis, Plus, Users } from "lucide-react";
+import { ChevronDown, Ellipsis, Layers, Plus } from "lucide-react";
 import { useState } from "react";
-import { api, type InstanceProfiles, type ProfileRow } from "../api";
+import { api, type InstanceProfiles, type OwnInstance, type ProfileRow } from "../api";
 import { profileActions } from "../profiles";
 import { useApp } from "../store";
 import { Badge } from "./Badge";
@@ -15,18 +15,20 @@ export function ProfilePicker({ onSelect }: { onSelect: () => void }) {
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<{ edit: ProfileEdit; instance: string } | null>(null);
   const current = profileTree.find((i) => i.active);
-  const selected = current?.profiles.find((p) => p.active);
-  const label = selected?.name ?? current?.name ?? "Выбрать профиль";
+  const selected = current?.kind === "own" ? current.profiles.find((p) => p.active) : undefined;
+  const label = current?.kind === "build" ? current.name : selected?.name ?? current?.name ?? "Выбрать профиль";
+  const builds = profileTree.filter((i) => i.kind === "build");
+  const owns = profileTree.filter((i) => i.kind === "own");
   const select = async (instance: InstanceProfiles, row?: ProfileRow) => {
     setOpen(false);
-    if (!row?.active) {
+    if (!(row ? row.active : instance.active)) {
       const ok = await switchInstance(() => row ? api.profileSelect(instance.dir, row.name) : api.instanceSelect(instance.dir));
       if (!ok) return;
     }
     onSelect();
     setPage("mods");
   };
-  const change = (instance: InstanceProfiles, edit: ProfileEdit) => {
+  const change = (instance: OwnInstance, edit: ProfileEdit) => {
     setOpen(false);
     setEdit({ instance: instance.name, edit });
   };
@@ -39,28 +41,34 @@ export function ProfilePicker({ onSelect }: { onSelect: () => void }) {
     <>
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger
-          aria-label={`Профиль: ${label}`}
-          title={current ? `${current.name} · ${label}` : label}
+          aria-label={current?.kind === "build" ? `Сборка: ${label}` : `Профиль: ${label}`}
+          title={current && current.name !== label ? `${current.name} · ${label}` : label}
           className="flex h-8 w-full items-center gap-2 rounded-b-lg border-t border-line pr-3 pl-3.5 text-[13px] text-muted hover:bg-raised hover:text-fg"
         >
-          <ProfileMark profile={selected} />
+          {current?.kind === "build" ? <Layers size={15} className="shrink-0 text-accent" /> : <ProfileMark active={!!selected} />}
           <span className="min-w-0 flex-1 truncate text-left">{label}</span>
           <ChevronDown size={14} className="text-faint" />
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Positioner align="start" sideOffset={5} className="z-50">
-            <Popover.Popup aria-label="Профили" className="popover max-h-[min(420px,var(--available-height))] w-(--anchor-width) min-w-64 overflow-y-auto p-1 shadow-xl">
-              {profileTree.map((instance) => (
+            <Popover.Popup aria-label="Сборки и профили" className="popover max-h-[min(420px,var(--available-height))] w-(--anchor-width) min-w-64 overflow-y-auto p-1 shadow-xl">
+              {builds.length > 0 && <div className="px-2 pt-2 pb-1 text-[11px] text-faint">Сборки</div>}
+              {builds.map((build) => (
+                <button key={build.dir} title={build.dir} disabled={!!progress && !build.active} onClick={() => void select(build)}
+                  className={`${rowClass} w-full ${build.active ? "bg-raised text-fg" : ""}`}>
+                  <Layers size={15} className={`shrink-0 ${build.active ? "text-accent" : "text-faint"}`} />
+                  <span className="min-w-0 flex-1 truncate">{build.name}</span>
+                  {!build.installed && <Badge variant="outline" size="sm">не установлена</Badge>}
+                </button>
+              ))}
+              {owns.map((instance) => (
                 <div key={instance.dir}>
                   <div className="truncate px-2 pt-2 pb-1 text-[11px] text-faint" title={instance.dir}>{instance.name}</div>
-                  {!instance.profiles.length && (
-                    <button className={`${rowClass} w-full`} disabled={!!progress} onClick={() => void select(instance)}>Не установлена</button>
-                  )}
                   {instance.profiles.map((row) => (
                     <ProfileOption key={row.name} instance={instance} row={row} disabled={!!progress && !row.active}
                       onSelect={() => void select(instance, row)} onEdit={(edit) => change(instance, edit)} />
                   ))}
-                  {instance.active && !instance.build && (
+                  {instance.active && (
                     <button className={`${rowClass} w-full`} disabled={!!progress}
                       onClick={() => change(instance, { kind: "create", from: selected?.name ?? "Default" })}>
                       <Plus size={15} />Новый профиль
@@ -78,7 +86,7 @@ export function ProfilePicker({ onSelect }: { onSelect: () => void }) {
 }
 
 function ProfileOption({ instance, row, disabled, onSelect, onEdit }: {
-  instance: InstanceProfiles; row: ProfileRow; disabled: boolean; onSelect: () => void; onEdit: (edit: ProfileEdit) => void;
+  instance: OwnInstance; row: ProfileRow; disabled: boolean; onSelect: () => void; onEdit: (edit: ProfileEdit) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const actions = profileActions(instance, row);
@@ -86,11 +94,9 @@ function ProfileOption({ instance, row, disabled, onSelect, onEdit }: {
   return (
     <div onContextMenu={editable ? (e) => { e.preventDefault(); setExpanded(true); } : undefined}>
       <div className="flex items-center">
-        <button disabled={disabled} onClick={onSelect} className={`${rowClass} flex-1 ${row.active ? "bg-raised text-fg" : ""}`}
-          title={row.kind === "coop" ? "Только моды автора, как у всех игроков" : row.name}>
-          <ProfileMark profile={row} />
+        <button disabled={disabled} onClick={onSelect} className={`${rowClass} flex-1 ${row.active ? "bg-raised text-fg" : ""}`} title={row.name}>
+          <ProfileMark active={row.active} />
           <span className="min-w-0 flex-1 truncate">{row.name}</span>
-          {row.kind === "build" && <Badge variant="outline" size="sm">сборка</Badge>}
         </button>
         {editable && (
           <button aria-label={`Действия с профилем ${row.name}`} aria-expanded={expanded} className={rowClass} onClick={() => setExpanded(!expanded)}>
@@ -111,7 +117,6 @@ function ProfileOption({ instance, row, disabled, onSelect, onEdit }: {
   );
 }
 
-function ProfileMark({ profile }: { profile?: ProfileRow }) {
-  if (profile?.kind === "coop") return <Users size={16} className={profile.active ? "text-accent" : "text-faint"} />;
-  return <span className={`mx-1 size-2 shrink-0 rounded-full ${profile?.active ? "bg-accent" : "bg-faint/60"}`} />;
+function ProfileMark({ active }: { active: boolean }) {
+  return <span className={`mx-1 size-2 shrink-0 rounded-full ${active ? "bg-accent" : "bg-faint/60"}`} />;
 }
