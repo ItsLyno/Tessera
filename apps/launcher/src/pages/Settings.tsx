@@ -390,7 +390,7 @@ function BackgroundSettings() {
       )}
       <Field
         label="Окно"
-        hint="Материал Mica из Windows 11 за левой панелью: она слегка окрашивается цветом обоев. Список модов остаётся непрозрачным."
+        hint="Матовое стекло Windows 11 за левой панелью: сквозь неё размыто видно то, что под окном. Список модов остаётся непрозрачным, а когда окно не в фокусе, Windows делает стекло сплошным."
       >
         <WindowGlassOption wanted={bg.glass} active={glassActive} onChange={(glass) => set({ glass })} />
       </Field>

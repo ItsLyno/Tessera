@@ -8,6 +8,7 @@ mod nexus;
 mod requires;
 mod secrets;
 mod settings;
+mod window_glass;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -125,7 +126,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::allow_background,
-            commands::set_window_glass,
+            window_glass::set_window_glass,
             commands::save_settings,
             commands::detect_games,
             commands::games,

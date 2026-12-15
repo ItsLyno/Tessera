@@ -7,7 +7,7 @@ export function WindowGlassOption(props: { wanted: boolean; active: boolean | nu
       <span>
         <span className="block text-fg">Прозрачная боковая панель</span>
         {props.wanted && props.active === false && (
-          <span className="block text-[12px] text-warn">Недоступно: нужна Windows 11. Панель остаётся непрозрачной.</span>
+          <span className="block text-[12px] text-warn">Недоступно: нужна Windows 11 версии 22H2 или новее. Панель остаётся непрозрачной.</span>
         )}
       </span>
     </label>

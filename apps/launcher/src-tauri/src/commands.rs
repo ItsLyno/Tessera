@@ -1987,27 +1987,6 @@ pub fn allow_background(app: AppHandle, path: String) -> CmdResult<()> {
 }
 
 #[tauri::command]
-pub fn set_window_glass(window: tauri::WebviewWindow, enabled: bool) -> bool {
-    #[cfg(windows)]
-    {
-        let result =
-            if enabled { window_vibrancy::apply_mica(&window, Some(true)) } else { window_vibrancy::clear_mica(&window) };
-        match result {
-            Ok(()) => enabled,
-            Err(e) => {
-                log::info!("window glass {}: {e}", if enabled { "unavailable" } else { "not cleared" });
-                false
-            }
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (window, enabled);
-        false
-    }
-}
-
-#[tauri::command]
 pub fn open_folder(app: AppHandle, folder: Folder) -> CmdResult<()> {
     let settings = app.state::<AppState>().settings.lock().unwrap().clone();
     let path = match folder {
