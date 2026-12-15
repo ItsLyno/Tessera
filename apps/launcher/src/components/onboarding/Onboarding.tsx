@@ -18,7 +18,7 @@ import {
 import { animate, AnimatePresence, motion, MotionConfig, useMotionValue, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "../Badge";
-import { api, gameDir, setGameDir } from "../../api";
+import { api, gameDir, setGameDir, type TesseraBuild } from "../../api";
 import Wordmark from "../../assets/tessera-logo.svg?react";
 import { formatBytes } from "../../format";
 import { activeInstance, useApp } from "../../store";
@@ -26,6 +26,7 @@ import { Button } from "../Button";
 import { Checkbox } from "../Checkbox";
 import { GamePicker } from "../GamePicker";
 import { WindowControls } from "../Topbar";
+import { BuildShowcase } from "./BuildShowcase";
 import { cameraAt, focusFor, poseAt, poseOf, stepsFor, type Mode, type Pose, type StepId } from "./flow";
 import { LauncherMock } from "./LauncherMock";
 import { BLUR_SWAP, Dots, ErrorBanner, Scene } from "./parts";
@@ -72,9 +73,11 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
   const [checksLoading, setChecksLoading] = useState(true);
 
   const [mode, setMode] = useState<Mode | null>(null);
-  useEffect(() => {
-    if (!game?.modpack) setMode((m) => (m === "build" ? null : m));
-  }, [game?.modpack]);
+  const [selectedBuild, setSelectedBuild] = useState<TesseraBuild | null>(null);
+  const [library, setLibrary] = useState<{ game: string; builds: TesseraBuild[]; registryUnavailable: boolean } | null>(null);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [defaultBuildDir, setDefaultBuildDir] = useState("");
   const [buildDir, setBuildDir] = useState("");
   const [mo2Dir, setMo2Dir] = useState("");
   const [existingDir, setExistingDir] = useState("");
@@ -84,6 +87,13 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
   const [mo2Waiting, setMo2Waiting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [willInstallBuild, setWillInstallBuild] = useState(false);
+
+  useEffect(() => {
+    setSelectedBuild(null);
+    setLibrary(null);
+    setLibraryError(null);
+    setBuildDir("");
+  }, [activeGame]);
 
   const [nexusMode, setNexusMode] = useState<"pick" | "key" | "sso">("pick");
   const [apiKey, setApiKey] = useState("");
@@ -97,7 +107,8 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
     const after = stepsFor({ mode: kept, modpack: !!game?.modpack, skipTour });
     setMode(kept);
     setWillInstallBuild(false);
-    go(after[after.indexOf("mode") + 1]);
+    const targetStep = after.find((s, i) => i > after.indexOf("mode") && s !== "build");
+    go(targetStep ?? after[after.length - 1]);
   };
   const index = Math.max(0, steps.indexOf(stepId));
   const go = (id: StepId) => {
@@ -113,8 +124,7 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
     Promise.all([api.defaultPaths().catch(() => null), refreshStatus(), refreshBuild(), refreshNexus()]).then(([defPaths]) => {
       if (!alive) return;
       if (defPaths) {
-        const existingBuild = useApp.getState().settings?.instances.find((i) => i.modpack && i.game === activeGame);
-        setBuildDir(existingBuild?.dir ?? defPaths.buildDir);
+        setDefaultBuildDir(defPaths.buildDir);
         setMo2Dir(defPaths.mo2Dir);
       }
       setChecksLoading(false);
@@ -140,14 +150,15 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
   });
 
   const activeDir = mode === "build" ? buildDir : mode === "mo2" ? mo2Dir : mode === "existing" ? existingDir : "";
+  const diskProbeDir = mode === "build" ? buildDir.trim() || defaultBuildDir : activeDir.trim();
   useEffect(() => {
-    if (!activeDir.trim()) {
+    if (!diskProbeDir) {
       setFreeBytes(null);
       return;
     }
     let alive = true;
     const t = setTimeout(() => {
-      void api.diskFree(activeDir.trim()).then((bytes) => {
+      void api.diskFree(diskProbeDir).then((bytes) => {
         if (alive) setFreeBytes(bytes);
       });
     }, 180);
@@ -155,7 +166,63 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
       alive = false;
       clearTimeout(t);
     };
-  }, [activeDir]);
+  }, [diskProbeDir]);
+
+  const pickBuild = useCallback(
+    (picked: TesseraBuild) => {
+      setSelectedBuild(picked);
+      setLocalError(null);
+      const existing = useApp.getState().settings?.instances.find((i) => i.modpack === picked.manifest && i.game === activeGame);
+      setBuildDir(existing?.dir ?? "");
+    },
+    [activeGame],
+  );
+
+  const loadLibrary = useCallback(
+    async (gameId: string) => {
+      setLibraryLoading(true);
+      setLibraryError(null);
+      try {
+        const view = await api.libraryTessera();
+        setLibrary({ game: gameId, builds: view.builds, registryUnavailable: view.registryUnavailable });
+        setSelectedBuild((prev) => {
+          if (prev && view.builds.some((b) => b.manifest === prev.manifest)) return prev;
+          const existing = useApp.getState().settings?.instances.find((i) => i.modpack && i.game === gameId);
+          const initial = (existing && view.builds.find((b) => b.manifest === existing.modpack)) ?? view.builds[0] ?? null;
+          if (initial) {
+            const match = useApp.getState().settings?.instances.find((i) => i.modpack === initial.manifest && i.game === gameId);
+            setBuildDir(match?.dir ?? "");
+          }
+          return initial;
+        });
+      } catch (e) {
+        setLibraryError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setLibraryLoading(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (stepId !== "build" || !activeGame || library?.game === activeGame) return;
+    void loadLibrary(activeGame);
+  }, [stepId, activeGame, library?.game, loadLibrary]);
+
+  const previewLibraryLink = async (input: string) => {
+    const preview = await api.libraryPreview(input);
+    if (activeGame && preview.game !== activeGame) {
+      throw new Error(`«${preview.name}» — сборка для другой игры`);
+    }
+    setLibrary((prev) => {
+      const current = prev && prev.game === activeGame ? prev.builds : [];
+      const builds = current.some((b) => b.manifest === preview.manifest)
+        ? current.map((b) => (b.manifest === preview.manifest ? preview : b))
+        : [preview, ...current];
+      return { game: activeGame ?? "", builds, registryUnavailable: prev?.registryUnavailable ?? false };
+    });
+    pickBuild(preview);
+  };
 
   const pickGameFolder = async () => {
     setLocalError(null);
@@ -167,7 +234,7 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
 
   const pickTargetFolder = async () => {
     setLocalError(null);
-    const picked = await api.pickFolder(activeDir || undefined);
+    const picked = await api.pickFolder(activeDir || (mode === "build" ? defaultBuildDir : "") || undefined);
     if (!picked) return;
     if (mode === "build") setBuildDir(picked);
     else if (mode === "mo2") setMo2Dir(picked);
@@ -176,12 +243,16 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
 
   const confirmSetup = async () => {
     if (!mode) return;
+    if (mode === "build" && !selectedBuild) return;
     setLocalError(null);
     setSetupBusy(true);
     try {
-      if (mode === "build") {
-        const ok = await switchInstance(() => api.instanceAddBuild(buildDir.trim() || null));
+      if (mode === "build" && selectedBuild) {
+        const ok = await switchInstance(() => api.libraryInstall(selectedBuild.manifest, buildDir.trim() || null));
         if (!ok) return setLocalError(useApp.getState().error);
+        if (!selectedBuild.verified && !selectedBuild.own) {
+          await api.libraryAdd(selectedBuild.manifest).catch(() => {});
+        }
         setWillInstallBuild(autoInstallBuild && !useApp.getState().status?.installedVersion);
         next();
       } else if (mode === "mo2") {
@@ -274,7 +345,7 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
         ? `Найдена · патч ${status.gamePatch}`
         : "Найдена"
       : "Не найдена — укажите папку";
-  const needSpace = mode === "build" && build ? Math.max(0, build.downloadSize - build.downloaded) : 0;
+  const needSpace = mode === "build" && selectedBuild && !selectedBuild.installed ? (selectedBuild.size ?? 0) : 0;
   const lowSpace = freeBytes !== null && needSpace > 0 && freeBytes < needSpace;
 
   const nxmRow = nexus?.handler.supported ? (
@@ -337,12 +408,10 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
       cta: { label: "Продолжить", onClick: next },
     },
     mode: {
-      title: mo2Waiting ? "Ставим Mod Organizer 2." : game?.modpack ? "Сборка или свой MO2." : "Откуда возьмём MO2.",
+      title: mo2Waiting ? "Ставим Mod Organizer 2." : "Сборка или свой MO2.",
       text: mo2Waiting
         ? "Скачиваем портативный MO2 с GitHub и настраиваем его на игру."
-        : game?.modpack
-          ? `Готовая сборка ${game.modpack} ставится и обновляется сама. Можно взять чистый Mod Organizer 2 или подключить свой.`
-          : "Лаунчер скачает чистый портативный Mod Organizer 2 или подключит ваш.",
+        : "Готовая сборка ставится и обновляется сама — выберите её в библиотеке. Можно взять чистый Mod Organizer 2 или подключить свой.",
       rows: mo2Waiting ? (
         <OptionRow
           icon={<Loader2 size={16} className="animate-spin text-accent" />}
@@ -353,15 +422,22 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
         />
       ) : (
         <>
-          <div className={`grid gap-2 ${game?.modpack ? "grid-cols-3" : "grid-cols-2"}`}>
-            {game?.modpack && (
-              <ModeTile active={mode === "build"} icon={<Layers size={16} />} title={`Сборка ${game.modpack}`} sub="Рекомендуем" onClick={() => setMode("build")} />
-            )}
+          <div className="grid grid-cols-3 gap-2">
+            <ModeTile
+              active={mode === "build"}
+              icon={<Layers size={16} />}
+              title="Готовая сборка"
+              sub={selectedBuild ? selectedBuild.name : game?.modpack ? "Рекомендуем" : "Из библиотеки"}
+              onClick={() => {
+                setMode("build");
+                go("build");
+              }}
+            />
             <ModeTile active={mode === "mo2"} icon={<Download size={16} />} title="Чистый MO2" sub="Скачать с GitHub" onClick={() => setMode("mo2")} />
             <ModeTile active={mode === "existing"} icon={<FolderInput size={16} />} title="Свой MO2" sub="Уже настроенный" onClick={() => setMode("existing")} />
           </div>
           <AnimatePresence initial={false}>
-            {mode && (
+            {(mode === "mo2" || mode === "existing") && (
               <motion.div
                 key="path"
                 initial={{ opacity: 0, height: 0 }}
@@ -374,11 +450,10 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
                     value={activeDir}
                     spellCheck={false}
                     aria-label="Папка установки"
-                    placeholder={mode === "existing" ? "D:\\Modding\\MO2" : "D:\\Modding\\LYNO-HARDWIRED"}
+                    placeholder="D:\\Modding\\MO2"
                     onChange={(e) => {
                       setLocalError(null);
-                      if (mode === "build") setBuildDir(e.target.value);
-                      else if (mode === "mo2") setMo2Dir(e.target.value);
+                      if (mode === "mo2") setMo2Dir(e.target.value);
                       else setExistingDir(e.target.value);
                     }}
                     className="h-9 min-w-0 flex-1 rounded-control border border-input bg-input/32 px-3 font-mono text-[13px] text-fg outline-none focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
@@ -389,21 +464,14 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
                   </Button>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-4 px-1 text-[12px]">
-                  <span className={`inline-flex items-center gap-1.5 font-mono ${lowSpace ? "text-bad" : "text-muted"}`}>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-muted">
                     {freeBytes !== null && (
                       <>
-                        {lowSpace ? <AlertTriangle size={13} /> : <HardDrive size={13} />}
+                        <HardDrive size={13} />
                         Свободно {formatBytes(freeBytes)}
-                        {needSpace > 0 && ` · нужно ~${formatBytes(needSpace)}`}
                       </>
                     )}
                   </span>
-                  {mode === "build" && (
-                    <label className="flex cursor-pointer items-center gap-2 text-muted hover:text-fg">
-                      <Checkbox checked={autoInstallBuild} onChange={setAutoInstallBuild} />
-                      Сразу начать загрузку
-                    </label>
-                  )}
                 </div>
               </motion.div>
             )}
@@ -422,7 +490,10 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
                 : mode === "existing"
                   ? "Подключить"
                   : "Выберите вариант",
-        onClick: () => void confirmSetup(),
+        onClick: () => {
+          if (mode === "build") go("build");
+          else void confirmSetup();
+        },
         disabled: !mode || setupBusy || mo2Waiting || (mode === "existing" && !existingDir.trim()),
       },
       secondary: mo2Waiting
@@ -430,6 +501,58 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
         : installed
           ? { label: `Оставить как есть: ${installed.name}`, onClick: keepInstalled }
           : undefined,
+    },
+    build: {
+      rows: selectedBuild ? (
+        <div>
+          <div className="flex gap-2">
+            <input
+              value={buildDir}
+              spellCheck={false}
+              aria-label="Папка установки сборки"
+              placeholder="Папка установки (по умолчанию)"
+              onChange={(e) => {
+                setLocalError(null);
+                setBuildDir(e.target.value);
+              }}
+              className="h-9 min-w-0 flex-1 rounded-control border border-input bg-input/32 px-3 font-mono text-[13px] text-fg outline-none focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
+            />
+            <Button size="lg" onClick={() => void pickTargetFolder()}>
+              <FolderOpen size={15} />
+              Обзор…
+            </Button>
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-4 px-1 text-[12px]">
+            <span className={`inline-flex items-center gap-1.5 font-mono ${lowSpace ? "text-bad" : "text-muted"}`}>
+              {freeBytes !== null && (
+                <>
+                  {lowSpace ? <AlertTriangle size={13} /> : <HardDrive size={13} />}
+                  Свободно {formatBytes(freeBytes)}
+                  {needSpace > 0 && ` · нужно ~${formatBytes(needSpace)}`}
+                </>
+              )}
+            </span>
+            {!selectedBuild.installed && (
+              <label className="flex cursor-pointer items-center gap-2 text-muted hover:text-fg">
+                <Checkbox checked={autoInstallBuild} onChange={setAutoInstallBuild} />
+                Сразу начать загрузку
+              </label>
+            )}
+          </div>
+        </div>
+      ) : undefined,
+      cta: {
+        label: setupBusy
+          ? "Применяем…"
+          : selectedBuild
+            ? selectedBuild.installed
+              ? `Открыть ${selectedBuild.name}`
+              : `Выбрать ${selectedBuild.name}`
+            : "Выберите сборку",
+        onClick: () => void confirmSetup(),
+        disabled: !selectedBuild || setupBusy,
+      },
+      secondary: installed ? { label: `Оставить как есть: ${installed.name}`, onClick: keepInstalled } : undefined,
     },
     updates: {
       title: "Обновления — только разница.",
@@ -584,6 +707,9 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
             inert
             className="pointer-events-none absolute top-0 left-0 origin-top-left"
             style={{ x: camera.x, y: camera.y, scale: camera.scale, width: size.w, height: size.h }}
+            initial={false}
+            animate={{ opacity: stepId === "build" ? 0 : 1, filter: stepId === "build" ? "blur(16px)" : "blur(0px)" }}
+            transition={SETTLE}
           >
             <motion.div
               className="h-full w-full overflow-hidden"
@@ -606,6 +732,29 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
             </motion.div>
           </motion.div>
         )}
+
+        <AnimatePresence>
+          {stepId === "build" && !finishing && (
+            <motion.div
+              key="build-showcase"
+              {...BLUR_SWAP}
+              className="absolute inset-x-0 top-12 z-10 overflow-y-auto"
+              style={{ bottom: Math.max(150, panelH - 36) }}
+            >
+              <BuildShowcase
+                gameName={gameName}
+                builds={library && library.game === activeGame ? library.builds : []}
+                loading={libraryLoading}
+                error={libraryError}
+                registryUnavailable={library && library.game === activeGame ? library.registryUnavailable : false}
+                selected={selectedBuild}
+                onSelect={pickBuild}
+                onRetry={() => activeGame && void loadLibrary(activeGame)}
+                onPreviewLink={previewLibraryLink}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {stepId === "done" && !finishing && (
@@ -632,8 +781,8 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
             <Dots count={steps.length} index={index} />
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div key={stepId} {...BLUR_SWAP} className="flex w-full flex-col items-center">
-                <h1 className="mt-5 text-[27px] leading-tight font-semibold tracking-tight">{current.title}</h1>
-                <p className="mt-2 max-w-[540px] text-[14px] leading-relaxed text-muted">{current.text}</p>
+                {current.title && <h1 className="mt-5 text-[27px] leading-tight font-semibold tracking-tight">{current.title}</h1>}
+                {current.text && <p className="mt-2 max-w-[540px] text-[14px] leading-relaxed text-muted">{current.text}</p>}
                 {current.rows && <div className="mt-5 w-full max-w-[520px] space-y-1.5 text-left">{current.rows}</div>}
               </motion.div>
             </AnimatePresence>
@@ -697,8 +846,8 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
 }
 
 interface StepContent {
-  title: string;
-  text: string;
+  title?: string;
+  text?: string;
   rows?: ReactNode;
   cta: { label: string; onClick: () => void; disabled?: boolean };
   secondary?: { label: string; onClick: () => void };

@@ -1,4 +1,4 @@
-export type StepId = "welcome" | "game" | "mode" | "updates" | "own" | "nexus" | "diagnose" | "almost" | "done";
+export type StepId = "welcome" | "game" | "mode" | "build" | "updates" | "own" | "nexus" | "diagnose" | "almost" | "done";
 export type Mode = "build" | "mo2" | "existing";
 
 export interface Rect {
@@ -14,12 +14,13 @@ export interface Camera {
   scale: number;
 }
 
-type Kind = "setup" | "tour" | "build-tour";
+type Kind = "setup" | "build-setup" | "tour" | "build-tour";
 
 const STEPS: [StepId, Kind][] = [
   ["welcome", "setup"],
   ["game", "setup"],
   ["mode", "setup"],
+  ["build", "build-setup"],
   ["updates", "build-tour"],
   ["own", "build-tour"],
   ["nexus", "tour"],
@@ -30,7 +31,11 @@ const STEPS: [StepId, Kind][] = [
 
 export function stepsFor(opts: { mode: Mode | null; modpack: boolean; skipTour: boolean }): StepId[] {
   const build = (opts.mode ?? (opts.modpack ? "build" : null)) === "build";
-  return STEPS.filter(([, kind]) => kind === "setup" || (!opts.skipTour && (kind === "tour" || build))).map(([id]) => id);
+  return STEPS.filter(([, kind]) => {
+    if (kind === "setup") return true;
+    if (kind === "build-setup") return build;
+    return !opts.skipTour && (kind === "tour" || build);
+  }).map(([id]) => id);
 }
 
 export interface Pose {

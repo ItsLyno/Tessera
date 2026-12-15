@@ -24,6 +24,22 @@ describe("stepsFor", () => {
       "welcome",
       "game",
       "mode",
+      "build",
+      "updates",
+      "own",
+      "nexus",
+      "diagnose",
+      "almost",
+      "done",
+    ]);
+  });
+
+  it("includes build selection and tour when build mode is chosen for any game", () => {
+    expect(stepsFor({ mode: "build", modpack: false, skipTour: false })).toEqual([
+      "welcome",
+      "game",
+      "mode",
+      "build",
       "updates",
       "own",
       "nexus",
@@ -43,11 +59,13 @@ describe("stepsFor", () => {
       "almost",
       "done",
     ]);
+    expect(stepsFor({ mode: null, modpack: false, skipTour: false })).not.toContain("build");
     expect(stepsFor({ mode: null, modpack: false, skipTour: false })).not.toContain("updates");
   });
 
   it("keeps only the steps that set something up when the tour is skipped", () => {
-    expect(stepsFor({ mode: "build", modpack: true, skipTour: true })).toEqual(["welcome", "game", "mode", "almost", "done"]);
+    expect(stepsFor({ mode: "build", modpack: true, skipTour: true })).toEqual(["welcome", "game", "mode", "build", "almost", "done"]);
+    expect(stepsFor({ mode: "mo2", modpack: true, skipTour: true })).toEqual(["welcome", "game", "mode", "almost", "done"]);
   });
 });
 

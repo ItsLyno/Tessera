@@ -37,6 +37,7 @@ const TIMELINES: Record<StepId, readonly number[]> = {
   welcome: [60_000],
   game: [1700, 2600],
   mode: [3200, 1400],
+  build: [60_000],
   updates: [1400, 2600, 2600],
   own: [900, 1300, 1600, 2000],
   nexus: [1300, 2300, 1700, 1800],

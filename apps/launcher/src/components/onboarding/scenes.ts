@@ -10,6 +10,7 @@ export function sceneOf(step: StepId): string {
     case "welcome":
     case "game":
     case "mode":
+    case "build":
       return ARRIVAL;
     case "almost":
     case "done":
