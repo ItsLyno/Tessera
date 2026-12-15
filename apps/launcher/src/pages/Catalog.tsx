@@ -40,6 +40,7 @@ import { PageTitle } from "../components/PageTitle";
 import { SegmentedGroup, SegmentedItem } from "../components/SegmentedControl";
 import { Skeleton } from "../components/Skeleton";
 import { Slot } from "../components/Slot";
+import { cachedNexusDetails, loadNexusDetails, setBounded } from "../nexusDetails";
 import {
   activePreset,
   buildInstalledIndex,
@@ -104,17 +105,7 @@ const CATEGORIES: Record<string, string> = {
 const dayFormat = new Intl.DateTimeFormat("ru-RU");
 const day = (iso: string) => (iso ? dayFormat.format(new Date(iso)) : "");
 
-const MAX_DETAILS_CACHE = 50;
 const MAX_TRANSLATION_CACHE = 40;
-
-function setBounded<K, V>(map: Map<K, V>, key: K, value: V, limit: number) {
-  if (map.has(key)) map.delete(key);
-  else if (map.size >= limit) {
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-  map.set(key, value);
-}
 
 interface SavedCatalog {
   game: string;
@@ -128,7 +119,6 @@ interface SavedCatalog {
 }
 
 let savedCatalog: SavedCatalog | null = null;
-const detailsCache = new Map<string, CatalogDetails>();
 const translationCache = new Map<string, string>();
 
 interface CardEntry {
@@ -889,7 +879,7 @@ function ModCard(props: {
     })),
   );
   const cacheKey = `${game}:${entry.modId}`;
-  const [details, setDetails] = useState<CatalogDetails | null>(() => detailsCache.get(cacheKey) ?? null);
+  const [details, setDetails] = useState<CatalogDetails | null>(() => cachedNexusDetails(game, entry.modId));
   const [error, setError] = useState<string | null>(null);
   const [batchBusy, setBatchBusy] = useState(false);
   const [translated, setTranslated] = useState<string | null>(null);
@@ -901,24 +891,11 @@ function ModCard(props: {
 
   const loadDetails = (fresh = false) => {
     setError(null);
-    if (!fresh) {
-      const cached = detailsCache.get(cacheKey);
-      if (cached) {
-        setDetails(cached);
-        return;
-      }
-    }
-    api.nexusCatalogMod(entry.modId).then(
-      (next) => {
-        setBounded(detailsCache, cacheKey, next, MAX_DETAILS_CACHE);
-        setDetails(next);
-      },
-      (e) => setError(String(e)),
-    );
+    loadNexusDetails(game, entry.modId, fresh).then(setDetails, (e) => setError(String(e)));
   };
 
   useEffect(() => {
-    setDetails(detailsCache.get(cacheKey) ?? null);
+    setDetails(cachedNexusDetails(game, entry.modId));
     setTranslated(null);
     setTranslating(false);
     setTranslateFailed(false);

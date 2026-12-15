@@ -50,12 +50,16 @@ export function primaryFile(files: CatalogFile[]): CatalogFile | null {
   return mains.length === 1 ? mains[0] : null;
 }
 
-export function nexusModIdFromUrl(url: string | null): number | null {
+export function nexusModRef(url: string | null): { game: string; modId: number } | null {
   if (!url) return null;
-  const m = /nexusmods\.com\/[^/]+\/mods\/(\d+)/i.exec(url);
+  const m = /nexusmods\.com\/([^/]+)\/mods\/(\d+)/i.exec(url);
   if (!m) return null;
-  const id = Number(m[1]);
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
+  const modId = Number(m[2]);
+  return Number.isSafeInteger(modId) && modId > 0 ? { game: m[1], modId } : null;
+}
+
+export function nexusModIdFromUrl(url: string | null): number | null {
+  return nexusModRef(url)?.modId ?? null;
 }
 
 export type InstalledState = "build" | "installed" | "disabled";
