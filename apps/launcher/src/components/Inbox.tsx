@@ -34,7 +34,7 @@ export function Inbox() {
     };
   }, [open]);
 
-  const isBuild = !!activeInstance(settings)?.build;
+  const isBuild = !!activeInstance(settings)?.modpack;
   const last = build?.lastUpdate;
   const own = isBuild && last && last.ownCopies.length > 0 && !settings?.authorMode && ownSeen !== last.to ? last : null;
   const lowLimits = nexus?.account && nexusLimits &&

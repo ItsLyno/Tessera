@@ -54,7 +54,7 @@ describe("Release", () => {
     state.settings = {
       activeGame: "skyrimse",
       instanceDir: "D:\\MO2",
-      instances: [{ name: "My MO2", dir: "D:\\MO2", game: "skyrimse", build: false }],
+      instances: [{ name: "My MO2", dir: "D:\\MO2", game: "skyrimse", modpack: null }],
       games: ["skyrimse"],
       gameDirs: { skyrimse: "D:\\Games\\Skyrim" },
       authorMode: true,

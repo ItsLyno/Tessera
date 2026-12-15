@@ -102,9 +102,7 @@ pub fn save_settings(state: TauriState<'_, AppState>, mut settings: Settings) ->
         if settings.author_mode && !current.author_mode {
             return Err("Режим автора включается по токену GitHub: «Я автор сборки» внизу настроек".into());
         }
-        settings.author_repos != current.author_repos
-            || settings.manifest_urls != current.manifest_urls
-            || settings.author_mode != current.author_mode
+        settings.author_repos != current.author_repos || settings.author_mode != current.author_mode
     };
     let game = state.game();
     if let Some(dir) = settings.game_dir() {
@@ -2215,7 +2213,7 @@ pub fn instance_add(state: TauriState<'_, AppState>, dir: PathBuf) -> CmdResult<
         return Err(format!("Этот Mod Organizer 2 настроен не на {}", game.name));
     }
     let name = dir.file_name().map_or_else(|| "Mod Organizer 2".into(), |n| n.to_string_lossy().into_owned());
-    use_instance(&state, InstanceEntry { name, dir, game: game.id.clone(), build: false })
+    use_instance(&state, InstanceEntry { name, dir, game: game.id.clone(), modpack: None })
 }
 
 #[tauri::command]
@@ -2274,24 +2272,29 @@ pub fn disk_free(path: PathBuf) -> Option<u64> {
 #[tauri::command]
 pub fn instance_add_build(app: AppHandle, dir: Option<PathBuf>) -> CmdResult<()> {
     let game = app.state::<AppState>().game();
-    let modpack = app.state::<AppState>().settings.lock().unwrap().modpack_name(game).ok_or_else(|| format!("У {} нет сборки, которую ставит лаунчер", game.name))?;
-    add_build_instance(&app, dir, modpack)
+    let modpack = game.modpack.as_ref().ok_or_else(|| format!("У {} нет сборки, которую ставит лаунчер", game.name))?;
+    add_build_instance(&app, dir, modpack.name.clone(), modpack.manifest.clone())
 }
 
-pub(crate) fn add_build_instance(app: &AppHandle, dir: Option<PathBuf>, modpack: String) -> CmdResult<()> {
+/// Selects the instance of the build of `manifest`, creating it at `dir` (or its default place).
+pub(crate) fn add_build_instance(app: &AppHandle, dir: Option<PathBuf>, name: String, manifest: String) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let data_dir = app.path().app_local_data_dir().map_err(err)?;
     let custom = dir.is_some();
     let game = state.game();
-    let target = settings::resolve_install_dir(dir, settings::build_dir(&data_dir, &game.id))?;
-    let known = state.settings.lock().unwrap().build_instance(&game.id).cloned();
-    let new = |dir| InstanceEntry { name: modpack.clone(), dir, game: game.id.clone(), build: true };
+    let settings = state.settings.lock().unwrap().clone();
+    let known = settings.modpack_instance(&game.id, &manifest).cloned();
+    let fallback = known.as_ref().map_or_else(|| settings.new_build_dir(&data_dir, game, &manifest, &name), |e| e.dir.clone());
+    let target = settings::resolve_install_dir(dir, fallback)?;
+    if let Some(other) = settings.instances.iter().find(|i| i.dir == target && i.modpack.as_deref() != Some(manifest.as_str())) {
+        return Err(format!("В этой папке уже «{}»: выберите другую", other.name));
+    }
+    let new = |dir| InstanceEntry { name: name.clone(), dir, game: game.id.clone(), modpack: Some(manifest.clone()) };
     let entry = match known {
         Some(e) if !custom || e.dir == target => e,
         Some(e) if !Instance::new(&e.dir).is_installed() => {
             // Not installed yet: allow changing the build folder before the first download.
-            let mut s = state.settings.lock().unwrap();
-            s.instances.retain(|i| !(i.build && i.game == game.id));
+            state.settings.lock().unwrap().instances.retain(|i| i.dir != e.dir);
             new(target)
         }
         Some(e) => {
@@ -2403,7 +2406,7 @@ pub async fn games(app: AppHandle) -> CmdResult<Games> {
                     store: found.as_ref().map(|f| f.store),
                     dir: set.or(found.map(|f| f.path)),
                     instances: settings.instances.iter().filter(|i| i.game == g.id).count(),
-                    modpack: settings.modpack_name(g),
+                    modpack: g.modpack.as_ref().map(|m| m.name.clone()),
                     repo: settings.author_repo(g),
                     plugin: g.plugin_dir.clone(),
                     requires: g.requires.iter().map(|r| r.name.clone()).collect(),
@@ -2479,11 +2482,11 @@ pub async fn profiles(app: AppHandle) -> CmdResult<Vec<InstanceProfiles>> {
                 let manifest = cache.installed_manifest(&inst);
                 let current = manifest
                     .as_ref()
-                    .filter(|_| i.build)
+                    .filter(|_| i.modpack.is_some())
                     .map(|m| if m.has_coop() && coop::is_active(&inst) { COOP_PROFILE.to_owned() } else { m.profile.clone() })
                     .or_else(|| inst.selected_profile())
                     .unwrap_or_else(|| DEFAULT_PROFILE.to_owned());
-                let profiles = match manifest.filter(|_| i.build) {
+                let profiles = match manifest.filter(|_| i.modpack.is_some()) {
                     Some(m) => {
                         let mut rows = vec![ProfileRow { name: m.profile.clone(), kind: "build", active: here && current == m.profile }];
                         if m.has_coop() {
@@ -2491,14 +2494,14 @@ pub async fn profiles(app: AppHandle) -> CmdResult<Vec<InstanceProfiles>> {
                         }
                         rows
                     }
-                    None if i.build => Vec::new(),
+                    None if i.modpack.is_some() => Vec::new(),
                     None => lyno_core::profiles::list(&inst)
                         .unwrap_or_default()
                         .into_iter()
                         .map(|name| ProfileRow { active: here && name == current, name, kind: "own" })
                         .collect(),
                 };
-                InstanceProfiles { name: i.name.clone(), dir: i.dir.clone(), build: i.build, active: here, profiles }
+                InstanceProfiles { name: i.name.clone(), dir: i.dir.clone(), build: i.modpack.is_some(), active: here, profiles }
             })
             .collect()
     })
@@ -2518,7 +2521,7 @@ pub fn profile_select(state: TauriState<'_, AppState>, dir: PathBuf, name: Strin
     if profile(&inst) == name {
         return Ok(());
     }
-    if entry.build {
+    if entry.modpack.is_some() {
         return switch_coop(&state, name == COOP_PROFILE);
     }
     own_profiles(&state)?;
@@ -2666,7 +2669,7 @@ pub fn start_mo2_setup(app: AppHandle, dir: Option<PathBuf>) -> CmdResult<()> {
         let state = app.state::<AppState>();
         *state.update.lock().unwrap() = None;
         let finished = match result {
-            Ok(()) => match use_instance(&state, InstanceEntry { name, dir, game: game.id.clone(), build: false }) {
+            Ok(()) => match use_instance(&state, InstanceEntry { name, dir, game: game.id.clone(), modpack: None }) {
                 Ok(()) => crate::requires::finished(required, "Mod Organizer 2 установлен. "),
                 Err(e) => Finished { ok: false, error: Some(e) },
             },

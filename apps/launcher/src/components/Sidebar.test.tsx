@@ -104,7 +104,7 @@ describe("launcher navigation", () => {
       ...state.settings!,
       authorMode: true,
       instanceDir: "D:\\Modding\\MO2",
-      instances: [{ name: "My MO2", dir: "D:\\Modding\\MO2", game: "cyberpunk2077", build: false }],
+      instances: [{ name: "My MO2", dir: "D:\\Modding\\MO2", game: "cyberpunk2077", modpack: null }],
     };
     state.status = { installedVersion: null };
     state.page = "release";

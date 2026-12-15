@@ -151,7 +151,7 @@ function BuildDialog({ build, onClose, onChanged }: { build: TesseraBuild; onClo
     }
   };
 
-  const install = () =>
+  const select = (install: boolean) =>
     act(async () => {
       const ok = await switchInstance(() => api.libraryInstall(build.manifest));
       if (!ok) {
@@ -162,7 +162,7 @@ function BuildDialog({ build, onClose, onChanged }: { build: TesseraBuild; onClo
       if (!listed) await api.libraryAdd(build.manifest);
       onClose();
       setPage("mods");
-      void startUpdate();
+      if (install) void startUpdate();
     });
 
   return (
@@ -201,14 +201,11 @@ function BuildDialog({ build, onClose, onChanged }: { build: TesseraBuild; onClo
         {error && <div className="text-[13px] text-bad">{error}</div>}
         <div className="flex flex-wrap items-center gap-2">
           {build.installed ? (
-            <Button variant="primary" onClick={() => {
-              onClose();
-              setPage("mods");
-            }}>
+            <Button variant="primary" disabled={busy} onClick={() => void select(false)}>
               Открыть
             </Button>
           ) : (
-            <Button variant="primary" disabled={busy} onClick={() => void install()}>
+            <Button variant="primary" disabled={busy} onClick={() => void select(true)}>
               Установить
             </Button>
           )}

@@ -88,7 +88,7 @@ function BuildUpdate() {
       window.removeEventListener("keydown", esc);
     };
   }, [open]);
-  if (!activeInstance(settings)?.build || !b?.online || b.upToDate || settings?.authorMode || progress) return null;
+  if (!activeInstance(settings)?.modpack || !b?.online || b.upToDate || settings?.authorMode || progress) return null;
   const changes = upcoming(b.changelog, b.installedVersion);
   const action = isRepairOnly(b) ? "Восстановить" : b.installedVersion ? "Обновить" : "Установить";
   const label = isRepairOnly(b) ? "Восстановить сборку" : b.installedVersion ? `Сборка ${b.latestVersion}` : "Установить сборку";

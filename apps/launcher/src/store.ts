@@ -608,7 +608,7 @@ export const useApp = create<AppStore>((set, get) => ({
   checkUpdates: async () => {
     if (get().updatesChecking) return;
     set({ updatesChecking: true });
-    await Promise.all([activeInstance(get().settings)?.build ? get().refreshBuild() : null, get().checkLauncherUpdate(), get().refreshRequires()]);
+    await Promise.all([activeInstance(get().settings)?.modpack ? get().refreshBuild() : null, get().checkLauncherUpdate(), get().refreshRequires()]);
     const at = Date.now();
     set({ updatesChecking: false, lastCheck: at });
     try {
@@ -662,7 +662,7 @@ export const useApp = create<AppStore>((set, get) => ({
     ]);
     if (buildRes.ok) {
       set((s) => ({
-        build: buildRes.build ?? (activeInstance(s.settings)?.build ? s.build : null),
+        build: buildRes.build ?? (activeInstance(s.settings)?.modpack ? s.build : null),
         buildError: buildRes.build ? null : s.buildError,
         userMods,
         overwrite,
@@ -771,8 +771,8 @@ export function primaryAction(status: Status | null, build: BuildInfo | null, up
   if (updating || status.updating) return "updating";
   if (status.gameRunning) return "running";
   const instance = activeInstance(settings);
-  if (!instance || (!instance.build && !status.mo2Installed)) return "setup";
-  if (instance.build && (!status.installedVersion || !status.mo2Installed)) return build ? "install" : "loading";
+  if (!instance || (!instance.modpack && !status.mo2Installed)) return "setup";
+  if (instance.modpack && (!status.installedVersion || !status.mo2Installed)) return build ? "install" : "loading";
   if (!status.gameFound) return "game";
   return "play";
 }

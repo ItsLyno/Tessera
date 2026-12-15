@@ -51,9 +51,10 @@ Game (plugin)       cyberpunk2077, witcher3, ...
    refuses a manifest of another game, `build` a `previous` of another game; REDmod and patch names (`game_exe`)
    only for Cyberpunk. The launcher refuses a channel manifest of another game.
 7. **Plugin management in the UI, a modpack per game.** *Done*: `[modpack]` of `game.toml` names the game's channel
-   (LYNO//HARDWIRED is Cyberpunk's), `Settings::manifest_urls` overrides it per game (older `manifestUrl` becomes
-   Cyberpunk's); one build instance per game (`Settings::build_instance`, by default `games/<id>/modpack`, Cyberpunk's
-   stays at `instance`). Settings → Игры lists games (the player adds the ones the sidebar shows, `Settings::games`) and broken plugins, adds a plugin from its folder
+   (LYNO//HARDWIRED is Cyberpunk's), each build instance names the manifest it follows
+   (`InstanceEntry::modpack`; older settings' `build` flag and `manifestUrls`/`manifestUrl` become it), several per
+   game: the game's own by default at `games/<id>/modpack` (Cyberpunk's stays at `instance`), library builds at
+   `games/<id>/builds/<name>` (`Settings::new_build_dir`). Settings → Игры lists games (the player adds the ones the sidebar shows, `Settings::games`) and broken plugins, adds a plugin from its folder
    (`games::install_plugin`: a copy into `plugins/<id>`), deletes one, restarts the launcher to load the change.
    Per game too: the author's repository (`Settings::author_repo`: the one the modpack's manifest is in, or
    `author_repos`), the saves folder (`[detect] saves`), covers (built-ins: Steam's library capsules). Log diagnostics

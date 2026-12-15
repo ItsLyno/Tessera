@@ -291,13 +291,13 @@ mod tests {
         let store = Store::new(root.join("backups/cyberpunk2077"));
         let game = lyno_core::games::cyberpunk();
         let cancel = AtomicBool::new(false);
-        let mut settings = Settings::load_or_default(&root.join("missing.json"), &root);
+        let mut settings = Settings::load_or_default(&root.join("missing.json"), &root, |_| None);
         settings.instance_dir = inst_dir.clone();
         settings.instances = vec![InstanceEntry {
             name: "LYNO//HARDWIRED".into(),
             dir: inst_dir.clone(),
             game: "cyberpunk2077".into(),
-            build: true,
+            modpack: game.modpack.as_ref().map(|m| m.manifest.clone()),
         }];
         settings.backup.insert(
             "cyberpunk2077".into(),

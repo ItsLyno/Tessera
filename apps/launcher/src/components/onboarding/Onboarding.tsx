@@ -93,7 +93,7 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
   const installed = activeInstance(settings);
   const keepInstalled = () => {
     if (!installed) return;
-    const kept: Mode = installed.build ? "build" : "existing";
+    const kept: Mode = installed.modpack ? "build" : "existing";
     const after = stepsFor({ mode: kept, modpack: !!game?.modpack, skipTour });
     setMode(kept);
     setWillInstallBuild(false);
@@ -113,7 +113,7 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
     Promise.all([api.defaultPaths().catch(() => null), refreshStatus(), refreshBuild(), refreshNexus()]).then(([defPaths]) => {
       if (!alive) return;
       if (defPaths) {
-        const existingBuild = useApp.getState().settings?.instances.find((i) => i.build && i.game === activeGame);
+        const existingBuild = useApp.getState().settings?.instances.find((i) => i.modpack && i.game === activeGame);
         setBuildDir(existingBuild?.dir ?? defPaths.buildDir);
         setMo2Dir(defPaths.mo2Dir);
       }

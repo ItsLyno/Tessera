@@ -47,7 +47,7 @@ export function Settings() {
   const editable = (s: SettingsT | null) =>
     s && { ...s, activeGame: null, instanceDir: null, instances: null, updateCheckHours: null, beta: null, autoInstall: null, backup: null };
   const dirty = JSON.stringify(editable(draft)) !== JSON.stringify(editable(settings));
-  const isBuild = !!activeInstance(settings)?.build;
+  const isBuild = !!activeInstance(settings)?.modpack;
   const currentAutoInstall = settings ? autoInstallMode(settings) : "off";
   const changeAutoInstall = (mode: AutoInstallMode) =>
     run(async () => {
@@ -218,7 +218,7 @@ export function Settings() {
         </div>
         <Mo2Instances />
         <div className="panel">
-          <InstanceSetup modpack={settings?.instances.some((i) => i.build && i.game === game?.id) ? null : game?.modpack} />
+          <InstanceSetup modpack={settings?.instances.some((i) => i.modpack && i.game === game?.id) ? null : game?.modpack} />
         </div>
       </section>
         </>
@@ -411,7 +411,7 @@ function Updates() {
     if (!requires) void refreshRequires();
   }, [requires, refreshRequires]);
   if (!settings) return null;
-  const isBuild = !!activeInstance(settings)?.build;
+  const isBuild = !!activeInstance(settings)?.modpack;
   const busy = !!progress || !!status?.updating;
   // Applied at once, like the author mode switch: a timer setting has nothing to review before saving.
   const setHours = (hours: number) => void saveSettings({ ...settings, updateCheckHours: hours });

@@ -426,7 +426,7 @@ export function Backups() {
   if (!settings) return null;
   const game = games?.games.find((g) => g.id === settings.activeGame);
   const inst = activeInstance(settings);
-  const hasBuild = !!inst?.build && !!status?.installedVersion;
+  const hasBuild = !!inst?.modpack && !!status?.installedVersion;
   const cfg = backupSettings(settings);
   const locked = !!progress || !!status?.updating || !!status?.gameRunning || !!status?.mo2Running;
   const lockReason = progress || status?.updating

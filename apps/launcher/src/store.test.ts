@@ -9,7 +9,7 @@ describe("refreshLocalMods", () => {
       settings: {
         activeGame: "cyberpunk2077",
         instanceDir: "/inst",
-        instances: [{ name: "LYNO", dir: "/inst", game: "cyberpunk2077", build: true }],
+        instances: [{ name: "LYNO", dir: "/inst", game: "cyberpunk2077", modpack: "https://raw.githubusercontent.com/ItsLyno/Tessera/main/build/manifest.json" }],
         authorMode: false,
       } as never,
       build: null,
@@ -138,7 +138,7 @@ describe("refreshLocalMods", () => {
     vi.spyOn(api, "getSettings").mockResolvedValue({
       activeGame: "cyberpunk2077",
       instanceDir: "/inst",
-      instances: [{ name: "LYNO", dir: "/inst", game: "cyberpunk2077", build: true }],
+      instances: [{ name: "LYNO", dir: "/inst", game: "cyberpunk2077", modpack: "https://raw.githubusercontent.com/ItsLyno/Tessera/main/build/manifest.json" }],
       authorMode: false,
     } as never);
     vi.spyOn(api, "profiles").mockResolvedValue([]);

@@ -36,7 +36,7 @@ const state = vi.hoisted(() => {
     settings: {
       activeGame: "cyberpunk2077",
       instanceDir: "/inst",
-      instances: [{ name: "LYNO", dir: "/inst", game: "cyberpunk2077", build: true }],
+      instances: [{ name: "LYNO", dir: "/inst", game: "cyberpunk2077", modpack: "https://raw.githubusercontent.com/ItsLyno/Tessera/main/build/manifest.json" }],
       authorMode: false,
     },
     build: {

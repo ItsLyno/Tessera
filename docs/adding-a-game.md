@@ -106,4 +106,4 @@ write it as an extension keyed by the id, with its tests, and say so in [Multi-g
 
 Once the game works, `lyno-pack build ... --game <id> --name "<modpack name>"` builds from a MO2 instance of it.
 Release steps are in [release-process](release-process.md); the player's launcher follows the channel from
-`[modpack] manifest` (or `Settings::manifest_urls`).
+`[modpack] manifest`; other builds of the game come from the launcher's builds library.

@@ -57,9 +57,7 @@ fn row(state: &AppState, build: TesseraBuild) -> TesseraRow {
     let settings = state.settings.lock().unwrap();
     let game = state.game();
     let own = settings.library_urls.contains(&build.manifest);
-    let installed = build.game == game.id
-        && settings.manifest_url(game).as_deref() == Some(build.manifest.as_str())
-        && settings.build_instance(&game.id).is_some_and(|e| Instance::new(&e.dir).is_installed());
+    let installed = settings.modpack_instance(&game.id, &build.manifest).is_some_and(|e| Instance::new(&e.dir).is_installed());
     TesseraRow { build, own, installed }
 }
 
@@ -127,22 +125,8 @@ pub async fn library_install(app: AppHandle, manifest: String, dir: Option<PathB
     if build.game != game.id {
         return Err(format!("«{}» — сборка для другой игры: выберите её игру и установите оттуда", build.card.name));
     }
-    {
-        let settings = state.settings.lock().unwrap();
-        let other = settings.manifest_url(game).as_deref() != Some(url.as_str());
-        if let Some(entry) = settings.build_instance(&game.id).filter(|e| other && Instance::new(&e.dir).is_installed()) {
-            return Err(format!("У {} уже установлена сборка «{}»: пока у игры может быть только одна сборка", game.name, entry.name));
-        }
-    }
-    crate::commands::add_build_instance(&app, dir, build.card.name.clone())?;
-    let mut settings = state.settings.lock().unwrap();
-    if let Some(entry) = settings.instances.iter_mut().find(|i| i.build && i.game == game.id) {
-        entry.name = build.card.name;
-    }
-    settings.use_modpack(game, &url);
-    settings.save(&state.settings_path).map_err(err)?;
-    *state.manifest.lock().unwrap() = None;
-    log::info!("library build {url} is the modpack of {}", game.id);
+    crate::commands::add_build_instance(&app, dir, build.card.name, url.clone())?;
+    log::info!("library build {url} of {}", game.id);
     Ok(())
 }
 

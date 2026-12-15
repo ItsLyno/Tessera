@@ -11,8 +11,8 @@ export interface InstanceEntry {
   dir: string;
   /** Id of the game its MO2 manages. */
   game: string;
-  /** Installed and updated from the build's manifest; otherwise the player's own MO2. */
-  build: boolean;
+  /** The release manifest of the build installed and updated here; null: the player's own MO2. */
+  modpack: string | null;
 }
 
 export type AutoInstallMode = "off" | "newOnly" | "replaceUpdates";
@@ -41,7 +41,6 @@ export interface Settings {
   games: string[];
   /** Each game's folder, by id. */
   gameDirs: Record<string, string>;
-  manifestUrls?: Record<string, string>;
   /** The author releases from this instance: updates and repairs are off. */
   authorMode: boolean;
   /** GitHub repository the author publishes to, owner/name. */

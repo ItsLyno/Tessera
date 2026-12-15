@@ -6,8 +6,9 @@ repo; `build/manifest.json` on `main` points at the current version. The launche
 installs and updates the build, sets the game path, starts the game through MO2.
 
 The build is optional: the launcher is an MO2 front end first. It knows several portable
-instances (`Settings::instances`); only one flagged `build` is installed and updated from the
-manifest. The others are the player's own MO2 — downloaded by the launcher
+instances (`Settings::instances`); those with a `modpack` (a release manifest URL) are builds, installed and
+updated from it, several per game (the game's own `[modpack]`, others from the builds library, each in its folder,
+`Settings::new_build_dir`); the channel is the active instance's. The others are the player's own MO2 — downloaded by the launcher
 (`mo2::latest_release` + `mo2::create_portable`) or an existing one added by path — and the
 build never goes over them. Without the build installed (`install::has_build`) the whole mod
 list is the player's: no `LYNO USER MODS` section.

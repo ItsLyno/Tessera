@@ -159,14 +159,14 @@ function bulk(): ModRow[] {
 }
 
 const BUILD_DIR = "C:\\Users\\V\\AppData\\Local\\dev.lyno.hardwired\\instance";
+const LYNO_MANIFEST = "https://raw.githubusercontent.com/ItsLyno/Tessera/main/build/manifest.json";
 
 let settings: Settings = {
   activeGame: "cyberpunk2077",
   instanceDir: BUILD_DIR,
-  instances: [{ name: "LYNO//HARDWIRED", dir: BUILD_DIR, game: "cyberpunk2077", build: true }],
+  instances: [{ name: "LYNO//HARDWIRED", dir: BUILD_DIR, game: "cyberpunk2077", modpack: LYNO_MANIFEST }],
   games: ["cyberpunk2077", "stardewvalley"],
   gameDirs: { cyberpunk2077: "D:\\SteamLibrary\\steamapps\\common\\Cyberpunk 2077" },
-  manifestUrls: {},
   authorMode: false,
   authorRepos: {},
   authorOutDir: null,
@@ -769,7 +769,7 @@ const tesseraBuild = (name: string, i: number, extra: Partial<TesseraBuild>): Te
 });
 
 const mockTessera: TesseraBuild[] = [
-  tesseraBuild("LYNO//HARDWIRED", 0, { author: "ItsLyno", summary: "Night City, переписанный под живую игру", installed: true }),
+  tesseraBuild("LYNO//HARDWIRED", 0, { author: "ItsLyno", summary: "Night City, переписанный под живую игру", installed: true, id: LYNO_MANIFEST, manifest: LYNO_MANIFEST }),
   tesseraBuild("Chrome Nights", 1, { author: "Vex", summary: "Сборка про ночной город и машины" }),
   tesseraBuild("Edge Lite", 2, { author: "nomad", summary: "Лёгкая сборка для слабых ПК", verified: false }),
 ].map((b) => ({ ...b, id: b.manifest }));
@@ -921,7 +921,7 @@ function useInstance(entry: InstanceEntry) {
   const instances = settings.instances.some((i) => i.dir === entry.dir) ? settings.instances : [...settings.instances, entry];
   const games = settings.games.includes(entry.game) ? settings.games : [...settings.games, entry.game];
   settings = { ...settings, activeGame: entry.game, instanceDir: entry.dir, instances, games };
-  status = { ...status, mo2Installed: true, installedVersion: entry.build ? build.installedVersion : null };
+  status = { ...status, mo2Installed: true, installedVersion: entry.modpack ? build.installedVersion : null };
   ownProfiles[entry.dir] ??= { list: ["Default"], selected: "Default" };
 }
 
@@ -947,7 +947,7 @@ function ownOf(dir: string) {
 }
 
 function activeOwn() {
-  if (settings.instances.find((i) => i.dir === settings.instanceDir)?.build) throw new Error("Профили сборки пишет лаунчер: создавайте свои в своём Mod Organizer 2");
+  if (settings.instances.find((i) => i.dir === settings.instanceDir)?.modpack) throw new Error("Профили сборки пишет лаунчер: создавайте свои в своём Mod Organizer 2");
   return ownOf(settings.instanceDir);
 }
 
@@ -969,10 +969,10 @@ export const mock = {
   getStatus: async () => status,
   fetchBuild: async () => {
     await delay(200);
-    return settings.instances.find((i) => i.dir === settings.instanceDir)?.build ? build : null;
+    return settings.instances.find((i) => i.dir === settings.instanceDir)?.modpack ? build : null;
   },
   localBuild: async () => {
-    return settings.instances.find((i) => i.dir === settings.instanceDir)?.build ? build : null;
+    return settings.instances.find((i) => i.dir === settings.instanceDir)?.modpack ? build : null;
   },
   applyInstallWizard: async (answers: Answers) => {
     await delay(300);
@@ -1502,10 +1502,14 @@ export const mock = {
   libraryRemove: async (manifest: string) => {
     libraryUrls = libraryUrls.filter((u) => u !== manifest);
   },
-  libraryInstall: async (manifest: string, _dir?: string | null) => {
+  libraryInstall: async (manifest: string, dir?: string | null) => {
     await delay(300);
     const found = mockTessera.find((b) => b.manifest === manifest);
-    if (found && !found.installed) throw new Error(`У Cyberpunk 2077 уже установлена сборка «LYNO//HARDWIRED»: пока у игры может быть только одна сборка`);
+    if (!found) throw new Error("Не удалось прочитать сборку: 404");
+    const known = settings.instances.find((i) => i.modpack === manifest);
+    const slug = found.name.toLowerCase().replace(/\W+/g, "-");
+    useInstance(known ?? { name: found.name, dir: dir?.trim() || `C:\\Users\\V\\AppData\\Local\\dev.lyno.hardwired\\games\\cyberpunk2077\\builds\\${slug}`, game: "cyberpunk2077", modpack: manifest });
+    found.installed = true;
   },
   libraryTakeLink: async (): Promise<string | null> => null,
   onLibraryLink: async (_handler: () => void) => () => {},
@@ -1741,7 +1745,7 @@ export const mock = {
     const dir = GAMES.find((g) => g.id === id)!.dir;
     const games = settings.games.includes(id) ? settings.games : [...settings.games, id];
     settings = { ...settings, activeGame: id, games, instanceDir: first?.dir ?? "", gameDirs: dir ? { ...settings.gameDirs, [id]: dir } : settings.gameDirs };
-    status = { ...status, mo2Installed: !!first, installedVersion: first?.build ? build.installedVersion : null, gameDir: gameDir(settings), gameFound: !!dir };
+    status = { ...status, mo2Installed: !!first, installedVersion: first?.modpack ? build.installedVersion : null, gameDir: gameDir(settings), gameFound: !!dir };
   },
   gameRemove: async (id: string) => {
     const games = settings.games.filter((g) => g !== id);
@@ -1758,7 +1762,7 @@ export const mock = {
       .filter((i) => i.game === settings.activeGame)
       .map((i) => {
         const here = i.dir === settings.instanceDir;
-        if (i.build) {
+        if (i.modpack) {
           const rows: ProfileRow[] = [{ name: "LYNO", kind: "build", active: here && !status.coopActive }];
           if (status.coopAvailable) rows.push({ name: "Coop", kind: "coop", active: here && status.coopActive });
           return { name: i.name, dir: i.dir, build: true, active: here, profiles: rows };
@@ -1769,7 +1773,7 @@ export const mock = {
   profileSelect: async (dir: string, name: string) => {
     const entry = settings.instances.find((i) => i.dir === dir)!;
     if (dir !== settings.instanceDir) useInstance(entry);
-    if (entry.build) status = { ...status, coopActive: name === "Coop" };
+    if (entry.modpack) status = { ...status, coopActive: name === "Coop" };
     else ownOf(dir).selected = name;
   },
   profileCreate: async (name: string, _copyFrom: string | null) => {
@@ -1793,7 +1797,7 @@ export const mock = {
   setCoop: async (active: boolean) => {
     status = { ...status, coopActive: active };
   },
-  instanceAdd: async (dir: string) => useInstance({ name: dir.split("\\").pop() ?? dir, dir, game: settings.activeGame, build: false }),
+  instanceAdd: async (dir: string) => useInstance({ name: dir.split("\\").pop() ?? dir, dir, game: settings.activeGame, modpack: null }),
   instanceRemove: async (dir: string) => {
     const instances = settings.instances.filter((i) => i.dir !== dir);
     settings = { ...settings, instances };
@@ -1805,7 +1809,7 @@ export const mock = {
       status = { ...status, mo2Installed: false, installedVersion: null };
     }
   },
-  instanceAddBuild: async (dir?: string | null) => useInstance({ name: "LYNO//HARDWIRED", dir: dir?.trim() || BUILD_DIR, game: "cyberpunk2077", build: true }),
+  instanceAddBuild: async (dir?: string | null) => useInstance({ name: "LYNO//HARDWIRED", dir: dir?.trim() || BUILD_DIR, game: "cyberpunk2077", modpack: LYNO_MANIFEST }),
   startMo2Setup: async (dir?: string | null) => {
     const target = dir?.trim() || "C:\\Users\\V\\AppData\\Local\\dev.lyno.hardwired\\mo2";
     const name = dir?.trim() ? (target.split(/[\\/]/).pop() ?? "Mod Organizer 2") : "Mod Organizer 2";
@@ -1815,13 +1819,13 @@ export const mock = {
     progress?.({ kind: "step", index: 2, total: 2, label: "Распаковка Mod Organizer 2" });
     progress?.({ kind: "bytes", done: 36 * MB, total: 36 * MB });
     await delay(400);
-    useInstance({ name, dir: target, game: settings.activeGame, build: false });
+    useInstance({ name, dir: target, game: settings.activeGame, modpack: null });
     if (settings.activeGame === "stardewvalley") mockSmapi = "4.5.2";
     finished?.({ ok: true, error: null });
   },
   requires: async (): Promise<RequireInfo[]> => {
     await delay(200);
-    const own = settings.instances.find((i) => i.dir === settings.instanceDir && !i.build);
+    const own = settings.instances.find((i) => i.dir === settings.instanceDir && !i.modpack);
     if (!own || settings.activeGame !== "stardewvalley") return [];
     return [{ name: "SMAPI", github: "Pathoschild/SMAPI", installed: mockSmapi, latest: "4.5.2", manual: false }];
   },

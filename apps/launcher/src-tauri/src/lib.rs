@@ -95,8 +95,9 @@ pub fn run() {
             let config_dir = app.path().app_config_dir()?;
             let data_dir = app.path().app_local_data_dir()?;
             let settings_path = config_dir.join("settings.json");
-            let mut settings = settings::Settings::load_or_default(&settings_path, &data_dir);
             let games = Catalog::load(&data_dir.join("plugins"));
+            let built_in = |id: &str| games.get(id)?.modpack.as_ref().map(|m| m.manifest.clone());
+            let mut settings = settings::Settings::load_or_default(&settings_path, &data_dir, built_in);
             for e in &games.errors {
                 log::error!("game plugin {}: {}", e.dir.display(), e.message);
             }

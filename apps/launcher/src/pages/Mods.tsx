@@ -486,7 +486,7 @@ export function Mods() {
     [run, switchable, refreshLocalMods, refreshStatus],
   );
 
-  const isBuild = !!activeInstance(settings)?.build;
+  const isBuild = !!activeInstance(settings)?.modpack;
   const dropping = dragActive || fileOver;
   const expand = dropping && !dragMove;
   const q = query.trim().toLowerCase();
@@ -1320,7 +1320,7 @@ function ModMenu(props: {
         ]
       : t.kind === "overwrite"
         ? [
-            ...(!author && activeInstance(settings)?.build
+            ...(!author && activeInstance(settings)?.modpack
               ? [
                   {
                     label: "Настройки и переопределения",
@@ -1393,7 +1393,7 @@ function ModMenu(props: {
               title: !own ? "Мод сборки можно только выключить" : props.locked ? props.lockReason : undefined,
               onClick: dialog("rename"),
             },
-            ...(author && t.installed && (t.id || !activeInstance(settings)?.build)
+            ...(author && t.installed && (t.id || !activeInstance(settings)?.modpack)
               ? [{ label: "Метаданные и зависимости", icon: Pencil, disabled: props.locked, title: lock, onClick: dialog("metadata") }]
               : []),
             ...(spec?.requires ?? []).map((id) => {
