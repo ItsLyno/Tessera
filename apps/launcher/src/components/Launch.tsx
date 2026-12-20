@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Executable } from "../api";
 import { activeInstance, primaryAction, useApp, type PrimaryAction, type Progress } from "../store";
 import { Button } from "./Button";
+import { GameRunning } from "./GameRunning";
 
 /** The launcher's one job, reachable from every page: start the game (or get it ready), MO2 and its tools. */
 export function Launch() {
@@ -50,15 +51,24 @@ export function Launch() {
           Coop
         </Button>
       )}
-      <Button
-        variant="primary"
-        size="sm"
-        className="ml-1 min-w-28"
-        disabled={!["play", "install", "game"].includes(action) || launching}
-        onClick={onPrimary}
-      >
-        {primaryLabel(action, launching, progress)}
-      </Button>
+      {launching ? (
+        <Button variant="primary" size="sm" className="ml-1 min-w-28" disabled>
+          <Loader2 size={16} className="animate-spin" />
+          Запуск…
+        </Button>
+      ) : action === "running" ? (
+        <GameRunning />
+      ) : (
+        <Button
+          variant="primary"
+          size="sm"
+          className="ml-1 min-w-28"
+          disabled={!["play", "install", "game"].includes(action)}
+          onClick={onPrimary}
+        >
+          {primaryLabel(action, progress)}
+        </Button>
+      )}
     </div>
   );
 }
@@ -114,8 +124,7 @@ function ToolsMenu({ disabled }: { disabled: boolean }) {
   );
 }
 
-function primaryLabel(action: PrimaryAction, launching: boolean, progress: Progress | null): ReactNode {
-  if (launching) return <><Loader2 size={16} className="animate-spin" />Запуск…</>;
+function primaryLabel(action: Exclude<PrimaryAction, "running">, progress: Progress | null): ReactNode {
   switch (action) {
     case "loading":
       return <Loader2 size={16} className="animate-spin" />;
@@ -123,8 +132,6 @@ function primaryLabel(action: PrimaryAction, launching: boolean, progress: Progr
       const b = progress?.bytes;
       return <><Loader2 size={16} className="animate-spin" />{b && b.total > 0 ? `${Math.floor((b.done / b.total) * 100)}%` : "Обновление…"}</>;
     }
-    case "running":
-      return "Игра запущена";
     case "game":
       return <><FolderSearch size={16} />Указать игру</>;
     case "install":

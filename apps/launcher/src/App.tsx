@@ -4,7 +4,6 @@ import { useAccentTheme } from "./accent";
 import { api } from "./api";
 import { BackgroundLayer } from "./background";
 import { DragGhost } from "./components/DragGhost";
-import { GameRunning } from "./components/GameRunning";
 import { InstallDialog } from "./components/InstallDialog";
 import { Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
@@ -218,7 +217,6 @@ export default function App() {
           {wizardOpen && <InstallWizard />}
         </Suspense>
         <InstallDialog />
-        <GameRunning />
         <DragGhost />
       </div>
     </Toaster>

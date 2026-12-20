@@ -1,4 +1,4 @@
-import { FolderSearch, TriangleAlert } from "lucide-react";
+import { FolderSearch, Lock, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { GameMismatch } from "../api";
 import { useApp } from "../store";
@@ -14,6 +14,9 @@ export function Notices() {
   return (
     <div className="space-y-2 empty:hidden [&:not(:empty)]:mt-4">
       {progress && <UpdateProgress progress={progress} />}
+      {status?.gameRunning && (
+        <Alert variant="default" icon={Lock} title="Игра запущена — список модов только для чтения" />
+      )}
       {status && !status.gameFound && (
         <Alert
           variant="error"
