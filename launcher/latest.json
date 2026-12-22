@@ -1,11 +1,11 @@
 {
-  "version": "2.8.0",
-  "notes": "• Библиотека сборок: готовые сборки Tessera, списки Wabbajack и коллекции Nexus, а также несколько сборок для одной игры\n• Боковая панель с подробностями выбранного мода, описанием и информацией с Nexus\n• Выбор готовой сборки прямо в мастере первого запуска и переключатель Coop рядом с кнопкой игры",
-  "pub_date": "2026-12-15T18:50:02Z",
+  "version": "2.9.0",
+  "notes": "• Tessera теперь в бете\n• Отмена и повтор изменений в списке модов, удаление нескольких модов сразу\n• Описания и обложки модов с Nexus, новые горячие клавиши на странице модов\n• Все уведомления собраны в одном месте\n• Переключатели модов стали зелёными",
+  "pub_date": "2026-12-22T11:36:29Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/ItsLyno/Tessera/releases/download/launcher-v2.8.0/Tessera_2.8.0_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUejR0VmZ4WmllZkVHeGM4Y0hzN3QvbWM5d2R4K0RUcEJNUUZNdzg1UjEwc3h3bHVtcFZabHcxN3o0M2VzSGR0ZGlteXFaTjFMckZYWWdoektOUW9DSzhMd0paVENGclFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzYwNjAyCWZpbGU6VGVzc2VyYV8yLjguMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi44LjAKTmw2a01Jd1FYaVh6elQwZFVKR1RyWitHckw5ZDNFaitKeHNNaldqN09NeXBDOUd4cmRmNk5KQXJ6ZzloSkwrcE5QQk40cXlYNnVBY2dOakg3VnNPQkE9PQo="
+      "url": "https://github.com/ItsLyno/Tessera/releases/download/launcher-v2.9.0/Tessera_2.9.0_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUejR0VmZ4WmllZkhmZzQyZ2Rya2FHdVViOFlJeHIzalFDajcwbHgwbGlucWxidlF3TnpHQ3pmc21ISTVCbS9jSUZRMXVXWTNPUUZORkhVY0dSUFlXZ1A1MGpoemFPRndVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTM5Mzg5CWZpbGU6VGVzc2VyYV8yLjkuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi45LjAKZ2lDTjV3ejRGMG5WejkyanJVeHJjdXg1OURnWEllOUhwWlJUWEFpVExjNS9ibVFIWFJLYkZUbmRoWk00ZjFzYWY3S3YvN3VYclF3cU5vU1Q3WDVnQVE9PQo="
     }
   }
 }
