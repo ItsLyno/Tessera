@@ -52,6 +52,12 @@ describe("launcher navigation", () => {
     expect(html).not.toContain("Nexus: не выполнен вход");
   });
 
+  it("marks the launcher as beta even with the panel closed", () => {
+    vi.stubGlobal("localStorage", { getItem: (key: string) => key === "lyno.sidebarCollapsed" ? "1" : null });
+    const html = renderToStaticMarkup(<Sidebar />);
+    expect(html).toMatch(/title="Tessera в бете: возможны ошибки"[^>]*>beta</);
+  });
+
   it("keeps the rail available with the panel closed", () => {
     vi.stubGlobal("localStorage", { getItem: (key: string) => key === "lyno.sidebarCollapsed" ? "1" : null });
     state.page = "catalog";

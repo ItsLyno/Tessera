@@ -476,6 +476,7 @@ function Updates() {
         <VersionRow
           icon={<AppWindow size={17} />}
           title="Лаунчер"
+          hint="бета-версия"
           current={version}
           next={launcherUpdate?.version}
           state={launcherUpdate ? { tone: "accent", text: "Доступна" } : { tone: "ok", text: "Последняя версия" }}

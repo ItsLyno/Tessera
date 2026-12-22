@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import SymbolMark from "../assets/tessera-symbol.svg?react";
 import { activeInstance, isJobActive, useApp, type Page } from "../store";
 import { Badge } from "./Badge";
+import { BetaBadge } from "./BetaBadge";
 import { GamePicker } from "./GamePicker";
 import { ProfilePicker } from "./ProfilePicker";
 import { Downloads } from "./SidebarStatus";
@@ -64,8 +65,9 @@ export function Sidebar() {
   return (
     <aside style={{ width: collapsed ? 52 : width }} className="relative z-30 flex shrink-0 bg-bg glass:bg-glass">
       <nav aria-label="Разделы" className="flex w-[52px] shrink-0 flex-col items-center gap-1 border-r border-line pb-2">
-        <div data-tauri-drag-region className="mb-1 flex h-12 w-full items-center justify-center">
+        <div data-tauri-drag-region className="mb-1 flex h-12 w-full flex-col items-center justify-center gap-1">
           <SymbolMark role="img" aria-label="Tessera" className="pointer-events-none w-6 text-accent" />
+          <BetaBadge title="Tessera в бете: возможны ошибки" />
         </div>
         <RailButton label="Моды" icon={Layers} active={page === "mods" && !downloads} onClick={() => navigate("mods")} />
         <RailButton label="Каталог Nexus" icon={LayoutGrid} active={page === "catalog" && !downloads} onClick={() => navigate("catalog")} />

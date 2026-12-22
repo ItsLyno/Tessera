@@ -374,7 +374,7 @@ function Tour({ canClose, onFinish, onClose }: OnboardingProps) {
   const content: Record<StepId, StepContent> = {
     welcome: {
       title: "Добро пожаловать в Tessera.",
-      text: `Лаунчер над Mod Organizer 2 для ${gameName}: сборка модов, ваши моды и Nexus в одном окне. Вот короткий тур.`,
+      text: `Лаунчер над Mod Organizer 2 для ${gameName}: сборка модов, ваши моды и Nexus в одном окне. Пока это бета: возможны ошибки. Вот короткий тур.`,
       cta: { label: "Начать тур", onClick: next },
       secondary: {
         label: "Пропустить тур",

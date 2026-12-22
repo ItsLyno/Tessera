@@ -7,6 +7,8 @@
 **Лаунчер модов на базе Mod Organizer 2.**
 Ставит и обновляет модпаки, держит ваши моды отдельно от сборки и запускает игру в один клик.
 
+> **Бета-версия.** Возможны ошибки и изменения в интерфейсе. Нашли проблему — [напишите об этом](https://github.com/ItsLyno/Tessera/issues).
+
 [![Последняя версия](https://img.shields.io/github/v/release/ItsLyno/Tessera?filter=launcher-v*&label=%D0%BB%D0%B0%D1%83%D0%BD%D1%87%D0%B5%D1%80&color=f5e100&labelColor=111)](https://github.com/ItsLyno/Tessera/releases?q=launcher-v&expanded=true)
 ![Windows](https://img.shields.io/badge/Windows-x64-111?logo=windows&logoColor=white)
 [![CI](https://github.com/ItsLyno/Tessera/actions/workflows/ci.yml/badge.svg)](https://github.com/ItsLyno/Tessera/actions/workflows/ci.yml)
