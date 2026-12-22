@@ -1,7 +1,7 @@
 //! Author builds a release, a user installs it over HTTP, the author
 //! changes one mod, the user updates and downloads only that mod.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -96,16 +96,21 @@ fn serve(dir: PathBuf) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>
             let mut request = String::new();
             reader.read_line(&mut request).unwrap();
             let mut start = 0usize;
+            let mut body_len = 0u64;
             loop {
                 let mut line = String::new();
                 reader.read_line(&mut line).unwrap();
                 if line == "\r\n" || line.is_empty() {
                     break;
                 }
+                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    body_len = v.trim().parse().unwrap();
+                }
                 if let Some(v) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
                     start = v.trim().trim_end_matches('-').parse().unwrap();
                 }
             }
+            std::io::copy(&mut (&mut reader).take(body_len), &mut std::io::sink()).unwrap();
             let name = request.split_whitespace().nth(1).unwrap().trim_start_matches('/').to_owned();
             log2.lock().unwrap().push(if start > 0 { format!("{name}@{start}") } else { name.clone() });
             match std::fs::read(dir.join(&name)) {

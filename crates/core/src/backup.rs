@@ -473,7 +473,7 @@ fn list_summaries(store: &Store) -> Result<Vec<BackupSummary>> {
             }
         }
     }
-    out.sort_by(|a, b| b.id.cmp(&a.id));
+    out.sort_by_key(|a| std::cmp::Reverse(a.id));
     Ok(out)
 }
 
@@ -700,7 +700,7 @@ fn prune_empty_dirs(root: &Path, prefix: &str, keep_dirs: &HashSet<String>) {
             Some((e.into_path(), format!("{prefix}/{slash}")))
         })
         .collect();
-    dirs.sort_by(|a, b| b.1.len().cmp(&a.1.len()));
+    dirs.sort_by_key(|a| std::cmp::Reverse(a.1.len()));
     for (abs, rel) in dirs {
         if keep_dirs.contains(&rel) {
             continue;
