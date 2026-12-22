@@ -585,8 +585,8 @@ function ModRow({ row, n, tone }: { row: Row; n: number; tone?: keyof typeof TON
             <Lock size={14} />
           </span>
         ) : (
-          <span className={`mr-1 inline-flex h-[18px] w-8 items-center rounded-full p-[2px] ${off ? "bg-input" : "bg-fg"}`}>
-            <span className={`block size-3.5 rounded-full shadow-sm ${off ? "bg-muted" : "translate-x-3.5 bg-bg"}`} />
+          <span className={`mr-1 inline-flex h-[18px] w-8 items-center rounded-full p-[2px] ${off ? "bg-input" : "bg-emerald-500"}`}>
+            <span className={`block size-3.5 rounded-full shadow-sm ${off ? "bg-muted" : "translate-x-3.5 bg-white"}`} />
           </span>
         )}
         <span className="w-7" />

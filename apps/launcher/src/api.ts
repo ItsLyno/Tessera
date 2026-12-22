@@ -1,5 +1,5 @@
 import { getVersion } from "@tauri-apps/api/app";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as tauriOpen } from "@tauri-apps/plugin-dialog";
@@ -211,6 +211,16 @@ export interface HistoryRow {
   diff: { switched: number; off: number; gone: number; moved: boolean };
   /** Why it can't come back. */
   blocked: string | null;
+}
+
+export interface UndoStatus {
+  undo: string | null;
+  redo: string | null;
+}
+
+export interface UndoResult {
+  label: string | null;
+  status: UndoStatus;
 }
 
 export type BisectCheck = "full" | "control" | "split" | "verify";
@@ -669,6 +679,12 @@ export interface CatalogMod {
   filesUrl: string;
 }
 
+export interface ModCard {
+  modId: number;
+  summary: string | null;
+  cover: string | null;
+}
+
 export interface CatalogPage {
   game: string;
   total: number;
@@ -1050,6 +1066,12 @@ export interface ModSwitch {
   enabled: boolean;
 }
 
+export interface DeleteItem {
+  id: string | null;
+  folder: string;
+  label?: string;
+}
+
 export const api = !import.meta.env.DEV || isTauri()
   ? {
       getSettings: () => invoke<Settings>("get_settings"),
@@ -1089,7 +1111,7 @@ export const api = !import.meta.env.DEV || isTauri()
       cancelVerify: () => invoke<void>("cancel_verify"),
       startRepair: (ids: string[], base: boolean, resetSettings: boolean) =>
         invoke<void>("start_repair", { ids, base, resetSettings }),
-      setModEnabled: (id: string, enabled: boolean) => invoke<void>("set_mod_enabled", { id, enabled }),
+      setModEnabled: (id: string, enabled: boolean) => invoke<boolean>("set_mod_enabled", { id, enabled }),
       removeBuildMod: (id: string) => invoke<void>("remove_build_mod", { id }),
       /** The next update installs it again. */
       restoreBuildMod: (id: string) => invoke<void>("restore_build_mod", { id }),
@@ -1150,6 +1172,9 @@ export const api = !import.meta.env.DEV || isTauri()
       modlistHistory: () => invoke<HistoryRow[]>("modlist_history"),
       /** Order and on/off of the snapshot back into the profile's list; needs MO2 closed. */
       modlistRestore: (id: number) => invoke<void>("modlist_restore", { id }),
+      modlistUndo: () => invoke<UndoResult>("modlist_undo"),
+      modlistRedo: () => invoke<UndoResult>("modlist_redo"),
+      modlistUndoStatus: () => invoke<UndoStatus>("modlist_undo_status"),
       backupList: () => invoke<BackupList>("backup_list"),
       backupCreate: (name: string | null, scope: BackupScope) => invoke<void>("backup_create", { name, scope }),
       backupRestore: (id: number, backupBefore: boolean) => invoke<void>("backup_restore", { id, backupBefore }),
@@ -1194,6 +1219,14 @@ export const api = !import.meta.env.DEV || isTauri()
       nexusCatalog: (query: CatalogQuery) => invoke<CatalogPage>("nexus_catalog", { query }),
       nexusCatalogFacets: (adult: boolean) => invoke<CatalogFacets>("nexus_catalog_facets", { adult }),
       nexusCatalogMod: (modId: number) => invoke<CatalogDetails>("nexus_catalog_mod", { modId }),
+      nexusModCards: async (game: string, modIds: number[]): Promise<ModCard[]> => {
+        const cards = await invoke<{ modId: number; summary: string | null; coverTag: string | null }[]>("nexus_mod_cards", { game, modIds });
+        return cards.map(({ modId, summary, coverTag }) => ({
+          modId,
+          summary,
+          cover: coverTag && `${convertFileSrc(`${game}.${modId}`, "modcover")}?v=${coverTag}`,
+        }));
+      },
       libraryCollections: (query: CollectionQuery) => invoke<LibraryPage>("library_collections", { query }),
       libraryWabbajack: (refresh: boolean) => invoke<LibraryBuild[]>("library_wabbajack", { refresh }),
       libraryTessera: () => invoke<TesseraView>("library_tessera"),
@@ -1235,10 +1268,11 @@ export const api = !import.meta.env.DEV || isTauri()
       installSetRoot: (id: number, root: string) => invoke<void>("install_set_root", { id, root }),
       userMods: () => invoke<UserRow[]>("user_mods"),
       setUserModEnabled: (folder: string, enabled: boolean) => invoke<void>("set_user_mod_enabled", { folder, enabled }),
-      setModsEnabled: (changes: ModSwitch[]) => invoke<void>("set_mods_enabled", { changes }),
+      setModsEnabled: (changes: ModSwitch[]) => invoke<boolean>("set_mods_enabled", { changes }),
       openUserModFolder: (folder: string) => invoke<void>("open_user_mod_folder", { folder }),
       /** The player's own mod, or any in author mode. */
       deleteMod: (folder: string) => invoke<void>("delete_mod", { folder }),
+      deleteMods: (items: DeleteItem[]) => invoke<void>("delete_mods", { items }),
       /** A separator takes its new title. */
       renameMod: (folder: string, name: string) => invoke<void>("rename_mod", { folder, name }),
       /** Within the player's section; `after`: the entry it was dropped below, null for the end. */
@@ -1260,7 +1294,7 @@ export const api = !import.meta.env.DEV || isTauri()
       reinstallMod: (folder: string) => invoke<number>("reinstall_mod", { folder }),
       instanceSelect: (dir: string) => invoke<void>("instance_select", { dir }),
       /** The build's own profile or Coop (the author's mod set, made from the manifest). MO2 and the game closed. */
-      setCoop: (active: boolean) => invoke<void>("set_coop", { active }),
+      setCoop: (active: boolean) => invoke<boolean>("set_coop", { active }),
       /** The player's portable MO2 for the active game. */
       instanceAdd: (dir: string) => invoke<void>("instance_add", { dir }),
       instanceRemove: (dir: string) => invoke<void>("instance_remove", { dir }),

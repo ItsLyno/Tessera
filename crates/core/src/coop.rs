@@ -3,7 +3,7 @@
 //! makes them equal: before every Coop start the profile's list is written from the manifest, and
 //! what the player has installed or switched on themselves stays off in it.
 
-use crate::manifest::{Manifest, COOP_PROFILE};
+use crate::manifest::{Manifest, ModSpec, COOP_PROFILE};
 use crate::modlist::ModList;
 use crate::mo2::Instance;
 use crate::plan::coop_modlist;
@@ -38,6 +38,10 @@ pub fn set_active(inst: &Instance, active: bool) -> Result<()> {
 /// Makes the Coop profile if it isn't there and writes its mod list. The other profile files
 /// (`settings.ini`, `plugins.txt`, …) are copied from the build's profile once: MO2 keeps
 /// writing them, and the player's saves and graphics settings are not copied (`is_private_profile_file`).
+pub fn missing<'a>(manifest: &'a Manifest, state: &State) -> Vec<&'a ModSpec> {
+    manifest.mod_specs().filter(|m| m.coop == Some(true) && !state.mods.contains_key(&m.id)).collect()
+}
+
 pub fn prepare(inst: &Instance, manifest: &Manifest, state: &State) -> Result<()> {
     if !manifest.has_coop() {
         return Err(Error::Manifest("В этой сборке нет набора модов для Coop".into()));

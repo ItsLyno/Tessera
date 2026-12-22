@@ -112,7 +112,7 @@ pub fn tessera_card(manifest_url: &str, m: &Manifest) -> LibraryBuild {
         version: Some(m.build_version.clone()),
         game_version: Some(m.game_version.clone()).filter(|v| !v.is_empty()),
         mods: Some(m.mod_specs().count() as u64),
-        size: Some(m.packages().map(|p| p.download_size()).sum()),
+        size: Some(default_download_size(m)),
         adult: false,
         endorsements: None,
         downloads: None,
@@ -120,6 +120,15 @@ pub fn tessera_card(manifest_url: &str, m: &Manifest) -> LibraryBuild {
         url: repo.map_or_else(|| manifest_url.to_owned(), |(owner, name)| format!("https://github.com/{owner}/{name}")),
         tags: Vec::new(),
     }
+}
+
+pub fn default_download_size(m: &Manifest) -> u64 {
+    let mut state = crate::state::State::default();
+    let mut list = crate::modlist::ModList::default();
+    if m.setup.is_some() {
+        let _ = crate::wizard::apply(m, &mut state, &mut list, &crate::wizard::Answers::default());
+    }
+    crate::plan::plan(m, &state, &list).download_size
 }
 
 fn github_repo(manifest_url: &str) -> Option<(String, String)> {

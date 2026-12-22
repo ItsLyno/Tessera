@@ -1203,7 +1203,7 @@ pub fn move_overwrite_to_mod(inst: &Instance, rules: &Rules, folder: &str) -> Re
     }
     let mut moved = 0;
     for f in tree::list_files(&dir)? {
-        if rules.is_generated(&f.path) {
+        if rules.is_unshipped(&f.path) {
             continue;
         }
         let from = tree::from_slash(&dir, &f.path);

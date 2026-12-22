@@ -18,7 +18,7 @@ pub const USER_SEPARATOR: &str = "LYNO USER MODS";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum Action {
-    /// Download and unpack the base package (MO2 + instance config).
+    Mo2,
     Base,
     /// Download and install a mod that isn't present.
     Install { id: String },
@@ -52,13 +52,20 @@ pub fn plan(manifest: &Manifest, state: &State, current: &ModList) -> UpdatePlan
     let mut actions = Vec::new();
     let mut download_size = 0;
 
+    if let Some(mo2) = &manifest.mo2 {
+        if state.mo2_version.as_deref() != Some(manifest.mo2_version.as_str()) || state.mo2_damaged {
+            actions.push(Action::Mo2);
+            download_size += mo2.size;
+        }
+    }
+
     if state.base_hash.as_deref() != Some(manifest.base.hash.as_str()) || state.base_damaged {
         actions.push(Action::Base);
         download_size += manifest.base.download_size();
     }
 
     let enabled = enabled_ids(manifest, state, current);
-    for spec in manifest.mod_specs().filter(|m| !is_removed(m, state) || enabled.contains(m.id.as_str())) {
+    for spec in manifest.mod_specs().filter(|m| is_wanted(m, state, &enabled)) {
         if let Some(a) = action_for(spec, state) {
             if matches!(a, Action::Install { .. } | Action::Update { .. } | Action::Repair { .. }) {
                 download_size += spec.package.download_size();
@@ -99,10 +106,28 @@ pub fn fomod_choice<'a>(spec: &'a ModSpec, state: &'a State) -> Option<&'a str> 
     state.fomod.get(&spec.id).or(fomod.default.as_ref()).map(String::as_str)
 }
 
-/// The player removed this optional build mod: no update brings it back. One
-/// the author has made core since comes back: the build needs it.
 pub fn is_removed(spec: &ModSpec, state: &State) -> bool {
     spec.optional && state.removed.contains(&spec.id)
+}
+
+pub fn is_wanted(spec: &ModSpec, state: &State, enabled: &HashSet<&str>) -> bool {
+    !spec.optional
+        || enabled.contains(spec.id.as_str())
+        || (state.want_coop && spec.coop == Some(true))
+        || (!is_removed(spec, state) && state.mods.contains_key(&spec.id))
+}
+
+pub fn request_enable(manifest: &Manifest, state: &mut State, id: &str) -> Result<()> {
+    let spec = manifest
+        .mod_specs()
+        .find(|m| m.id == id)
+        .ok_or_else(|| Error::Manifest(format!("mod {id:?} is not in the manifest")))?;
+    if !spec.optional {
+        return Err(Error::Manifest(format!("mod {id:?} is not optional")));
+    }
+    state.removed.remove(id);
+    state.picked.insert(id.to_owned());
+    Ok(())
 }
 
 /// Whether a build mod ends up enabled. An installed optional mod keeps its
@@ -258,7 +283,7 @@ pub fn target_modlist(manifest: &Manifest, state: &State, current: &ModList) -> 
         head_by_name.entry(e.name.as_str()).or_insert(e);
     }
     let own_version = |m: &ModSpec| {
-        (is_removed(m, state) && !enabled.contains(m.id.as_str()))
+        (!is_wanted(m, state, &enabled))
             .then(|| head_by_name.get(m.name.as_str()).copied())
             .flatten()
     };
@@ -268,7 +293,7 @@ pub fn target_modlist(manifest: &Manifest, state: &State, current: &ModList) -> 
     for e in &manifest.mods {
         entries.extend(match e {
             ModEntry::Separator { title, .. } => Some(Entry::separator(title)),
-            ModEntry::Mod(m) if is_removed(m, state) && !enabled.contains(m.id.as_str()) => own_version(m).cloned(),
+            ModEntry::Mod(m) if !is_wanted(m, state, &enabled) => own_version(m).cloned(),
             ModEntry::Mod(m) if enabled.contains(m.id.as_str()) => Some(Entry::enabled(&m.name)),
             ModEntry::Mod(m) => Some(Entry::disabled(&m.name)),
         });
@@ -358,6 +383,9 @@ mod tests {
     fn state(base: Option<&str>, mods: &[(&str, &str, &str)]) -> State {
         State {
             build_version: None,
+            mo2_version: None,
+            mo2_files: vec![],
+            mo2_damaged: false,
             base_hash: base.map(Into::into),
             base_files: vec![],
             base_damaged: false,
@@ -367,6 +395,7 @@ mod tests {
             answers: Default::default(),
             fomod: Default::default(),
             separators: Default::default(),
+            want_coop: false,
             mods: mods
                 .iter()
                 .map(|(id, folder, hash)| (id.to_string(), InstalledMod { folder: folder.to_string(), hash: hash.to_string(), damaged: false, reset_settings: false, fomod: None }))
@@ -670,5 +699,58 @@ mod tests {
         for e in &samples {
             assert_eq!(ownership.is_players(e), is_players(&m, &st, e), "{}", e.name);
         }
+    }
+
+    #[test]
+    fn external_mo2_plans_mo2_action_before_base() {
+        let mut m = manifest(vec![ModEntry::Mod(spec("cet", "h1"))]);
+        m.mo2 = Some(crate::manifest::Mo2Spec { url: "https://example.invalid/mo2.7z".into(), size: 80 });
+        let p = plan(&m, &State::default(), &ModList::default());
+        assert_eq!(p.actions, [Action::Mo2, Action::Base, Action::Install { id: "cet".into() }]);
+        assert_eq!(p.download_size, 90);
+
+        let mut st = state(Some("base"), &[("cet", "cet folder", "h1")]);
+        st.mo2_version = Some("2.5.2".into());
+        let list = ModList { entries: vec![Entry::enabled("cet folder")] };
+        assert!(plan(&m, &st, &list).is_up_to_date());
+
+        st.mo2_damaged = true;
+        assert_eq!(plan(&m, &st, &list).actions, [Action::Mo2]);
+    }
+
+    #[test]
+    fn disabled_optional_mods_are_skipped_until_picked_required_or_wanted_for_coop() {
+        let mut coop_mod = optional("nightcoop", "nc", false);
+        coop_mod.coop = Some(true);
+        let mut dep = optional("dep", "d", false);
+        dep.coop = Some(false);
+        let mut opt_on_demand = optional("extra", "e", false);
+        opt_on_demand.requires = vec!["dep".into()];
+        let m = manifest(vec![
+            ModEntry::Mod(spec("cet", "c")),
+            ModEntry::Mod(dep),
+            ModEntry::Mod(opt_on_demand),
+            ModEntry::Mod(coop_mod),
+        ]);
+
+        let p = plan(&m, &State::default(), &ModList::default());
+        assert_eq!(p.actions, [Action::Base, Action::Install { id: "cet".into() }]);
+        assert_eq!(p.modlist.entries, [Entry::enabled("cet folder")]);
+
+        let mut st = state(Some("base"), &[("cet", "cet folder", "c")]);
+        let list = ModList { entries: vec![Entry::enabled("cet folder")] };
+        assert!(plan(&m, &st, &list).is_up_to_date());
+
+        request_enable(&m, &mut st, "extra").unwrap();
+        let p = plan(&m, &st, &list);
+        assert_eq!(p.actions, [Action::Install { id: "dep".into() }, Action::Install { id: "extra".into() }]);
+        assert_eq!(p.modlist.get("dep folder").unwrap().state, EntryState::Enabled);
+        assert_eq!(p.modlist.get("extra folder").unwrap().state, EntryState::Enabled);
+
+        let mut coop_st = state(Some("base"), &[("cet", "cet folder", "c")]);
+        coop_st.want_coop = true;
+        let p = plan(&m, &coop_st, &list);
+        assert_eq!(p.actions, [Action::Install { id: "nightcoop".into() }]);
+        assert_eq!(p.modlist.get("nightcoop folder").unwrap().state, EntryState::Disabled);
     }
 }

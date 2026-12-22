@@ -24,6 +24,7 @@ use lyno_core::download::Downloader;
 use lyno_core::fomod::{Evaluated, Outline, Selection};
 use lyno_core::games::{Catalog, Game};
 use lyno_core::meta::ModMeta;
+use lyno_core::mod_cards::{image_mime, ModCard};
 use lyno_core::mo2::Instance;
 use lyno_core::mod_install::{self, BuildMod, Context, Download, DownloadItem, Fomod, Outcome, Progress, Target};
 use lyno_core::library::LibraryPage;
@@ -1117,6 +1118,70 @@ pub async fn nexus_catalog_mod(app: AppHandle, mod_id: u64) -> CmdResult<Catalog
     Ok(details)
 }
 
+#[tauri::command]
+pub async fn nexus_mod_cards(app: AppHandle, game: String, mod_ids: Vec<u64>) -> CmdResult<Vec<ModCard>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = app.state::<AppState>().mod_cards.clone();
+        let now = now();
+        let known = store.known(&game, &mod_ids, now).map_err(err)?;
+        if !known.stale.is_empty() {
+            let (app, game) = (app.clone(), game.clone());
+            std::thread::spawn(move || {
+                if let Err(e) = fetch_mod_cards(&app, &game, &known.stale, now) {
+                    log::warn!("mod cards of {game}: {e}");
+                }
+            });
+        }
+        if known.missing.is_empty() {
+            return Ok(known.cards);
+        }
+        match fetch_mod_cards(&app, &game, &known.missing, now) {
+            Ok(()) => Ok(store.known(&game, &mod_ids, now).map_err(err)?.cards),
+            Err(e) if known.cards.is_empty() => Err(nexus_error(&e)),
+            Err(e) => {
+                log::warn!("mod cards of {game}: {e}");
+                Ok(known.cards)
+            }
+        }
+    })
+    .await
+    .map_err(err)?
+}
+
+fn fetch_mod_cards(app: &AppHandle, game: &str, mod_ids: &[u64], now: u64) -> lyno_core::Result<()> {
+    let api = catalog_api();
+    let found = api.mod_cards(game, mod_ids);
+    record_limit(app, api.rate_limit());
+    app.state::<AppState>().mod_cards.remember(game, mod_ids, found?, now)
+}
+
+pub const MOD_COVER_SCHEME: &str = "modcover";
+
+pub fn mod_cover(app: &AppHandle, path: &str) -> tauri::http::Response<Vec<u8>> {
+    let respond = |status: u16, mime: &str, body: Vec<u8>| {
+        tauri::http::Response::builder()
+            .status(status)
+            .header("Content-Type", mime)
+            .header("Cache-Control", if status == 200 { "max-age=31536000, immutable" } else { "no-store" })
+            .body(body)
+            .unwrap_or_default()
+    };
+    let Some((game, mod_id)) = parse_mod_cover(path) else { return respond(400, "text/plain", Vec::new()) };
+    match app.state::<AppState>().mod_cards.cover(game, mod_id, |url| Downloader::new().get_bytes(url)) {
+        Ok(Some(bytes)) => respond(200, image_mime(&bytes).unwrap_or("application/octet-stream"), bytes),
+        Ok(None) => respond(404, "text/plain", Vec::new()),
+        Err(e) => {
+            log::warn!("cover of {game}/{mod_id}: {e}");
+            respond(502, "text/plain", Vec::new())
+        }
+    }
+}
+
+fn parse_mod_cover(path: &str) -> Option<(&str, u64)> {
+    let (game, mod_id) = path.trim_start_matches('/').rsplit_once('.')?;
+    Some((game, mod_id.parse().ok()?))
+}
+
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResolveMod {
@@ -1434,6 +1499,13 @@ pub fn nexus_fomod_install(app: AppHandle, id: u64, selection: Selection) -> Cmd
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cover_address_is_the_game_and_the_mod() {
+        assert_eq!(parse_mod_cover("/cyberpunk2077.107"), Some(("cyberpunk2077", 107)));
+        assert_eq!(parse_mod_cover("/cyberpunk2077"), None);
+        assert_eq!(parse_mod_cover("/cyberpunk2077.x"), None);
+    }
 
     #[test]
     fn links_go_only_to_the_game_shown() {

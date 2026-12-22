@@ -5,6 +5,8 @@ import { activeInstance, primaryAction, useApp, type PrimaryAction, type Progres
 import { Button } from "./Button";
 import { GameRunning } from "./GameRunning";
 
+const WIDE_LABEL = "max-[1439px]:sr-only";
+
 /** The launcher's one job, reachable from every page: start the game (or get it ready), MO2 and its tools. */
 export function Launch() {
   const { status, build, progress, settings, run, setPage, openSettings, startUpdate, switchInstance } = useApp();
@@ -35,7 +37,7 @@ export function Launch() {
       <ToolsMenu disabled={toolsOff} />
       <Button variant="ghost" size="sm" disabled={toolsOff} onClick={() => run(api.openMo2)} title="Открыть Mod Organizer 2">
         <FolderCog size={16} />
-        MO2
+        <span className={WIDE_LABEL}>MO2</span>
       </Button>
       {coop && (
         <Button
@@ -45,10 +47,21 @@ export function Launch() {
           disabled={!!progress || status.gameRunning || status.mo2Running}
           className={status.coopActive ? "text-accent" : ""}
           title={status.coopActive ? "Coop: только моды автора, как у всех игроков. Нажмите, чтобы вернуть свой список" : "Coop: играть только с модами автора, как у всех игроков"}
-          onClick={() => void switchInstance(() => api.setCoop(!status.coopActive))}
+          onClick={() =>
+            void (async () => {
+              let needsInstall = false;
+              const ok = await switchInstance(async () => {
+                needsInstall = await api.setCoop(!status.coopActive);
+              });
+              if (ok && needsInstall) {
+                setPage("mods");
+                await startUpdate();
+              }
+            })()
+          }
         >
           <Users size={16} />
-          Coop
+          <span className={WIDE_LABEL}>Coop</span>
         </Button>
       )}
       {launching ? (
@@ -96,9 +109,9 @@ function ToolsMenu({ disabled }: { disabled: boolean }) {
   if (tools.length === 0) return null;
   return (
     <div ref={ref} className="relative">
-      <Button variant="ghost" size="sm" disabled={disabled} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} className={open ? "bg-white/4 text-fg" : ""}>
+      <Button variant="ghost" size="sm" disabled={disabled} title="Программы: запустить через Mod Organizer 2" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} className={open ? "bg-white/4 text-fg" : ""}>
         <Wrench size={16} />
-        Программы
+        <span className={WIDE_LABEL}>Программы</span>
         <ChevronDown size={14} className={`text-faint transition-transform ${open ? "rotate-180" : ""}`} />
       </Button>
       {open && (

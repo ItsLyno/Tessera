@@ -11,7 +11,7 @@ use crate::download::Downloader;
 use crate::games::{Game, CYBERPUNK};
 use crate::files::{self, FileList};
 use crate::hash_cache::HashCache;
-use crate::manifest::{About, ChangelogEntry, Manifest, FomodSpec, ModEntry, ModSpec, NexusRef, Package, Part, COOP_PROFILE, SCHEMA_VERSION, SCHEMA_WITHOUT_FOMOD};
+use crate::manifest::{About, ChangelogEntry, Manifest, FomodSpec, Mo2Spec, ModEntry, ModSpec, NexusRef, Package, Part, COOP_PROFILE, SCHEMA_FOMOD, SCHEMA_VERSION, SCHEMA_WITHOUT_FOMOD};
 use crate::meta::ModMeta;
 use crate::mo2::Instance;
 use crate::modlist::{Entry, EntryState, ModList};
@@ -26,24 +26,46 @@ use crate::{Error, Result};
 /// Top-level instance folders that never go into the base package.
 const BASE_EXCLUDED: &[&str] = &["mods", "downloads", "overwrite", "logs", "crashDumps", "webcache", ".lyno"];
 
-/// Folders and root files MO2 itself brings. Anything else in the instance root (a work folder,
-/// notes, a game copy) is the author's and stays out of the base: it would reach every player.
 const MO2_FOLDERS: &[&str] = &[
-    "profiles", "dlls", "plugins", "stylesheets", "translations", "resources", "qml", "licenses", "tutorials",
+    "profiles", "dlls", "plugins", "stylesheets", "translations", "resources", "qml", "licenses",
     "platforms", "styles", "imageformats", "iconengines", "tls", "generic", "networkinformation", "sqldrivers",
-    "platformthemes", "loot", "explorer++", "buttons", "mode",
+    "platformthemes", "loot", "buttons", "mode",
 ];
-const MO2_ROOT_EXTENSIONS: &[&str] = &["exe", "dll", "ini", "qss", "png", "chm", "qm", "json"];
+const MO2_ROOT_FILES: &[&str] = &[
+    "modorganizer.exe",
+    "modorganizer.ini",
+    "portable.txt",
+    "qtwebengineprocess.exe",
+    "helper.exe",
+    "nxmhandler.exe",
+    "usvfs_proxy_x64.exe",
+    "usvfs_proxy_x86.exe",
+];
+const MO2_ROOT_EXTENSIONS: &[&str] = &["dll", "qss", "chm", "qm"];
 
-fn is_mo2_path(first: &str, rest: &str) -> bool {
+pub(crate) fn is_mo2_path(first: &str, rest: &str) -> bool {
     if rest.is_empty() {
-        if first.eq_ignore_ascii_case("portable.txt") {
+        if MO2_ROOT_FILES.iter().any(|x| x.eq_ignore_ascii_case(first)) {
             return true;
         }
         let ext = first.rsplit_once('.').map_or("", |(_, e)| e);
         return MO2_ROOT_EXTENSIONS.iter().any(|x| x.eq_ignore_ascii_case(ext));
     }
     MO2_FOLDERS.iter().any(|x| x.eq_ignore_ascii_case(first))
+}
+
+fn is_active_stylesheet_path(rest: &str, style: Option<&str>) -> bool {
+    let Some(style) = style else { return false };
+    let rest = rest.to_ascii_lowercase();
+    let style = style.to_ascii_lowercase();
+    if rest == style {
+        return true;
+    }
+    let dir = match style.split_once('/') {
+        Some((first, _)) => first,
+        None => style.strip_suffix(".qss").unwrap_or(&style),
+    };
+    !dir.is_empty() && rest.starts_with(&format!("{dir}/"))
 }
 
 pub struct BuildOptions {
@@ -53,8 +75,7 @@ pub struct BuildOptions {
     pub build_version: String,
     pub game_version: String,
     pub mo2_version: String,
-    /// Where the assets will be downloadable from, e.g.
-    /// `https://github.com/<owner>/<repo>/releases/download/build-1.4.0`.
+    pub mo2_source: Option<Mo2Spec>,
     pub base_url: String,
     pub out_dir: PathBuf,
     /// Previously published manifest: unchanged packages are reused.
@@ -167,7 +188,10 @@ pub fn build(
     let is_mod = |e: &&Entry| e.state != EntryState::Unmanaged && e.separator_title().is_none();
     let steps = 1 + entries.iter().filter(is_mod).count();
 
-    let mut files = base_files(root, opts.game, &opts.profile, Some(&opts.out_dir))?;
+    let mut files = match opts.mo2_source.is_some() {
+        true => slim_base_files(root, opts.game, &opts.profile, Some(&opts.out_dir))?,
+        false => base_files(root, opts.game, &opts.profile, Some(&opts.out_dir))?,
+    };
     warnings.extend(base_warnings(&files));
     let staged_ini = stage_mo2_ini(root, &mut files)?;
     let base_source = |p: &str| match &staged_ini {
@@ -202,7 +226,7 @@ pub fn build(
         let id = mod_id(&entry.name, &meta);
 
         let (generated, files): (Vec<_>, Vec<_>) =
-            tree::list_files(&folder)?.into_iter().partition(|f| opts.game.rules.is_generated(&f.path));
+            tree::list_files(&folder)?.into_iter().partition(|f| opts.game.rules.is_unshipped(&f.path));
         if let Some(first) = generated.first() {
             warnings.push(format!(
                 "{:?}: {} generated file(s) not shipped (logs, r6/cache, load order), e.g. {}",
@@ -289,7 +313,13 @@ pub fn build(
     let Packer { assets, repacked, .. } = packer;
     remove_stray_files(&opts.out_dir, &assets)?;
 
-    let schema = if mods.iter().any(|e| matches!(e, ModEntry::Mod(m) if m.fomod.is_some())) { SCHEMA_VERSION } else { SCHEMA_WITHOUT_FOMOD };
+    let schema = if opts.mo2_source.is_some() {
+        SCHEMA_VERSION
+    } else if mods.iter().any(|e| matches!(e, ModEntry::Mod(m) if m.fomod.is_some())) {
+        SCHEMA_FOMOD
+    } else {
+        SCHEMA_WITHOUT_FOMOD
+    };
     let manifest = Manifest {
         schema,
         name: opts.name.clone(),
@@ -301,6 +331,7 @@ pub fn build(
         profile: opts.profile.clone(),
         redmod,
         changelog: opts.changelog.clone(),
+        mo2: opts.mo2_source.clone(),
         base,
         mods,
         setup,
@@ -363,8 +394,30 @@ pub fn preflight(root: &Path, game: &Game, profile: &str, game_version: &str, ou
             warnings.push(format!("{name:?} requires {dep}, which is switched off: the build will fail"));
         }
     }
-    if let Some(draft) = crate::wizard::load_draft(root)? {
+    let draft = crate::wizard::load_draft(root)?;
+    let wizard_ids: HashSet<String> = draft.as_ref().map(|d| d.mod_ids().into_iter().map(str::to_owned).collect()).unwrap_or_default();
+    if let Some(draft) = &draft {
         warnings.extend(draft.fit(mods.iter().map(|m| (m.0.as_str(), m.3))).1);
+    }
+    let coop_path = inst.modlist_path(COOP_PROFILE);
+    let coop_list = if coop_path.is_file() { ModList::load(&coop_path).ok() } else { None };
+    let unused_disabled: Vec<&str> = mods
+        .iter()
+        .filter(|(id, name, enabled, optional, _)| {
+            !*enabled
+                && *optional
+                && !wizard_ids.contains(id.as_str())
+                && !coop_list.as_ref().is_some_and(|l| l.get(name).is_some_and(|e| e.state == EntryState::Enabled))
+        })
+        .map(|(_, name, _, _, _)| name.as_str())
+        .collect();
+    if !unused_disabled.is_empty() {
+        let sample: Vec<&str> = unused_disabled.iter().take(5).copied().collect();
+        warnings.push(format!(
+            "{} disabled optional mod(s) are not in the install wizard or Coop (skipped until enabled): {}",
+            unused_disabled.len(),
+            sample.join(", ")
+        ));
     }
     warnings.extend(overwrite_warning(&game.rules, &inst.overwrite_dir())?);
     if let Some(exe) = game_patch(game, &inst) {
@@ -409,27 +462,26 @@ pub fn base_files(root: &Path, game: &Game, profile: &str, out_dir: Option<&Path
         .zip(std::path::absolute(root).ok())
         .and_then(|(out, root)| out.strip_prefix(root).ok().map(tree::to_slash))
         .filter(|r| !r.is_empty());
+    let active_style = std::fs::read_to_string(root.join(MO2_INI)).ok().and_then(|t| crate::mo2::active_stylesheet(&t));
     let keep = |p: &str| {
         if out_rel.as_deref().is_some_and(|o| p == o || p.starts_with(&format!("{o}/"))) {
             return false;
         }
-        if game.rules.is_generated(p) {
+        if game.rules.is_unshipped(p) {
             return false;
         }
         let (first, rest) = p.split_once('/').unwrap_or((p, ""));
         if BASE_EXCLUDED.iter().any(|x| x.eq_ignore_ascii_case(first)) {
             return false;
         }
-        // Dot folders at the root are tools' (`.git`, `.pnpm-store`, `.vs`), never MO2's.
         if first.starts_with('.') && !rest.is_empty() {
-            return false;
-        }
-        // Python writes bytecode next to MO2's Python plugins on every machine.
-        if p.split('/').any(|c| c.eq_ignore_ascii_case("__pycache__")) {
             return false;
         }
         if !is_mo2_path(first, rest) {
             return false;
+        }
+        if first.eq_ignore_ascii_case("stylesheets") {
+            return is_active_stylesheet_path(rest, active_style.as_deref());
         }
         if !first.eq_ignore_ascii_case("profiles") {
             return true;
@@ -437,6 +489,32 @@ pub fn base_files(root: &Path, game: &Game, profile: &str, out_dir: Option<&Path
         rest.split_once('/').is_some_and(|(name, file)| name == profile && !game.rules.is_private_profile_file(file))
     };
     tree::list_files_with(root, &keep)
+}
+
+pub fn slim_base_files(root: &Path, game: &Game, profile: &str, out_dir: Option<&Path>) -> Result<Vec<FileEntry>> {
+    let basic_plugin = game.mo2.basic_games.as_deref().map(|n| format!("plugins/basic_games/games/{n}"));
+    Ok(base_files(root, game, profile, out_dir)?
+        .into_iter()
+        .filter(|f| {
+            let p = f.path.as_str();
+            let (first, _) = p.split_once('/').unwrap_or((p, ""));
+            p.eq_ignore_ascii_case("portable.txt")
+                || p.eq_ignore_ascii_case(MO2_INI)
+                || first.eq_ignore_ascii_case("profiles")
+                || first.eq_ignore_ascii_case("stylesheets")
+                || basic_plugin.as_deref().is_some_and(|bp| p.eq_ignore_ascii_case(bp))
+        })
+        .collect())
+}
+
+pub fn resolve_mo2_source(previous: Option<&Manifest>, mo2_version: &str) -> Result<Mo2Spec> {
+    if let Some(prev) = previous.filter(|p| p.mo2_version == mo2_version) {
+        if let Some(mo2) = &prev.mo2 {
+            return Ok(mo2.clone());
+        }
+    }
+    let rel = crate::mo2::release_for_version(&Downloader::new(), mo2_version)?;
+    Ok(Mo2Spec { url: rel.url, size: rel.size })
 }
 
 const MO2_INI: &str = "ModOrganizer.ini";
@@ -521,7 +599,8 @@ fn base_warnings(files: &[FileEntry]) -> Vec<String> {
 /// older releases, before the manifest goes live. Returns one message per
 /// broken part; empty means every player can download the build.
 pub fn check_published(manifest: &Manifest, downloader: &Downloader, progress: &(dyn Fn(usize, usize) + Sync)) -> Vec<String> {
-    let parts: Vec<&Part> = manifest.packages().flat_map(|p| &p.parts).collect();
+    let mo2_part = manifest.mo2.as_ref().map(|m| Part { url: m.url.clone(), size: m.size, blake3: String::new() });
+    let parts: Vec<&Part> = mo2_part.iter().chain(manifest.packages().flat_map(|p| &p.parts)).collect();
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let errors = Mutex::new(Vec::new());
@@ -584,7 +663,7 @@ fn overwrite_warning(rules: &Rules, dir: &Path) -> Result<Option<String>> {
     if !dir.is_dir() {
         return Ok(None);
     }
-    let files = tree::list_files_with(dir, &|p| !rules.is_generated(p))?;
+    let files = tree::list_files_with(dir, &|p| !rules.is_unshipped(p))?;
     Ok(files.first().map(|first| {
         format!(
             "overwrite/ has {} file(s) that are not shipped, e.g. {}. If these are mod settings, \
@@ -926,5 +1005,68 @@ mod tests {
         assert!(!is_optional(&meta(false, false), true), "a mod under a core separator");
         assert!(!is_optional(&meta(false, true), false), "a core mod outside a core section");
         assert!(is_optional(&meta(true, false), true), "optional=true wins over the section");
+    }
+
+    #[test]
+    fn base_files_excludes_stray_root_tools_unused_stylesheets_and_profile_scripts() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let write = |rel: &str, data: &str| {
+            let p = tree::from_slash(root, rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, data).unwrap();
+        };
+        write("ModOrganizer.exe", "mz");
+        write("ModOrganizer.ini", "[Settings]\nstyle=Cyberpunk-2077.qss\n");
+        write("portable.txt", "");
+        write("uibase.dll", "dll");
+        write("VramRipperdoc.exe", "tool");
+        write("VRAM-RipperDoc-Report.json", "{}");
+        write("RipperDoc.ini", "x=1");
+        write("profiles/LYNO/settings.ini", "a=1");
+        write("profiles/LYNO/create_FINAL_mo2_separators.ps1", "# ps");
+        write("stylesheets/Cyberpunk-2077.qss", "qss");
+        write("stylesheets/Cyberpunk-2077/icon.svg", "svg");
+        write("stylesheets/Transparent-Style/Starfield/Starfield.png", "png");
+        write("explorer++/Explorer++.exe", "exe");
+        write("tutorials/step1.png", "png");
+
+        let paths: Vec<String> = base_files(root, crate::games::cyberpunk(), "LYNO", None)
+            .unwrap()
+            .into_iter()
+            .map(|f| f.path)
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                "ModOrganizer.exe",
+                "ModOrganizer.ini",
+                "portable.txt",
+                "profiles/LYNO/settings.ini",
+                "stylesheets/Cyberpunk-2077.qss",
+                "stylesheets/Cyberpunk-2077/icon.svg",
+                "uibase.dll",
+            ]
+        );
+
+        write("plugins/basic_games/games/game_cyberpunk2077.py", "# cp");
+        write("plugins/game_skyrimse.dll", "dll");
+        write("dlls/Qt6WebEngineCore.dll", "qt");
+        let slim: Vec<String> = slim_base_files(root, crate::games::cyberpunk(), "LYNO", None)
+            .unwrap()
+            .into_iter()
+            .map(|f| f.path)
+            .collect();
+        assert_eq!(
+            slim,
+            [
+                "ModOrganizer.ini",
+                "plugins/basic_games/games/game_cyberpunk2077.py",
+                "portable.txt",
+                "profiles/LYNO/settings.ini",
+                "stylesheets/Cyberpunk-2077.qss",
+                "stylesheets/Cyberpunk-2077/icon.svg",
+            ]
+        );
     }
 }

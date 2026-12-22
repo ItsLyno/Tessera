@@ -11,11 +11,15 @@ mod secrets;
 mod settings;
 mod window_glass;
 
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use lyno_core::games::{Catalog, Game};
 use lyno_core::manifest::Manifest;
+use lyno_core::mo2::Instance;
+use lyno_core::undo;
 use tauri::Manager;
 
 pub struct AppState {
@@ -39,8 +43,10 @@ pub struct AppState {
     /// Launcher release found by the last update check.
     launcher_update: Mutex<Option<tauri_plugin_updater::Update>>,
     nexus: nexus::NexusState,
+    mod_cards: Arc<lyno_core::mod_cards::ModCards>,
     /// When the game last started (launched here, or first seen running): its logs are the last run's.
     last_launch: Mutex<Option<std::time::SystemTime>>,
+    undo: Mutex<HashMap<(PathBuf, String), undo::Stack>>,
 }
 
 impl AppState {
@@ -90,6 +96,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .register_asynchronous_uri_scheme_protocol(nexus::MOD_COVER_SCHEME, |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || responder.respond(nexus::mod_cover(&app, request.uri().path())));
+        })
         .setup(|app| {
             log::info!("Tessera {} started", app.package_info().version);
             let config_dir = app.path().app_config_dir()?;
@@ -107,6 +117,12 @@ pub fn run() {
                 games.games[0]
             });
             settings.detect_game_dir(game);
+            let trash_dirs: Vec<PathBuf> = settings.instances.iter().map(|i| i.dir.clone()).collect();
+            std::thread::spawn(move || {
+                for dir in trash_dirs {
+                    undo::purge_trash(&Instance::new(&dir));
+                }
+            });
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 games,
@@ -121,6 +137,8 @@ pub fn run() {
                 last_launch: Mutex::new(None),
                 launcher_update: Mutex::new(None),
                 nexus: nexus::NexusState::default(),
+                mod_cards: Arc::new(lyno_core::mod_cards::ModCards::new(data_dir.join("covers").join("nexus"))),
+                undo: Mutex::new(HashMap::new()),
             });
             let args: Vec<String> = std::env::args().collect();
             if let Some(url) = nxm_arg(&args) {
@@ -175,6 +193,9 @@ pub fn run() {
             commands::mod_conflicts,
             commands::modlist_history,
             commands::modlist_restore,
+            commands::modlist_undo,
+            commands::modlist_redo,
+            commands::modlist_undo_status,
             backup::backup_list,
             backup::backup_create,
             backup::backup_restore,
@@ -231,6 +252,7 @@ pub fn run() {
             nexus::nexus_catalog,
             nexus::nexus_catalog_facets,
             nexus::nexus_catalog_mod,
+            nexus::nexus_mod_cards,
             nexus::library_collections,
             library::library_wabbajack,
             library::library_tessera,
@@ -265,6 +287,7 @@ pub fn run() {
             commands::bisect_finish,
             commands::open_user_mod_folder,
             commands::delete_mod,
+            commands::delete_mods,
             commands::rename_mod,
             commands::move_user_mod,
             commands::move_user_mods,
@@ -288,6 +311,11 @@ pub fn run() {
             requires::requires,
             requires::start_requires_install,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Tessera");
+        .build(tauri::generate_context!())
+        .expect("error while building Tessera")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                commands::purge_all_undo(app);
+            }
+        });
 }

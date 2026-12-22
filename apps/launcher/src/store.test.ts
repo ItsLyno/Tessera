@@ -166,4 +166,65 @@ describe("refreshLocalMods", () => {
     expect(localBuildSpy).toHaveBeenCalledTimes(1);
     expect(fetchBuildSpy).toHaveBeenCalledTimes(1);
   });
+
+  it("undoes and redoes modlist changes, updates undoStatus and shows info toast", async () => {
+    vi.spyOn(api, "localBuild").mockResolvedValue(null);
+    vi.spyOn(api, "userMods").mockResolvedValue([]);
+    vi.spyOn(api, "overwriteInfo").mockResolvedValue({
+      files: 0,
+      size: 0,
+      runtimeFiles: 0,
+      runtimeSize: 0,
+      keepFiles: 0,
+      keepSize: 0,
+      keepSample: [],
+    });
+    vi.spyOn(api, "getSettings").mockResolvedValue(useApp.getState().settings!);
+    vi.spyOn(api, "getStatus").mockResolvedValue({
+      mo2Installed: true,
+      gameDir: "/game",
+      gameFound: true,
+      installedVersion: "2.0",
+      modsTotal: 10,
+      modsEnabled: 10,
+      gameRunning: false,
+      gameStarted: null,
+      mo2Running: false,
+      updating: false,
+      backingUp: false,
+      gamePatch: null,
+      gameMismatch: null,
+      coopAvailable: false,
+      coopActive: false,
+    });
+    vi.spyOn(api, "profiles").mockResolvedValue([]);
+    vi.spyOn(api, "modlistUndoStatus").mockResolvedValue({ undo: null, redo: "Удаление «Mod A»" });
+    const undoSpy = vi.spyOn(api, "modlistUndo").mockResolvedValue({
+      label: "Удаление «Mod A»",
+      status: { undo: null, redo: "Удаление «Mod A»" },
+    });
+    const redoSpy = vi.spyOn(api, "modlistRedo").mockResolvedValue({
+      label: "Удаление «Mod A»",
+      status: { undo: "Удаление «Mod A»", redo: null },
+    });
+
+    await useApp.getState().undoModlist();
+    expect(undoSpy).toHaveBeenCalledTimes(1);
+    expect(useApp.getState().undoStatus).toEqual({ undo: null, redo: "Удаление «Mod A»" });
+    expect(useApp.getState().info).toBe("Отменено: Удаление «Mod A»");
+
+    vi.spyOn(api, "modlistUndoStatus").mockResolvedValue({ undo: "Удаление «Mod A»", redo: null });
+    await useApp.getState().redoModlist();
+    expect(redoSpy).toHaveBeenCalledTimes(1);
+    expect(useApp.getState().undoStatus).toEqual({ undo: "Удаление «Mod A»", redo: null });
+    expect(useApp.getState().info).toBe("Повторено: Удаление «Mod A»");
+  });
+
+  it("does not show a toast when undo stack is empty", async () => {
+    useApp.setState({ info: null });
+    vi.spyOn(api, "modlistUndo").mockResolvedValue({ label: null, status: { undo: null, redo: null } });
+
+    await useApp.getState().undoModlist();
+    expect(useApp.getState().info).toBeNull();
+  });
 });

@@ -20,6 +20,7 @@ use lyno_core::modlist::{Entry, EntryState, ModList};
 use lyno_core::plan;
 use lyno_core::report;
 use lyno_core::state::State;
+use lyno_core::undo;
 use lyno_core::verify;
 use serde::{Deserialize, Serialize};
 use sysinfo::{Disks, ProcessRefreshKind, ProcessesToUpdate, System};
@@ -43,6 +44,47 @@ pub(crate) fn err(e: impl std::fmt::Display) -> String {
 pub(crate) fn snapshot(inst: &Instance, profile: &str, label: &str, merge: bool) {
     if let Err(e) = history::record(inst, profile, label, merge) {
         log::warn!("modlist snapshot of {profile:?}: {e}");
+    }
+}
+
+pub(crate) fn push_undo(state: &AppState, inst: &Instance, profile: &str, action: undo::Action) {
+    let mut map = state.undo.lock().unwrap();
+    map.entry((inst.root().to_path_buf(), profile.to_owned())).or_default().push(inst, action);
+}
+
+pub(crate) fn clear_undo_for_instance(state: &AppState, inst: &Instance) {
+    let root = inst.root();
+    let mut map = state.undo.lock().unwrap();
+    map.retain(|(dir, _), stack| {
+        if dir == root {
+            stack.clear(inst);
+            false
+        } else {
+            true
+        }
+    });
+    undo::purge_trash(inst);
+}
+
+pub(crate) fn purge_all_undo(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mut map = state.undo.lock().unwrap();
+    for ((dir, _), mut stack) in map.drain() {
+        let inst = Instance::new(&dir);
+        stack.clear(&inst);
+        undo::purge_trash(&inst);
+    }
+    let dirs: Vec<PathBuf> = state.settings.lock().unwrap().instances.iter().map(|i| i.dir.clone()).collect();
+    for dir in dirs {
+        undo::purge_trash(&Instance::new(&dir));
+    }
+}
+
+fn push_modlist_undo(state: &AppState, inst: &Instance, prof: &str, label: String, before: Option<String>) {
+    let Some(before) = before else { return };
+    let Ok(after) = std::fs::read_to_string(inst.modlist_path(prof)) else { return };
+    if before != after {
+        push_undo(state, inst, prof, undo::Action::single(label, undo::Op::Modlist { profile: prof.to_owned(), before, after }));
     }
 }
 
@@ -542,6 +584,7 @@ fn build_info_for(
             .iter()
             .filter(|a| match a {
                 plan::Action::Repair { .. } => true,
+                plan::Action::Mo2 => installed.mo2_damaged && installed.mo2_version.as_deref() == Some(manifest.mo2_version.as_str()),
                 plan::Action::Base => installed.base_damaged && installed.base_hash.as_deref() == Some(manifest.base.hash.as_str()),
                 _ => false,
             })
@@ -756,6 +799,7 @@ pub(crate) fn spawn_update(
         }
         *slot = Some(cancel.clone());
     }
+    clear_undo_for_instance(&state, &Instance::new(&settings.instance_dir));
 
     std::thread::spawn(move || {
         log::info!("update to build {} started", manifest.build_version);
@@ -990,7 +1034,7 @@ const AUTHOR_MODE_NO_UPDATE: &str =
 /// Switches a non-core build mod on or off in the player's `modlist.txt`.
 /// MO2 keeps the list in memory and writes it back on exit, so it must be closed.
 #[tauri::command]
-pub fn set_mod_enabled(state: TauriState<'_, AppState>, id: String, enabled: bool) -> CmdResult<()> {
+pub fn set_mod_enabled(state: TauriState<'_, AppState>, id: String, enabled: bool) -> CmdResult<bool> {
     if state.update.lock().unwrap().is_some() {
         return Err("Дождитесь окончания обновления сборки".into());
     }
@@ -1003,26 +1047,43 @@ pub fn set_mod_enabled(state: TauriState<'_, AppState>, id: String, enabled: boo
     let settings = state.settings.lock().unwrap().clone();
     let inst = Instance::new(&settings.instance_dir);
     not_in_coop(&inst)?;
-    // The manifest the player sees: the next update applies it and keeps the choice.
-    let manifest = state
-        .manifest
-        .lock()
-        .unwrap()
+    let cached = state.manifest.lock().unwrap().clone();
+    let manifest = cached
         .clone()
         .or_else(|| installed_manifest(&inst))
         .ok_or("Сборка не установлена")?;
-    let installed = State::load(&install::state_path(&inst)).map_err(err)?;
+    let state_file = install::state_path(&inst);
+    let mut installed = State::load(&state_file).map_err(err)?;
+    if !installed.mods.contains_key(&id) {
+        if !enabled {
+            if installed.picked.remove(&id) {
+                installed.save(&state_file).map_err(err)?;
+            }
+            return Ok(false);
+        }
+        if cached.is_none() {
+            return Err("Нет связи с GitHub: мод ещё не скачан".into());
+        }
+        plan::request_enable(&manifest, &mut installed, &id).map_err(err)?;
+        installed.save(&state_file).map_err(err)?;
+        log::info!("mod {id} queued for download and enable");
+        return Ok(true);
+    }
     let path = inst.modlist_path(&profile(&inst));
     let mut list = ModList::load(&path).map_err(err)?;
     plan::set_enabled(&manifest, &installed, &mut list, &id, enabled).map_err(|e| {
         log::warn!("set_mod_enabled {id}: {e}");
         e.to_string()
     })?;
-    let folder = installed.mods.get(&id).map_or(id.as_str(), |m| m.folder.as_str());
-    snapshot(&inst, &profile(&inst), &switch_label(folder, enabled), true);
+    let folder = installed.mods.get(&id).map_or(id.as_str(), |m| m.folder.as_str()).to_owned();
+    let prof = profile(&inst);
+    let before = std::fs::read_to_string(&path).ok();
+    snapshot(&inst, &prof, &switch_label(&folder, enabled), true);
     list.save(&path).map_err(err)?;
+    let undo_label = format!("{} «{folder}»", if enabled { "Включение" } else { "Выключение" });
+    push_modlist_undo(&state, &inst, &prof, undo_label, before);
     log::info!("mod {id} {}", if enabled { "enabled" } else { "disabled" });
-    Ok(())
+    Ok(false)
 }
 
 /// The player's picks in the install wizard. Returns whether the build now has something to
@@ -1050,6 +1111,7 @@ pub fn apply_install_wizard(state: TauriState<'_, AppState>, answers: lyno_core:
         list.save(&path).map_err(err)?;
     }
     installed.save(&install::state_path(&inst)).map_err(err)?;
+    clear_undo_for_instance(&state, &inst);
     log::info!("install wizard: {} question(s) answered", answers.questions.len());
     Ok(!plan::plan(&manifest, &installed, &list).actions.is_empty())
 }
@@ -1122,28 +1184,47 @@ pub async fn wizard_fomod_choice(app: AppHandle, id: String, selection: lyno_cor
     .map_err(err)?
 }
 
-/// Deletes an optional build mod for good: updates no longer bring it back. MO2 would write
-/// the list back on exit, so it must be closed.
 #[tauri::command]
 pub fn remove_build_mod(state: TauriState<'_, AppState>, id: String) -> CmdResult<()> {
     let inst = editable(&state)?;
     let manifest = state.manifest.lock().unwrap().clone().or_else(|| installed_manifest(&inst)).ok_or("Сборка не установлена")?;
-    install::remove_mod(&inst, &manifest, &id).map_err(|e| {
+    let prof = profile(&inst);
+    let label_name = manifest.mod_specs().find(|m| m.id == id).map_or(id.as_str(), |m| m.title.as_deref().unwrap_or(&m.name)).to_owned();
+    snapshot(&inst, &prof, &format!("Перед удалением «{label_name}»"), true);
+    let op = undo::trash_remove_build_mod(&inst, &manifest, &id).map_err(|e| {
         log::error!("remove build mod {id}: {e}");
         match e {
             lyno_core::Error::Manifest(message) => message,
             e => format!("Не удалось удалить мод: {e}"),
         }
     })?;
+    push_undo(&state, &inst, &prof, undo::Action::single(format!("Удаление «{label_name}»"), op));
     log::info!("removed build mod {id}");
     Ok(())
 }
 
-/// Brings a removed build mod back with the next update.
 #[tauri::command]
 pub fn restore_build_mod(state: TauriState<'_, AppState>, id: String) -> CmdResult<()> {
     let inst = editable(&state)?;
+    let state_file = install::state_path(&inst);
+    let was_removed = State::load(&state_file).map_err(err)?.removed.contains(&id);
     install::restore_mod(&inst, &id).map_err(err)?;
+    let manifest = state.manifest.lock().unwrap().clone().or_else(|| installed_manifest(&inst));
+    if manifest.as_ref().and_then(|m| m.mod_specs().find(|s| s.id == id)).is_some_and(|s| !s.enabled) {
+        let mut st = State::load(&state_file).map_err(err)?;
+        if st.picked.insert(id.clone()) {
+            st.save(&state_file).map_err(err)?;
+        }
+    }
+    if was_removed {
+        let prof = profile(&inst);
+        let label_name = manifest
+            .as_ref()
+            .and_then(|m| m.mod_specs().find(|s| s.id == id))
+            .map_or(id.as_str(), |s| s.title.as_deref().unwrap_or(&s.name))
+            .to_owned();
+        push_undo(&state, &inst, &prof, undo::Action::single(format!("Возврат «{label_name}»"), undo::Op::RestoreBuildMod { id: id.clone(), was_removed }));
+    }
     log::info!("restored build mod {id}");
     Ok(())
 }
@@ -1264,9 +1345,9 @@ pub struct ModSwitch {
 }
 
 #[tauri::command]
-pub async fn set_mods_enabled(app: AppHandle, changes: Vec<ModSwitch>) -> CmdResult<()> {
+pub async fn set_mods_enabled(app: AppHandle, changes: Vec<ModSwitch>) -> CmdResult<bool> {
     if changes.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
     let state = app.state::<AppState>();
     if state.update.lock().unwrap().is_some() {
@@ -1278,6 +1359,7 @@ pub async fn set_mods_enabled(app: AppHandle, changes: Vec<ModSwitch>) -> CmdRes
     let settings = state.settings.lock().unwrap().clone();
     let cached_manifest = state.manifest.lock().unwrap().clone();
     let game_proc = state.game().detect.process_name().to_owned();
+    let app_handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         if process_running_pair(&game_proc) != (false, false) {
             return Err("Закройте игру и Mod Organizer 2, чтобы включать и выключать моды".into());
@@ -1286,20 +1368,40 @@ pub async fn set_mods_enabled(app: AppHandle, changes: Vec<ModSwitch>) -> CmdRes
         not_in_coop(&inst)?;
         let prof = profile(&inst);
         let path = inst.modlist_path(&prof);
+        let before = std::fs::read_to_string(&path).ok();
         let mut list = ModList::load(&path).map_err(err)?;
-        let installed = State::load(&install::state_path(&inst)).map_err(err)?;
+        let state_file = install::state_path(&inst);
+        let mut installed = State::load(&state_file).map_err(err)?;
         let need_manifest = !settings.author_mode && changes.iter().any(|c| c.id.is_some());
+        let has_remote = cached_manifest.is_some();
         let manifest = if need_manifest {
             Some(cached_manifest.or_else(|| installed_manifest(&inst)).ok_or("Сборка не установлена")?)
         } else {
             None
         };
+        let mut state_dirty = false;
+        let mut list_dirty = false;
+        let mut needs_install = false;
         for change in &changes {
             if let (false, Some(id)) = (settings.author_mode, change.id.as_deref()) {
+                if !installed.mods.contains_key(id) {
+                    if change.enabled {
+                        if !has_remote {
+                            return Err("Нет связи с GitHub: мод ещё не скачан".into());
+                        }
+                        plan::request_enable(manifest.as_ref().unwrap(), &mut installed, id).map_err(err)?;
+                        state_dirty = true;
+                        needs_install = true;
+                    } else if installed.picked.remove(id) {
+                        state_dirty = true;
+                    }
+                    continue;
+                }
                 plan::set_enabled(manifest.as_ref().unwrap(), &installed, &mut list, id, change.enabled).map_err(|e| {
                     log::warn!("set_mod_enabled {id}: {e}");
                     e.to_string()
                 })?;
+                list_dirty = true;
             } else {
                 let entry = list
                     .entries
@@ -1312,19 +1414,30 @@ pub async fn set_mods_enabled(app: AppHandle, changes: Vec<ModSwitch>) -> CmdRes
                     })
                     .ok_or("Это не ваш мод: моды сборки включаются в её списке")?;
                 entry.state = if change.enabled { EntryState::Enabled } else { EntryState::Disabled };
+                list_dirty = true;
             }
         }
-        let label = match changes.as_slice() {
-            [one] => switch_label(&one.folder, one.enabled),
-            many => format!(
-                "Перед {} {} модов",
-                if many[0].enabled { "включением" } else { "выключением" },
-                many.len()
-            ),
-        };
-        snapshot(&inst, &prof, &label, true);
-        list.save(&path).map_err(err)?;
-        Ok(())
+        if state_dirty {
+            installed.save(&state_file).map_err(err)?;
+        }
+        if list_dirty {
+            let label = match changes.as_slice() {
+                [one] => switch_label(&one.folder, one.enabled),
+                many => format!(
+                    "Перед {} {} модов",
+                    if many[0].enabled { "включением" } else { "выключением" },
+                    many.len()
+                ),
+            };
+            let undo_label = match changes.as_slice() {
+                [one] => format!("{} «{}»", if one.enabled { "Включение" } else { "Выключение" }, one.folder),
+                many => format!("{} {} модов", if many[0].enabled { "Включение" } else { "Выключение" }, many.len()),
+            };
+            snapshot(&inst, &prof, &label, true);
+            list.save(&path).map_err(err)?;
+            push_modlist_undo(&app_handle.state::<AppState>(), &inst, &prof, undo_label, before);
+        }
+        Ok(needs_install)
     })
     .await
     .map_err(err)?
@@ -1344,18 +1457,21 @@ pub fn set_user_mod_enabled(state: TauriState<'_, AppState>, folder: String, ena
     let settings = state.settings.lock().unwrap().clone();
     let inst = Instance::new(&settings.instance_dir);
     not_in_coop(&inst)?;
-    let path = inst.modlist_path(&profile(&inst));
+    let prof = profile(&inst);
+    let path = inst.modlist_path(&prof);
+    let before = std::fs::read_to_string(&path).ok();
     let mut list = ModList::load(&path).map_err(err)?;
     let installed = State::load(&install::state_path(&inst)).map_err(err)?;
-    // The author's list is MO2's: a mod of the next release has no manifest id to switch it by.
     let entry = list
         .entries
         .iter_mut()
         .find(|e| e.name == folder && !e.is_separator() && e.state != EntryState::Unmanaged && (settings.author_mode || !installed.is_managed_folder(&e.name)))
         .ok_or("Это не ваш мод: моды сборки включаются в её списке")?;
     entry.state = if enabled { EntryState::Enabled } else { EntryState::Disabled };
-    snapshot(&inst, &profile(&inst), &switch_label(&folder, enabled), true);
+    snapshot(&inst, &prof, &switch_label(&folder, enabled), true);
     list.save(&path).map_err(err)?;
+    let undo_label = format!("{} «{folder}»", if enabled { "Включение" } else { "Выключение" });
+    push_modlist_undo(&state, &inst, &prof, undo_label, before);
     log::info!("user mod {folder:?} {}", if enabled { "enabled" } else { "disabled" });
     Ok(())
 }
@@ -1369,27 +1485,29 @@ pub fn open_user_mod_folder(state: TauriState<'_, AppState>, folder: String) -> 
     open_dir(&inst.mods_dir().join(folder))
 }
 
-/// A mod the player may delete or rename: their own, or any in author mode.
-/// A build mod of a player is the build's to change: it would come back with the next update.
-fn own_mod(state: &AppState, folder: &str) -> CmdResult<Instance> {
-    let inst = editable(state)?;
-    let author = state.settings.lock().unwrap().author_mode;
+fn check_own_mod(inst: &Instance, author: bool, folder: &str) -> CmdResult<()> {
     if folder.is_empty() || folder.contains(['/', '\\']) || folder == ".." || !inst.mods_dir().join(folder).is_dir() {
         return Err("Мод не найден".into());
     }
     if folder == Entry::separator(plan::USER_SEPARATOR).name {
         return Err("Этот разделитель отделяет ваши моды от сборки: его менять нельзя".into());
     }
-    if !author && State::load(&install::state_path(&inst)).map_err(err)?.is_managed_folder(folder) {
+    if !author && State::load(&install::state_path(inst)).map_err(err)?.is_managed_folder(folder) {
         return Err("Это мод сборки: его можно только выключить".into());
     }
-    // Build separators aren't in the state: the list tells them apart.
     if !author && Entry::enabled(folder).is_separator() {
-        let list = ModList::load(&inst.modlist_path(&profile(&inst))).map_err(err)?;
-        if !mod_install::is_users(&list, install::has_build(&inst), folder) {
+        let list = ModList::load(&inst.modlist_path(&profile(inst))).map_err(err)?;
+        if !mod_install::is_users(&list, install::has_build(inst), folder) {
             return Err("Это разделитель сборки: его можно поменять только в её списке".into());
         }
     }
+    Ok(())
+}
+
+fn own_mod(state: &AppState, folder: &str) -> CmdResult<Instance> {
+    let inst = editable(state)?;
+    let author = state.settings.lock().unwrap().author_mode;
+    check_own_mod(&inst, author, folder)?;
     Ok(inst)
 }
 
@@ -1477,11 +1595,81 @@ pub fn modlist_restore(state: TauriState<'_, AppState>, id: u64) -> CmdResult<()
     if build && manifest.is_none() {
         return Err("Сборка не установлена".into());
     }
+    let path = inst.modlist_path(&profile);
+    let before = std::fs::read_to_string(&path).ok();
     let list = history::restored(&inst, &profile, id, manifest.as_ref().map(|m| (m, &installed))).map_err(err)?;
     snapshot(&inst, &profile, "Перед возвратом списка", false);
-    list.save(&inst.modlist_path(&profile)).map_err(err)?;
+    list.save(&path).map_err(err)?;
+    push_modlist_undo(&state, &inst, &profile, format!("Возврат списка ({})", snap.label), before);
     log::info!("modlist of {profile:?} restored to snapshot {id} ({:?})", snap.label);
     Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UndoResult {
+    label: Option<String>,
+    status: undo::UndoStatus,
+}
+
+#[tauri::command]
+pub fn modlist_undo_status(state: TauriState<'_, AppState>) -> undo::UndoStatus {
+    let dir = state.settings.lock().unwrap().instance_dir.clone();
+    let inst = Instance::new(&dir);
+    let prof = profile(&inst);
+    state
+        .undo
+        .lock()
+        .unwrap()
+        .get(&(dir, prof))
+        .map_or_else(undo::UndoStatus::default, undo::Stack::status)
+}
+
+async fn run_undo_step(app: AppHandle, is_redo: bool) -> CmdResult<UndoResult> {
+    let state = app.state::<AppState>();
+    let inst = editable(&state)?;
+    let author = state.settings.lock().unwrap().author_mode;
+    let app_handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let prof = profile(&inst);
+        let build = install::has_build(&inst) && !author;
+        let manifest = build.then(|| installed_manifest(&inst)).flatten();
+        if build && manifest.is_none() {
+            return Err("Сборка не установлена".into());
+        }
+        let state = app_handle.state::<AppState>();
+        let mut map = state.undo.lock().unwrap();
+        let key = (inst.root().to_path_buf(), prof.clone());
+        let Some(stack) = map.get_mut(&key) else {
+            return Ok(UndoResult { label: None, status: undo::UndoStatus::default() });
+        };
+        let label = if is_redo {
+            stack.redo(&inst, manifest.as_ref())
+        } else {
+            stack.undo(&inst, manifest.as_ref())
+        }
+        .map_err(|e| match e {
+            lyno_core::Error::Manifest(message) => message,
+            e => e.to_string(),
+        })?;
+        let status = stack.status();
+        if let Some(ref l) = label {
+            log::info!("{} in {prof:?}: {l}", if is_redo { "redo" } else { "undo" });
+        }
+        Ok(UndoResult { label, status })
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
+pub async fn modlist_undo(app: AppHandle) -> CmdResult<UndoResult> {
+    run_undo_step(app, false).await
+}
+
+#[tauri::command]
+pub async fn modlist_redo(app: AppHandle) -> CmdResult<UndoResult> {
+    run_undo_step(app, true).await
 }
 
 #[derive(Serialize)]
@@ -1695,20 +1883,33 @@ pub fn bisect_finish(state: TauriState<'_, AppState>, disable: bool) -> CmdResul
     let off = if disable { session.disable_found(&mut list) } else { vec![] };
     list.save(&inst.modlist_path(&session.profile)).map_err(err)?;
     bisect::clear(&inst).map_err(err)?;
+    clear_undo_for_instance(&state, &inst);
     log::info!("bisect finished in {:?}, switched off {off:?}", session.profile);
     Ok(off)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteItem {
+    id: Option<String>,
+    folder: String,
+    label: Option<String>,
 }
 
 #[tauri::command]
 pub async fn delete_mod(app: AppHandle, folder: String) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let inst = own_mod(&state, &folder)?;
+    let app_handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        snapshot(&inst, &profile(&inst), &format!("Перед удалением «{}»", shown(&folder)), true);
-        lyno_core::mod_install::remove(&inst, &folder).map_err(|e| {
+        let prof = profile(&inst);
+        let name = shown(&folder);
+        snapshot(&inst, &prof, &format!("Перед удалением «{name}»"), true);
+        let op = undo::trash_remove(&inst, &folder).map_err(|e| {
             log::error!("delete mod {folder:?}: {e}");
             format!("Не удалось удалить мод: {e}")
         })?;
+        push_undo(&app_handle.state::<AppState>(), &inst, &prof, undo::Action::single(format!("Удаление «{name}»"), op));
         log::info!("deleted mod {folder:?}");
         Ok(())
     })
@@ -1716,7 +1917,72 @@ pub async fn delete_mod(app: AppHandle, folder: String) -> CmdResult<()> {
     .map_err(err)?
 }
 
-/// Renames a mod, or a separator by its title (`name`).
+#[tauri::command]
+pub async fn delete_mods(app: AppHandle, items: Vec<DeleteItem>) -> CmdResult<()> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let state = app.state::<AppState>();
+    let inst = editable(&state)?;
+    let author = state.settings.lock().unwrap().author_mode;
+    let cached_manifest = state.manifest.lock().unwrap().clone();
+    let app_handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let prof = profile(&inst);
+        let need_manifest = !author && items.iter().any(|i| i.id.is_some());
+        let manifest = if need_manifest {
+            Some(cached_manifest.or_else(|| installed_manifest(&inst)).ok_or("Сборка не установлена")?)
+        } else {
+            None
+        };
+        for item in &items {
+            if author || item.id.is_none() {
+                check_own_mod(&inst, author, &item.folder)?;
+            }
+        }
+        let snap_label = match items.as_slice() {
+            [one] => format!("Перед удалением «{}»", one.label.as_deref().unwrap_or(&shown(&one.folder))),
+            many => format!("Перед удалением {} модов", many.len()),
+        };
+        snapshot(&inst, &prof, &snap_label, true);
+        let mut ops = Vec::with_capacity(items.len());
+        let mut result: CmdResult<()> = Ok(());
+        for item in &items {
+            let op = if let (false, Some(id)) = (author, item.id.as_deref()) {
+                undo::trash_remove_build_mod(&inst, manifest.as_ref().unwrap(), id).map_err(|e| {
+                    log::error!("remove build mod {id}: {e}");
+                    match e {
+                        lyno_core::Error::Manifest(message) => message,
+                        e => format!("Не удалось удалить мод: {e}"),
+                    }
+                })
+            } else {
+                undo::trash_remove(&inst, &item.folder).map_err(|e| {
+                    log::error!("delete mod {:?}: {e}", item.folder);
+                    format!("Не удалось удалить мод: {e}")
+                })
+            };
+            match op {
+                Ok(op) => ops.push(op),
+                Err(e) => {
+                    result = Err(e);
+                    break;
+                }
+            }
+        }
+        if !ops.is_empty() {
+            let label = match ops.len() {
+                1 => format!("Удаление «{}»", items[0].label.as_deref().unwrap_or(&shown(&items[0].folder))),
+                n => format!("Удаление {n} модов"),
+            };
+            push_undo(&app_handle.state::<AppState>(), &inst, &prof, undo::Action { label, ops });
+        }
+        result
+    })
+    .await
+    .map_err(err)?
+}
+
 #[tauri::command]
 pub fn rename_mod(state: TauriState<'_, AppState>, folder: String, name: String) -> CmdResult<()> {
     let inst = own_mod(&state, &folder)?;
@@ -1726,7 +1992,6 @@ pub fn rename_mod(state: TauriState<'_, AppState>, folder: String, name: String)
     if let Some(why) = mod_install::invalid_name(title) {
         return Err(why.into());
     }
-    // Windows names ignore case: a change of case only is the same folder.
     if inst.mods_dir().join(&name).exists() && !folder.eq_ignore_ascii_case(&name) {
         return Err(if separator { format!("Разделитель «{title}» уже есть") } else { format!("Мод «{name}» уже есть") });
     }
@@ -1734,6 +1999,13 @@ pub fn rename_mod(state: TauriState<'_, AppState>, folder: String, name: String)
         log::error!("rename mod {folder:?}: {e}");
         format!("Не удалось переименовать мод: {e}")
     })?;
+    let prof = profile(&inst);
+    push_undo(
+        &state,
+        &inst,
+        &prof,
+        undo::Action::single(format!("Переименование «{}»", shown(&folder)), undo::Op::Rename { from: folder.clone(), to: name.clone() }),
+    );
     log::info!("renamed mod {folder:?} to {name:?}");
     Ok(())
 }
@@ -1763,6 +2035,7 @@ pub async fn move_user_mods(app: AppHandle, folders: Vec<String>, after: Option<
     }
     let settings = state.settings.lock().unwrap().clone();
     let game_proc = state.game().detect.process_name().to_owned();
+    let app_handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         if process_running_pair(&game_proc) != (false, false) {
             return Err("Закройте игру и Mod Organizer 2, чтобы менять моды".into());
@@ -1771,6 +2044,7 @@ pub async fn move_user_mods(app: AppHandle, folders: Vec<String>, after: Option<
         not_in_coop(&inst)?;
         let prof = profile(&inst);
         let path = inst.modlist_path(&prof);
+        let before = std::fs::read_to_string(&path).ok();
         let mut list = ModList::load(&path).map_err(err)?;
         let installed = State::load(&install::state_path(&inst)).map_err(err)?;
         let has_build = settings.build() && installed.build_version.is_some();
@@ -1791,9 +2065,14 @@ pub async fn move_user_mods(app: AppHandle, folders: Vec<String>, after: Option<
             [one] => format!("Перед перемещением «{}»", shown(one)),
             many => format!("Перед перемещением {} модов", many.len()),
         };
+        let undo_label = match folders.as_slice() {
+            [one] => format!("Перемещение «{}»", shown(one)),
+            many => format!("Перемещение {} модов", many.len()),
+        };
         let merge = folders.iter().all(|f| !f.ends_with("_separator"));
         snapshot(&inst, &prof, &label, merge);
         list.save(&path).map_err(err)?;
+        push_modlist_undo(&app_handle.state::<AppState>(), &inst, &prof, undo_label, before);
         log::info!("moved {:?} below {after:?}", folders);
         Ok(())
     })
@@ -1804,7 +2083,9 @@ pub async fn move_user_mods(app: AppHandle, folders: Vec<String>, after: Option<
 #[tauri::command]
 pub fn move_user_mod(state: TauriState<'_, AppState>, folder: String, after: Option<String>) -> CmdResult<()> {
     let inst = editable(&state)?;
-    let path = inst.modlist_path(&profile(&inst));
+    let prof = profile(&inst);
+    let path = inst.modlist_path(&prof);
+    let before = std::fs::read_to_string(&path).ok();
     let mut list = ModList::load(&path).map_err(err)?;
     let installed = State::load(&install::state_path(&inst)).map_err(err)?;
     let moved = match state.settings.lock().unwrap().author_mode {
@@ -1814,13 +2095,14 @@ pub fn move_user_mod(state: TauriState<'_, AppState>, folder: String, after: Opt
     if !moved {
         return Err("Перетаскивать можно только ваши моды: порядок сборки задаёт её автор".into());
     }
-    snapshot(&inst, &profile(&inst), &format!("Перед перемещением «{}»", shown(&folder)), !folder.ends_with("_separator"));
+    let name = shown(&folder);
+    snapshot(&inst, &prof, &format!("Перед перемещением «{name}»"), !folder.ends_with("_separator"));
     list.save(&path).map_err(err)?;
+    push_modlist_undo(&state, &inst, &prof, format!("Перемещение «{name}»"), before);
     log::info!("moved {folder:?} below {after:?}");
     Ok(())
 }
 
-/// A new separator of the player below `after` (`None`: the end of their section).
 #[tauri::command]
 pub fn add_separator(state: TauriState<'_, AppState>, title: String, after: Option<String>) -> CmdResult<()> {
     let inst = editable(&state)?;
@@ -1829,22 +2111,50 @@ pub fn add_separator(state: TauriState<'_, AppState>, title: String, after: Opti
     if inst.mods_dir().join(&folder).exists() {
         return Err(format!("Разделитель «{title}» уже есть"));
     }
-    mod_install::add_separator(&inst, &profile(&inst), title, after.as_deref()).map_err(|e| {
+    let prof = profile(&inst);
+    let path = inst.modlist_path(&prof);
+    let before = std::fs::read_to_string(&path).ok();
+    mod_install::add_separator(&inst, &prof, title, after.as_deref()).map_err(|e| {
         log::error!("add separator {title:?}: {e}");
         format!("Не удалось добавить разделитель: {e}")
     })?;
+    if let (Some(before), Ok(after)) = (before, std::fs::read_to_string(&path)) {
+        push_undo(
+            &state,
+            &inst,
+            &prof,
+            undo::Action::single(
+                format!("Разделитель «{title}»"),
+                undo::Op::AddSeparator { folder, trash_id: undo::new_trash_id(), profile: prof.clone(), before, after },
+            ),
+        );
+    }
     log::info!("added separator {title:?}");
     Ok(())
 }
 
-/// `color`: `#rrggbb`, `None` takes it away. MO2 reads it from the separator's `meta.ini`.
 #[tauri::command]
 pub fn set_separator_color(state: TauriState<'_, AppState>, folder: String, color: Option<String>) -> CmdResult<()> {
     if !Entry::enabled(&folder).is_separator() {
         return Err("Это не разделитель".into());
     }
     let inst = own_mod(&state, &folder)?;
-    lyno_core::meta::save_color(&inst.mods_dir().join(&folder).join("meta.ini"), color.as_deref()).map_err(err)
+    let meta_path = inst.mods_dir().join(&folder).join("meta.ini");
+    let before = lyno_core::meta::ModMeta::load(&meta_path).ok().and_then(|m| m.color);
+    lyno_core::meta::save_color(&meta_path, color.as_deref()).map_err(err)?;
+    if before != color {
+        let prof = profile(&inst);
+        push_undo(
+            &state,
+            &inst,
+            &prof,
+            undo::Action::single(
+                format!("Цвет «{}»", shown(&folder)),
+                undo::Op::SeparatorColor { folder, before, after: color },
+            ),
+        );
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -2039,11 +2349,11 @@ pub fn executables(state: TauriState<'_, AppState>) -> Vec<mo2::Executable> {
 /// Switches the build between its own profile and Coop (the author's mod set, made here from the
 /// manifest). MO2 keeps the list it has open in memory, so it must be closed.
 #[tauri::command]
-pub fn set_coop(state: TauriState<'_, AppState>, active: bool) -> CmdResult<()> {
+pub fn set_coop(state: TauriState<'_, AppState>, active: bool) -> CmdResult<bool> {
     switch_coop(&state, active)
 }
 
-fn switch_coop(state: &AppState, active: bool) -> CmdResult<()> {
+fn switch_coop(state: &AppState, active: bool) -> CmdResult<bool> {
     if state.update.lock().unwrap().is_some() {
         return Err("Дождитесь окончания обновления сборки".into());
     }
@@ -2056,12 +2366,22 @@ fn switch_coop(state: &AppState, active: bool) -> CmdResult<()> {
     let inst = Instance::new(&state.settings.lock().unwrap().instance_dir);
     if active {
         let manifest = installed_manifest(&inst).filter(|m| m.has_coop()).ok_or("В установленной сборке нет набора модов для Coop")?;
-        let installed = State::load(&install::state_path(&inst)).map_err(err)?;
+        let state_file = install::state_path(&inst);
+        let mut installed = State::load(&state_file).map_err(err)?;
+        if !coop::missing(&manifest, &installed).is_empty() {
+            if state.manifest.lock().unwrap().is_none() {
+                return Err("Нет связи с GitHub: нужно скачать моды для Coop".into());
+            }
+            installed.want_coop = true;
+            installed.save(&state_file).map_err(err)?;
+            log::info!("Coop requires downloading missing mods");
+            return Ok(true);
+        }
         coop::prepare(&inst, &manifest, &installed).map_err(err)?;
     }
     coop::set_active(&inst, active).map_err(err)?;
     log::info!("Coop {}", if active { "on" } else { "off" });
-    Ok(())
+    Ok(false)
 }
 
 /// Starts the game through MO2, or another of its executables (`executable`, a title).

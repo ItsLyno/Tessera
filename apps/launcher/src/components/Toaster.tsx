@@ -1,9 +1,10 @@
 import { Toast } from "@base-ui/react/toast";
-import { CircleAlert, TriangleAlert, X } from "lucide-react";
+import { CircleAlert, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useApp } from "../store";
 
 const NOTICE_MS = 8000;
+const INFO_MS = 4000;
 
 export function Toaster({ children }: { children: ReactNode }) {
   return (
@@ -19,11 +20,11 @@ export function Toaster({ children }: { children: ReactNode }) {
   );
 }
 
-// Errors stay until closed: they are the only trace of a failed action. Notices go by themselves.
 function Feed() {
   const { add } = Toast.useToastManager();
   const error = useApp((s) => s.error);
   const notice = useApp((s) => s.notice);
+  const info = useApp((s) => s.info);
   useEffect(() => {
     if (!error) return;
     add({ title: error, type: "error", timeout: 0, priority: "high" });
@@ -34,6 +35,11 @@ function Feed() {
     add({ title: notice, type: "warning", timeout: NOTICE_MS });
     useApp.setState({ notice: null });
   }, [notice]);
+  useEffect(() => {
+    if (!info) return;
+    add({ title: info, type: "info", timeout: INFO_MS });
+    useApp.setState({ info: null });
+  }, [info]);
   return null;
 }
 
@@ -47,6 +53,8 @@ function List() {
     >
       {t.type === "error" ? (
         <CircleAlert size={16} className="mt-px shrink-0 text-bad" />
+      ) : t.type === "info" ? (
+        <RotateCcw size={16} className="mt-px shrink-0 text-accent" />
       ) : (
         <TriangleAlert size={16} className="mt-px shrink-0 text-warn" />
       )}

@@ -63,6 +63,8 @@ runtime = [
     "bin/x64/plugins/address_library/**",
     "bin/x64/plugins/advancedcrashreporter/reports/**",
     "bin/x64/plugins/advancedcrashreporter/*.cache",
+    "bin/x64/plugins/advancedcrashreporter/engine-names.bin",
+    "bin/x64/plugins/advancedcrashreporter/module-names/**",
     "bin/x64/plugins/advancedcrashreporter/mod-inventory.txt",
     "red4ext/plugins/ultratool/*.cache",
     "r6/storages/redimgretriever/**",

@@ -663,6 +663,14 @@ pub async fn author_build(
         Some(change) => About::overlay(previous_about, change),
         None => previous_about,
     };
+    let mo2_ver_for_fetch = planned.mo2_version.clone();
+    let prev_for_mo2 = planned.previous.clone();
+    let mo2_source = tauri::async_runtime::spawn_blocking(move || {
+        lyno_core::publish::resolve_mo2_source(prev_for_mo2.as_ref(), &mo2_ver_for_fetch)
+    })
+    .await
+    .map_err(err)?
+    .map_err(|e| format!("Не удалось найти официальный релиз MO2 {}: {e}", planned.mo2_version))?;
     let opts = BuildOptions {
         game,
         name: planned.name,
@@ -670,6 +678,7 @@ pub async fn author_build(
         build_version: version.clone(),
         game_version,
         mo2_version: planned.mo2_version,
+        mo2_source: Some(mo2_source),
         base_url: format!("{}/{}", github_download_root(&repo), release_tag(&version)),
         out_dir: out,
         previous: planned.previous,

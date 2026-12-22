@@ -83,6 +83,35 @@ pub fn load_state(inst: &Instance, manifest: &Manifest, list: &ModList) -> Resul
             state.save(&path)?;
         }
     }
+    if manifest.mo2.is_some() && state.mo2_version.is_none() && state.base_hash.is_some() && inst.is_installed() {
+        let detected = crate::mo2::installed_version(inst).or_else(|| {
+            std::fs::read_to_string(installed_manifest_path(inst))
+                .ok()
+                .and_then(|t| Manifest::from_json(&t).ok())
+                .map(|m| m.mo2_version)
+        });
+        if detected.as_deref() == Some(manifest.mo2_version.as_str()) {
+            let mut mo2_files = Vec::new();
+            let mut config_files = Vec::new();
+            for f in std::mem::take(&mut state.base_files) {
+                let (first, rest) = f.split_once('/').unwrap_or((f.as_str(), ""));
+                let is_config = first.eq_ignore_ascii_case("profiles")
+                    || first.eq_ignore_ascii_case("stylesheets")
+                    || f.eq_ignore_ascii_case("ModOrganizer.ini")
+                    || f.eq_ignore_ascii_case("portable.txt")
+                    || !crate::publish::is_mo2_path(first, rest);
+                if is_config {
+                    config_files.push(f);
+                } else {
+                    mo2_files.push(f);
+                }
+            }
+            state.mo2_version = Some(manifest.mo2_version.clone());
+            state.mo2_files = mo2_files;
+            state.base_files = config_files;
+            state.save(&path)?;
+        }
+    }
     let finished = state.build_version.is_some()
         && state.last_update.as_ref().is_none_or(|u| state.build_version.as_deref() == Some(u.to.as_str()));
     if !finished {
@@ -177,17 +206,22 @@ fn jobs(manifest: &Manifest, plan: &UpdatePlan, cache: &Path) -> (Vec<Job>, Vec<
     let index = plan
         .actions
         .iter()
-        .map(|action| {
-            let (pkg, name) = match action {
-                Action::Base => (&manifest.base, "base"),
-                Action::Install { id } | Action::Update { id, .. } | Action::Repair { id, .. } => {
-                    let spec = manifest.mod_specs().find(|m| m.id == *id)?;
-                    (&spec.package, spec.id.as_str())
-                }
-                Action::Rename { .. } | Action::Remove { .. } => return None,
-            };
-            jobs.push(Job::new(pkg, name, cache));
-            Some(jobs.len() - 1)
+        .map(|action| match action {
+            Action::Mo2 => {
+                let mo2 = manifest.mo2.as_ref()?;
+                jobs.push(Job::from_mo2(mo2, &manifest.mo2_version, cache));
+                Some(jobs.len() - 1)
+            }
+            Action::Base => {
+                jobs.push(Job::new(&manifest.base, "base", cache));
+                Some(jobs.len() - 1)
+            }
+            Action::Install { id } | Action::Update { id, .. } | Action::Repair { id, .. } => {
+                let spec = manifest.mod_specs().find(|m| m.id == *id)?;
+                jobs.push(Job::new(&spec.package, spec.id.as_str(), cache));
+                Some(jobs.len() - 1)
+            }
+            Action::Rename { .. } | Action::Remove { .. } => None,
         })
         .collect();
     (jobs, index)
@@ -336,13 +370,42 @@ impl Installer<'_> {
             }
             on(Event::Step { index: i + 1, total, label: self.label(action) });
             match action {
+                Action::Mo2 => {
+                    let job = job_of[i].ok_or_else(|| Error::Manifest(format!("no package for action {i}")))?;
+                    fetch.wait(job)?;
+                    let paths = jobs[job].paths();
+                    let dest = staging.join("mo2");
+                    if dest.exists() {
+                        std::fs::remove_dir_all(&dest).map_err(|e| Error::io(&dest, e))?;
+                    }
+                    let mo2_files = crate::mo2::extract_runtime(&paths[0], &dest, self.game)?;
+                    for p in &paths {
+                        let _ = std::fs::remove_file(p);
+                    }
+                    package::merge_into(&dest, self.inst.root())?;
+                    let mut keep = mo2_files.clone();
+                    keep.extend(state.base_files.iter().cloned());
+                    remove_stale_base_files(&self.game.rules, self.inst.root(), &state.mo2_files, &keep)?;
+                    state.mo2_version = Some(self.manifest.mo2_version.clone());
+                    state.mo2_files = mo2_files;
+                    state.mo2_damaged = false;
+                }
                 Action::Base => {
                     let pkg = &self.manifest.base;
                     let dest = staging.join("base");
                     unpack(i, &|paths| package::unpack(paths, &dest, &pkg.hash))?;
                     let base_files: Vec<String> = tree::list_files(&dest)?.into_iter().map(|f| f.path).collect();
                     package::merge_into(&dest, self.inst.root())?;
-                    remove_stale_base_files(&self.game.rules, self.inst.root(), &state.base_files, &base_files)?;
+                    let mut keep = base_files.clone();
+                    if self.manifest.mo2.is_some() {
+                        keep.extend(state.mo2_files.iter().cloned());
+                    }
+                    remove_stale_base_files(&self.game.rules, self.inst.root(), &state.base_files, &keep)?;
+                    if self.manifest.mo2.is_none() {
+                        state.mo2_version = None;
+                        state.mo2_files.clear();
+                        state.mo2_damaged = false;
+                    }
                     state.base_hash = Some(pkg.hash.clone());
                     state.base_files = base_files;
                     state.base_damaged = false;
@@ -572,6 +635,7 @@ impl Installer<'_> {
     fn label(&self, action: &Action) -> String {
         let name = |id: &str| self.spec(id).map(|m| m.name.clone()).unwrap_or_else(|_| id.to_owned());
         match action {
+            Action::Mo2 => format!("Mod Organizer 2 {}", self.manifest.mo2_version),
             Action::Base => "Mod Organizer 2 и настройки".into(),
             Action::Install { id } => format!("Установка: {}", name(id)),
             Action::Update { id, .. } => format!("Обновление: {}", name(id)),
@@ -640,7 +704,7 @@ fn move_shadowing_files(rules: &Rules, overwrite: &Path, mod_dir: &Path, backup:
     if !overwrite.is_dir() {
         return Ok(());
     }
-    for f in tree::list_files_with(mod_dir, &|p| rules::is_hashed(p) && !rules.is_generated(p))? {
+    for f in tree::list_files_with(mod_dir, &|p| rules::is_hashed(p) && !rules.is_unshipped(p))? {
         let shadow = tree::from_slash(overwrite, &f.path);
         if !shadow.is_file() {
             continue;
@@ -677,7 +741,7 @@ fn backup_settings(rules: &Rules, from: &Path, backup: &Path) -> Result<()> {
     if !from.is_dir() {
         return Ok(());
     }
-    for f in tree::list_files_with(from, &|p| rules.is_settings(p) && !rules.is_generated(p))? {
+    for f in tree::list_files_with(from, &|p| rules.is_settings(p) && !rules.is_unshipped(p))? {
         let dest = unused_backup_path(tree::from_slash(backup, &f.path));
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;

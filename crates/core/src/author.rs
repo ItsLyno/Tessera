@@ -279,10 +279,29 @@ pub fn adopt(inst: &Instance, game: &crate::games::Game, manifest: &Manifest, ou
         removed: old.mods.iter().filter(|(id, _)| !mods.contains_key(*id)).map(|(_, m)| m.folder.clone()).collect(),
         own_copies: Vec::new(),
     };
+    let (mo2_version, mo2_files, base_files) = match &manifest.mo2 {
+        Some(_) => {
+            let slim: Vec<String> = crate::publish::slim_base_files(inst.root(), game, &manifest.profile, out_dir)?
+                .into_iter()
+                .map(|f| f.path)
+                .collect();
+            let slim_set: HashSet<String> = slim.iter().map(|p| p.to_ascii_lowercase()).collect();
+            let mo2_files = base_files(inst.root(), game, &manifest.profile, out_dir)?
+                .into_iter()
+                .map(|f| f.path)
+                .filter(|p| !slim_set.contains(&p.to_ascii_lowercase()))
+                .collect();
+            (Some(manifest.mo2_version.clone()), mo2_files, slim)
+        }
+        None => (None, Vec::new(), base_files(inst.root(), game, &manifest.profile, out_dir)?.into_iter().map(|f| f.path).collect()),
+    };
     let state = State {
         build_version: Some(manifest.build_version.clone()),
+        mo2_version,
+        mo2_files,
+        mo2_damaged: false,
         base_hash: Some(manifest.base.hash.clone()),
-        base_files: base_files(inst.root(), game, &manifest.profile, out_dir)?.into_iter().map(|f| f.path).collect(),
+        base_files,
         base_damaged: false,
         mods,
         removed: Default::default(),
@@ -290,6 +309,7 @@ pub fn adopt(inst: &Instance, game: &crate::games::Game, manifest: &Manifest, ou
         answers: Default::default(),
         fomod: Default::default(),
         separators: manifest.separator_folders(),
+        want_coop: old.want_coop,
         last_update: Some(record),
     };
     state.save(&path)?;

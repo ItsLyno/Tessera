@@ -43,6 +43,12 @@ impl Job {
         Self { parts }
     }
 
+    pub fn from_mo2(mo2: &crate::manifest::Mo2Spec, version: &str, cache: &Path) -> Self {
+        let part = Part { url: mo2.url.clone(), size: mo2.size, blake3: String::new() };
+        let path = cache.join(format!("mo2-{version}.7z"));
+        Self { parts: vec![(part, path)] }
+    }
+
     pub fn paths(&self) -> Vec<PathBuf> {
         self.parts.iter().map(|(_, p)| p.clone()).collect()
     }

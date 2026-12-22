@@ -75,9 +75,10 @@ enum Command {
         /// The build's author shown in the library.
         #[arg(long)]
         author: Option<String>,
-        /// Cover picture of the build in the library: an https URL, 16:9.
         #[arg(long)]
         cover: Option<String>,
+        #[arg(long)]
+        bundle_mo2: bool,
     },
     /// Upload the assets from `build` and push the manifest to the beta channel.
     ///
@@ -137,6 +138,7 @@ fn build_cmd(command: Command) -> ExitCode {
         description,
         author,
         cover,
+        bundle_mo2,
     } = command
     else {
         unreachable!()
@@ -163,6 +165,14 @@ fn build_cmd(command: Command) -> ExitCode {
         changelog.extend(prev.changelog.iter().filter(|e| e.version != build_version).cloned());
     }
 
+    let mo2_source = if bundle_mo2 {
+        None
+    } else {
+        match lyno_core::publish::resolve_mo2_source(previous.as_ref(), &mo2_version) {
+            Ok(spec) => Some(spec),
+            Err(e) => return fail(format!("failed to resolve official MO2 {mo2_version}: {e} (pass --bundle-mo2 to pack MO2 inside base)")),
+        }
+    };
     let about = About::overlay(previous.as_ref().and_then(|m| m.about.clone()), About { description, author, cover });
     let opts = BuildOptions {
         game,
@@ -171,6 +181,7 @@ fn build_cmd(command: Command) -> ExitCode {
         build_version: build_version.clone(),
         game_version,
         mo2_version,
+        mo2_source,
         base_url: format!("{}/{}", github_download_root(&repo), release_tag(&build_version)),
         out_dir: out.clone(),
         previous,

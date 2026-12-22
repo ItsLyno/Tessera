@@ -12,7 +12,9 @@ import {
   History,
   Info,
   Layers,
+  LayoutList,
   Link2,
+  ListOrdered,
   Lock,
   MoreHorizontal,
   PackagePlus,
@@ -22,6 +24,7 @@ import {
   Plus,
   Power,
   PowerOff,
+  Redo2,
   RefreshCw,
   RotateCw,
   ScrollText,
@@ -35,7 +38,6 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import {
   memo,
   useCallback,
@@ -49,7 +51,6 @@ import {
 } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { api, OVERWRITE, type ModUpdateRow, type Need, type UserRow } from "../api";
-import { updateDownloads } from "../catalog";
 import { registerDropTarget } from "../dropZone";
 import { formatBytes, plural } from "../format";
 import {
@@ -61,6 +62,7 @@ import {
   groupMods,
   HEADER_HEIGHT,
   indexBuildMods,
+  isBuildMod,
   isBuildModChange,
   isBuildModOff,
   overwriteTargetMods,
@@ -74,7 +76,21 @@ import {
   type UserMod,
 } from "../modsModel";
 import { buildModView, userModView } from "../modInspector";
-import { activeInstance, useApp } from "../store";
+import { useModCards } from "../modCards";
+import { availableUpdates, startModUpdates, UPDATE_ALL_HINT } from "../modUpdates";
+import {
+  buildOverview,
+  CORE_KEY,
+  initialView,
+  overviewSectionAt,
+  overviewStatus,
+  sectionTitle,
+  type ModsView,
+  type OverviewRow,
+  type OverviewSectionRow,
+} from "../modsOverview";
+import { readModsKeyContext, resolveModsHotkey } from "../modsHotkeys";
+import { activeInstance, modsLockReason, useApp } from "../store";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Checkbox } from "../components/Checkbox";
@@ -85,15 +101,17 @@ import { pressToDrag } from "../components/DragGhost";
 import { GameCover } from "../components/GamePicker";
 import { InstanceSetup } from "../components/InstanceSetup";
 import { LogViewer } from "../components/LogViewer";
+import { MenuButton } from "../components/MenuButton";
 import { ModInspector } from "../components/ModInspector";
 import { ModMetadataEditor } from "../components/ModMetadataEditor";
 import { ModlistHistory } from "../components/ModlistHistory";
 import { Bisect } from "../components/Bisect";
-import { Notices } from "../components/Notices";
-import { PageTitle } from "../components/PageTitle";
-import { segmentedGroupClassName } from "../components/SegmentedControl";
+import { OverviewModRow, OverviewSectionHeader, type OverviewControl } from "../components/ModsOverviewRows";
+import { SegmentedGroup, SegmentedItem, segmentedGroupClassName } from "../components/SegmentedControl";
 import { Skeleton } from "../components/Skeleton";
 import { Slot } from "../components/Slot";
+import { Switch } from "../components/Switch";
+import { UpdateStrip } from "../components/UpdateProgress";
 
 type Filter = "all" | "off" | "changes" | "updates";
 type Target = {
@@ -138,6 +156,10 @@ const DEFAULT_VIEWPORT_HEIGHT = 800;
 const OVERSCAN_ROWS = 8;
 
 const EMPTY_NEEDS: Need[] = [];
+const EMPTY_URLS: string[] = [];
+const VIEW_KEY = "mods.view";
+const OFF_HINT =
+  "Выключенный мод остаётся установленным. Удалённый не вернётся с обновлением сборки, пока вы не вернёте его через меню мода.";
 
 const openModFolder = (t: Target) => (t.id ? api.openModFolder(t.id) : api.openUserModFolder(t.folder));
 const EMPTY_DEPS: BuildMod[] = [];
@@ -153,6 +175,8 @@ export function Mods() {
     openSettings,
     openWizard,
     setModEnabled,
+    switchMods,
+    modsFocus,
     settings,
     nexus,
     nexusUpdates,
@@ -160,12 +184,15 @@ export function Mods() {
     checkNexus,
     userMods,
     refreshLocalMods,
-    refreshStatus,
     dragActive,
     dragMove,
     fileOver,
     overwrite,
     installArchive,
+    undoStatus,
+    undoBusy,
+    undoModlist,
+    redoModlist,
   } = useApp(
     useShallow((s) => ({
       run: s.run,
@@ -177,6 +204,8 @@ export function Mods() {
       openSettings: s.openSettings,
       openWizard: s.openWizard,
       setModEnabled: s.setModEnabled,
+      switchMods: s.switchMods,
+      modsFocus: s.modsFocus,
       settings: s.settings,
       nexus: s.nexus,
       nexusUpdates: s.nexusUpdates,
@@ -184,12 +213,15 @@ export function Mods() {
       checkNexus: s.checkNexus,
       userMods: s.userMods,
       refreshLocalMods: s.refreshLocalMods,
-      refreshStatus: s.refreshStatus,
       dragActive: s.drag !== null,
       dragMove: !!s.drag?.move,
       fileOver: s.fileOver,
       overwrite: s.overwrite,
       installArchive: s.installArchive,
+      undoStatus: s.undoStatus,
+      undoBusy: s.undoBusy,
+      undoModlist: s.undoModlist,
+      redoModlist: s.redoModlist,
     })),
   );
 
@@ -206,21 +238,12 @@ export function Mods() {
   useEffect(() => {
     const { build: b, userMods: u } = useApp.getState();
     if (b !== null || u !== null) void reload();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "F5") return;
-      e.preventDefault();
-      void reload();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   }, [reload]);
 
   const nexusUpdate = useMemo(() => {
     const map = new Map<string, NexusUpdate>();
-    for (const m of nexusUpdates?.mods ?? []) {
-      if (m.status.kind === "update" && m.canUpdate) {
-        map.set(m.folder, { version: m.status.version, url: m.pageUrl, row: m });
-      }
+    for (const m of availableUpdates(nexusUpdates)) {
+      map.set(m.folder, { version: m.status.kind === "update" ? m.status.version : null, url: m.pageUrl, row: m });
     }
     return map;
   }, [nexusUpdates]);
@@ -240,7 +263,30 @@ export function Mods() {
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
+  const author = !!settings?.authorMode;
+  const isBuild = !!activeInstance(settings)?.modpack;
+  const [savedView, setSavedView] = useState(() => localStorage.getItem(VIEW_KEY));
+  const view = initialView(savedView, { isBuild, author });
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const changeView = (next: ModsView) => {
+    localStorage.setItem(VIEW_KEY, next);
+    setSavedView(next);
+  };
+  const [folds, setFolds] = useState<Record<ModsView, Set<string>>>(() => ({
+    order: loadCollapsed("order"),
+    overview: loadCollapsed("overview"),
+  }));
+  const collapsed = folds[view];
+  const changeCollapsed = useCallback((change: (prev: Set<string>) => Set<string>) => {
+    setFolds((prev) => {
+      const v = viewRef.current;
+      const next = change(prev[v]);
+      if (next === prev[v]) return prev;
+      saveCollapsed(v, next);
+      return { ...prev, [v]: next };
+    });
+  }, []);
   const [menu, setMenu] = useState<Menu | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const dropLineRef = useRef<HTMLDivElement>(null);
@@ -268,20 +314,31 @@ export function Mods() {
   selectedRef.current = selected;
   const anchor = useRef<string | null>(null);
 
+  useEffect(() => {
+    if (!modsFocus) return;
+    if (modsFocus.kind === "updates") {
+      setFilter("updates");
+      setQuery("");
+    } else {
+      setFilter("all");
+      setQuery(modsFocus.name);
+      setSelected(new Set([modsFocus.name]));
+      anchor.current = modsFocus.name;
+    }
+    useApp.setState({ modsFocus: null });
+  }, [modsFocus]);
+
   const toggleGroup = useCallback((title: string) => {
-    setCollapsed((prev) => {
+    changeCollapsed((prev) => {
       const next = new Set(prev);
       if (!next.delete(title)) next.add(title);
-      saveCollapsed(next);
       return next;
     });
-  }, []);
+  }, [changeCollapsed]);
 
   const setAllCollapsed = useCallback((titles: string[]) => {
-    const next = new Set(titles);
-    setCollapsed(next);
-    saveCollapsed(next);
-  }, []);
+    changeCollapsed(() => new Set(titles));
+  }, [changeCollapsed]);
 
   const installedVersion = build?.installedVersion ?? null;
   const amongBuild = useMemo(
@@ -310,13 +367,9 @@ export function Mods() {
   const shown = useMemo(() => groups.reduce((n, g) => n + g.mods.length, 0), [groups]);
   const updateCount = nexusUpdate.size;
   const account = nexus?.account ?? null;
-  const locked = !!progress || !!backupProgress || !!status?.backingUp || !!status?.gameRunning || !!status?.mo2Running;
-  const lockReason = progress
-    ? "Дождитесь окончания обновления"
-    : backupProgress || status?.backingUp
-      ? "Дождитесь окончания резервного копирования"
-      : "Закройте игру и Mod Organizer 2, чтобы включать и выключать моды";
-  const author = !!settings?.authorMode;
+  const lockedBy = modsLockReason({ progress, backupProgress, status });
+  const locked = lockedBy !== null;
+  const lockReason = lockedBy ?? "";
 
   const buildTarget = useCallback(
     (m: BuildMod): Target => ({
@@ -435,10 +488,11 @@ export function Mods() {
 
   const switchable = useCallback(
     (t: Target) =>
-      t.installed &&
       !t.removed &&
-      (author || !t.id || (t.optional && (buildIndex.requiredBy.get(t.id)?.length ?? 0) === 0)),
-    [author, buildIndex.requiredBy],
+      (t.installed
+        ? author || !t.id || (t.optional && (buildIndex.requiredBy.get(t.id)?.length ?? 0) === 0)
+        : !author && !!t.id && t.optional && !!installedVersion && (buildIndex.requiredBy.get(t.id)?.length ?? 0) === 0),
+    [author, buildIndex.requiredBy, installedVersion],
   );
 
   const deletable = useCallback(
@@ -472,21 +526,13 @@ export function Mods() {
   }, [selected, targets, priority, nexusUpdate, buildIndex, lastTo, userMods]);
 
   const switchMany = useCallback(
-    (ts: Target[], enabled: boolean) => {
-      const changes = ts
-        .filter((item) => switchable(item) && item.enabled !== enabled)
-        .map((t) => ({ id: t.id, folder: t.folder, enabled }));
-      if (changes.length === 0) return;
-      void run(async () => {
-        await api.setModsEnabled(changes);
-        await refreshLocalMods();
-        void refreshStatus();
-      });
-    },
-    [run, switchable, refreshLocalMods, refreshStatus],
+    (ts: Target[], enabled: boolean) =>
+      void switchMods(
+        ts.filter((item) => switchable(item) && item.enabled !== enabled).map((t) => ({ id: t.id, folder: t.folder, enabled })),
+      ),
+    [switchMods, switchable],
   );
 
-  const isBuild = !!activeInstance(settings)?.modpack;
   const dropping = dragActive || fileOver;
   const expand = dropping && !dragMove;
   const q = query.trim().toLowerCase();
@@ -565,6 +611,23 @@ export function Mods() {
   const flatListRef = useRef(flatList);
   flatListRef.current = flatList;
 
+  const overview = useMemo(
+    () =>
+      buildOverview({
+        groups,
+        userGroups: filter === "changes" ? [] : userGroups,
+        collapsed,
+        expandAll: !!q || filter !== "all",
+        isBuild,
+        ownKey: USER_SEPARATOR,
+      }),
+    [groups, userGroups, collapsed, q, filter, isBuild],
+  );
+  const shownList = view === "overview" ? overview : flatList;
+  const shownListRef = useRef(shownList);
+  shownListRef.current = shownList;
+
+
   const listReady =
     !!settings &&
     !!activeInstance(settings) &&
@@ -591,13 +654,14 @@ export function Mods() {
         if (!list) return null;
         const rect = list.getBoundingClientRect();
         if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return null;
+        if (viewRef.current === "overview") return { after: null, lineY: 0 };
         const yInContent = y - rect.top + list.scrollTop - HEADER_HEIGHT;
         return findDropSpot(flatListRef.current.items, yInContent);
       },
       highlight: (lineY) => {
         const lineEl = dropLineRef.current;
         if (!lineEl) return;
-        if (lineY === null) {
+        if (lineY === null || viewRef.current === "overview") {
           lineEl.style.opacity = "0";
         } else {
           lineEl.style.transform = `translateY(${Math.max(0, lineY - 1)}px)`;
@@ -621,7 +685,7 @@ export function Mods() {
     }
     if (listRef.current) listRef.current.scrollTop = 0;
     setScrollTop(0);
-  }, [q, filter]);
+  }, [q, filter, view]);
 
   const handleScroll = useCallback(() => {
     if (scrollRaf.current) return;
@@ -634,25 +698,24 @@ export function Mods() {
 
   const jump = useCallback(
     (key: string) => {
-      setCollapsed((prev) => {
+      changeCollapsed((prev) => {
         if (!prev.has(key)) return prev;
         const next = new Set(prev);
         next.delete(key);
-        saveCollapsed(next);
         return next;
       });
       requestAnimationFrame(() => {
-        const top = flatListRef.current.groupTops.get(key);
+        const top = shownListRef.current.groupTops.get(key);
         if (top === undefined || !listRef.current) return;
         listRef.current.scrollTo({ top, behavior: "smooth" });
       });
     },
-    [],
+    [changeCollapsed],
   );
 
   const selectRow = useCallback((e: MouseEvent, key: string) => {
     const add = e.ctrlKey || e.metaKey;
-    const rows = flatListRef.current.selectableKeys;
+    const rows = shownListRef.current.selectableKeys;
     const prev = selectedRef.current;
     const next = add ? new Set(prev) : new Set<string>();
     const a = rows.indexOf(anchor.current ?? "");
@@ -721,41 +784,79 @@ export function Mods() {
     [startMoveTarget],
   );
 
-  const onKey = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.target !== e.currentTarget) return;
-      if (e.key === "Escape") setSelected(new Set());
-      else if (e.key === "a" && (e.ctrlKey || e.metaKey)) setSelected(new Set(flatListRef.current.selectableKeys));
-      else if (e.key === " " && picked.length > 0 && !locked) switchMany(picked, !picked[0].enabled);
-      else if (e.key === "Delete" && !locked && picked.some(deletable)) {
-        const many = picked.filter(deletable);
-        setDialog({ kind: "delete", target: many[0], many });
-      } else return;
+  useEffect(() => {
+    const onHotkey = (e: KeyboardEvent) => {
+      const action = resolveModsHotkey(e, readModsKeyContext(e.target, picked.length > 0));
+      if (!action) return;
       e.preventDefault();
-    },
-    [picked, locked, switchMany, deletable],
-  );
+      if (action === "reload") {
+        void reload();
+      } else if (action === "search") {
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      } else if (action === "undo") {
+        if (!locked && !undoBusy && undoStatus.undo) void undoModlist();
+      } else if (action === "redo") {
+        if (!locked && !undoBusy && undoStatus.redo) void redoModlist();
+      } else if (action === "selectAll") {
+        setSelected(new Set(shownListRef.current.selectableKeys));
+      } else if (action === "clearSelection") {
+        setSelected(new Set());
+      } else if (action === "rename") {
+        if (!locked && picked.length === 1 && own(picked[0].folder)) {
+          setDialog({ kind: "rename", target: picked[0] });
+        }
+      } else if (action === "toggleSelected") {
+        if (!locked && picked.length > 0) switchMany(picked, !picked[0].enabled);
+      } else if (action === "deleteSelected") {
+        if (!locked && picked.some(deletable)) {
+          const many = picked.filter(deletable);
+          setDialog({ kind: "delete", target: many[0], many });
+        }
+      }
+    };
+    window.addEventListener("keydown", onHotkey);
+    return () => window.removeEventListener("keydown", onHotkey);
+  }, [reload, locked, undoBusy, undoStatus, undoModlist, redoModlist, picked, own, switchMany, deletable]);
 
   const nav = useMemo<NavItem[]>(
-    () => [
+    () => view === "overview" ? overview.sections.map((s) => ({
+      key: s.key,
+      title: s.area ? `${s.area} - ${s.title}` : s.title,
+      color: s.color,
+      count: s.count,
+    })) : [
       ...groups.flatMap((g) => (g.title ? [{ key: g.title, title: g.title, color: g.color, count: g.mods.length }] : [])),
       ...(showUser ? [{ key: USER_SEPARATOR, title: isBuild ? "Мои моды" : "Моды", color: null, count: userModsShown }] : []),
       ...(showUser ? userSeps.map((g) => ({ key: rowKey(g.sep!), title: g.sep!.title, color: g.sep!.color, count: g.mods.length })) : []),
     ],
-    [groups, showUser, isBuild, userModsShown, userSeps],
+    [view, overview.sections, groups, showUser, isBuild, userModsShown, userSeps],
   );
 
-  const effectiveScrollTop = clampScrollTop(scrollTop, flatList.totalHeight, viewportHeight);
+  const effectiveScrollTop = clampScrollTop(scrollTop, shownList.totalHeight, viewportHeight);
 
-  const { groupKey: current, stickySeparator } = useMemo(
-    () => activeGroupAt(flatList.items, effectiveScrollTop),
-    [flatList.items, effectiveScrollTop],
+  const orderPosition = useMemo(() => activeGroupAt(flatList.items, effectiveScrollTop), [flatList.items, effectiveScrollTop]);
+  const overviewPosition = useMemo(() => overviewSectionAt(overview.items, effectiveScrollTop), [overview.items, effectiveScrollTop]);
+  const current = view === "overview" ? overviewPosition.groupKey : orderPosition.groupKey;
+
+  const visibleRows = useMemo(() => {
+    const visible = <T extends { top: number; height: number }>(items: T[]) => {
+      const { start, end } = visibleRange(items, effectiveScrollTop, viewportHeight, OVERSCAN_ROWS);
+      return items.slice(start, end);
+    };
+    return view === "overview"
+      ? { view, items: visible(overview.items) }
+      : { view, items: visible(flatList.items) };
+  }, [view, overview.items, flatList.items, effectiveScrollTop, viewportHeight]);
+
+  const allUrls = useMemo(
+    () => (view === "overview" ? [...buildIndex.all, ...(userMods ?? [])].flatMap((m) => (m.kind === "mod" && m.nexusUrl ? [m.nexusUrl] : [])) : EMPTY_URLS),
+    [view, buildIndex.all, userMods],
   );
-
-  const visibleSlice = useMemo(() => {
-    const { start, end } = visibleRange(flatList.items, effectiveScrollTop, viewportHeight, OVERSCAN_ROWS);
-    return flatList.items.slice(start, end);
-  }, [flatList.items, effectiveScrollTop, viewportHeight]);
+  const cardOf = useModCards(
+    visibleRows.view === "overview" ? visibleRows.items.map((r) => (r.kind === "mod" ? r.mod.nexusUrl : null)) : EMPTY_URLS,
+    allUrls,
+  );
 
   const active = nav.some((n) => n.key === current) ? current : nav[0]?.key;
   const allFolded = nav.length > 0 && nav.every((n) => collapsed.has(n.key));
@@ -767,7 +868,7 @@ export function Mods() {
     return (
       <div className="mx-auto max-w-[1600px] px-6 pt-4">
         <p className="text-muted">{buildError}</p>
-        <Notices />
+        {progress && <UpdateStrip progress={progress} />}
       </div>
     );
   }
@@ -907,67 +1008,184 @@ export function Mods() {
     );
   };
 
+  const coreHealthy = !buildIndex.all.some((m) => !m.optional && (m.damaged || buildIndex.missingDependency.has(m.id)));
+
+  const renderOverviewSection = (section: OverviewSectionRow) => (
+    <OverviewSectionHeader section={section} healthy={coreHealthy} onToggle={() => toggleGroup(section.key)} />
+  );
+
+  const overviewControl = (target: Target): OverviewControl => {
+    if (switchable(target)) {
+      const on = target.installed && target.enabled;
+      return {
+        kind: "switch",
+        checked: on,
+        disabled: locked,
+        title: locked ? lockReason : !target.installed ? "Скачать и включить мод" : on ? "Выключить мод" : "Включить мод",
+        onChange: (enabled) => switchMany([target], enabled),
+      };
+    }
+    if (!target.installed || target.removed) return null;
+    const dependents = (target.id && buildIndex.requiredBy.get(target.id)) || EMPTY_DEPS;
+    return {
+      kind: "lock",
+      title: target.optional
+        ? `Нужен включённым модам: ${dependents.map((d) => d.title ?? d.name).join(", ")}`
+        : "Обязательный мод: отмечен автором как основа сборки",
+    };
+  };
+
+  const renderOverviewRow = (item: OverviewRow) => {
+    if (item.kind === "section") return renderOverviewSection(item);
+    const m = item.mod;
+    const target = targets.get(m.name);
+    if (!target) return null;
+    const card = cardOf(m.nexusUrl);
+    const update = nexusUpdate.get(m.name);
+    return (
+      <OverviewModRow
+        folder={m.name}
+        title={target.label}
+        summary={(isBuildMod(m) ? m.description : null) ?? card?.summary ?? null}
+        card={card}
+        color={item.color}
+        on={target.installed && target.enabled && !target.removed}
+        status={
+          isBuildMod(m)
+            ? overviewStatus(m, { missingDependency: buildIndex.missingDependency.has(m.id), installedVersion })
+            : m.buildId
+              ? { label: "Ваша версия", tone: "secondary", title: "Обновления сборки её не трогают. Вернуть версию сборки можно в меню мода" }
+              : null
+        }
+        update={update ? { version: update.version, onClick: () => void run(() => startNexusUpdate(update, account)) } : null}
+        control={overviewControl(target)}
+        tone={rowTone(selected.has(m.name), menu?.target.folder === m.name)}
+        onSelect={selectRow}
+        onContext={openFolderContext}
+        onMenu={openFolderMenu}
+      />
+    );
+  };
+
   return (
     <div className="flex h-full flex-col">
-      <div className="relative z-20 px-6 pt-4">
-        <div className="flex items-end justify-between gap-6">
-          <PageTitle
-            sub={
-              (build
-                ? `${buildIndex.all.length} ${plural(buildIndex.all.length, "мод", "мода", "модов")} · сборка ${build.latestVersion}`
-                : `${userModCount} ${plural(userModCount, "мод", "мода", "модов")} · Mod Organizer 2`) +
-              (status?.coopActive ? " · профиль Coop: набор автора, не меняется" : "")
-            }
-          >
-            Моды
-          </PageTitle>
-          <div className="flex items-center gap-3">
-            {(buildIndex.offCount > 0 || buildIndex.changeCount > 0 || updateCount > 0 || filter !== "all") && (
-              <div role="group" aria-label="Фильтр модов" className={segmentedGroupClassName}>
-                <Chip active={filter === "all"} onClick={() => setFilter("all")}>
-                  Все
-                </Chip>
-                {buildIndex.offCount > 0 && (
-                  <Chip active={filter === "off"} onClick={() => setFilter("off")} count={buildIndex.offCount}>
-                    Выключенные
-                  </Chip>
-                )}
-                {buildIndex.changeCount > 0 && (
-                  <Chip active={filter === "changes"} onClick={() => setFilter("changes")} count={buildIndex.changeCount}>
-                    Изменения
-                  </Chip>
-                )}
-                {updateCount > 0 && (
-                  <Chip active={filter === "updates"} onClick={() => setFilter("updates")} count={updateCount}>
-                    Обновления
-                  </Chip>
-                )}
-              </div>
+      <h1 className="sr-only">Моды</h1>
+      <Slot name="toolbar">
+        <SegmentedGroup<ModsView>
+          aria-label="Вид списка"
+          value={[view]}
+          onValueChange={([next]) => next && changeView(next)}
+          className="h-9 shrink-0 items-center border-line bg-surface/95 px-1"
+        >
+          <SegmentedItem value="overview" title="Что стоит в игре: картинки, описания, категории" className="h-7">
+            <LayoutList size={14} />
+            <span className="max-xl:sr-only">Обзор</span>
+          </SegmentedItem>
+          <SegmentedItem value="order" title="Порядок загрузки, как в Mod Organizer 2: ниже в списке — важнее" className="h-7">
+            <ListOrdered size={14} />
+            <span className="max-xl:sr-only">Порядок</span>
+          </SegmentedItem>
+        </SegmentedGroup>
+        <label className="relative w-72 min-w-24 shrink">
+          <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
+          <input
+            value={query}
+            ref={searchRef}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              setQuery("");
+              listRef.current?.focus();
+            }}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Найти мод"
+            title="Просто начните печатать"
+            aria-label="Найти мод"
+            spellCheck={false}
+            className="h-9 w-full rounded-lg border border-line bg-surface/95 pr-3 pl-9 text-[13px] outline-none placeholder:text-faint focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
+          />
+        </label>
+      </Slot>
+      <div className="relative z-20 px-6 pt-1 pb-2">
+        <div className="flex h-8 items-center gap-3">
+          <div role="group" aria-label="Фильтр модов" className={`${segmentedGroupClassName} shrink-0`}>
+            <Chip active={filter === "all"} onClick={() => setFilter("all")} count={build ? buildIndex.all.length + userModCount : userModCount}>
+              Все
+            </Chip>
+            {buildIndex.offCount > 0 && (
+              <Chip active={filter === "off"} onClick={() => setFilter("off")} count={buildIndex.offCount}>
+                Выключенные
+              </Chip>
             )}
-            <label className="relative w-64">
-              <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
-              <input
-                value={query}
-                ref={searchRef}
-                onKeyDown={(e) => {
-                  if (e.key !== "Escape") return;
-                  setQuery("");
-                  listRef.current?.focus();
-                }}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Поиск: просто начните печатать"
-                spellCheck={false}
-                className="h-8 w-full rounded-control border border-input bg-surface pr-3 pl-9 text-[13px] outline-none placeholder:text-faint focus:border-accent/64 focus:ring-2 focus:ring-accent/16"
-              />
-            </label>
+            {buildIndex.changeCount > 0 && (
+              <Chip active={filter === "changes"} onClick={() => setFilter("changes")} count={buildIndex.changeCount}>
+                Изменения
+              </Chip>
+            )}
+            {updateCount > 0 && (
+              <Chip active={filter === "updates"} onClick={() => setFilter("updates")} count={updateCount}>
+                Обновления
+              </Chip>
+            )}
+          </div>
+          <div className="ml-auto flex min-w-0 items-center gap-1">
+            <span className="truncate pr-2 font-mono text-xs text-muted tabular-nums max-xl:hidden">
+              {build ? `сборка ${build.installedVersion ?? build.latestVersion}` : "Mod Organizer 2"}
+            </span>
+            {status?.coopActive && (
+              <Badge variant="info" title="Профиль Coop: набор автора, не меняется" className="mr-2">Coop</Badge>
+            )}
+            {(status?.gameRunning || status?.mo2Running) && (
+              <Badge variant="secondary" title={lockReason} className="mr-2">
+                <Lock />
+                Только чтение
+              </Badge>
+            )}
             {(reloading || nexusChecking) && (
-              <span className="flex items-center gap-1.5 text-[12px] text-muted">
+              <span className="flex items-center gap-1.5 pr-2 text-[12px] text-muted">
                 {nexusChecking ? <CircleArrowUp size={14} className="animate-pulse" /> : <RotateCw size={14} className="animate-spin" />}
                 {nexusChecking && <span className="font-mono tabular-nums">{`Nexus ${nexusChecking.done}/${nexusChecking.total}`}</span>}
               </span>
             )}
+            {filter === "updates" && account && updateCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title={UPDATE_ALL_HINT}
+                onClick={() => run(() => startModUpdates([...nexusUpdate.values()].map((u) => u.row), account.premium))}
+              >
+                <Download size={15} />
+                Обновить все
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Установить мод из архива (zip, 7z, rar), как в MO2. Архив можно и перетащить на список"
+              onClick={async () => {
+                for (const file of await api.pickArchives()) await installArchive(file, null);
+              }}
+            >
+              <PackagePlus size={15} />
+              Установить мод
+            </Button>
             <PageMenu
               items={[
+                {
+                  label: "Отменить",
+                  hint: "Ctrl+Z",
+                  icon: Undo2,
+                  disabled: locked || undoBusy || !undoStatus.undo,
+                  title: locked ? lockReason : (undoStatus.undo ?? "Нечего отменять"),
+                  onClick: () => void undoModlist(),
+                },
+                {
+                  label: "Повторить",
+                  hint: "Ctrl+Shift+Z",
+                  icon: Redo2,
+                  disabled: locked || undoBusy || !undoStatus.redo,
+                  title: locked ? lockReason : (undoStatus.redo ?? "Нечего повторять"),
+                  onClick: () => void redoModlist(),
+                },
                 { label: "Перечитать с диска", hint: "F5", icon: RotateCw, disabled: reloading, onClick: () => void reload() },
                 ...(build?.setup
                   ? [{ label: "Мастер установки", icon: Wand2, title: "Поменять ответы: что из сборки поставить и как", disabled: locked, onClick: () => openWizard("full") }]
@@ -985,44 +1203,24 @@ export function Mods() {
                 },
               ]}
             />
-            {updateCount > 0 && account && (
-              <Button
-                title="Открыть страницы скачивания по очереди: каждое обновление встанет на место старой версии"
-                onClick={() => run(() => startModUpdates([...nexusUpdate.values()].map((u) => u.row), account.premium))}
-              >
-                <Download size={15} />
-                Обновить все
-              </Button>
-            )}
-            <Button
-              title="Установить мод из архива (zip, 7z, rar), как в MO2. Архив можно и перетащить на список"
-              onClick={async () => {
-                for (const file of await api.pickArchives()) await installArchive(file, null);
-              }}
-            >
-              <PackagePlus size={15} />
-              Установить мод
-            </Button>
           </div>
         </div>
 
-        <Notices />
         <Bisect starting={bisecting} onStartClose={() => setBisecting(false)} locked={locked} lockReason={lockReason} onChanged={reload} />
         {filter === "off" && (
-          <p className="mt-3 text-[13px] text-muted">
-            Выбор сохраняется при обновлениях сборки. Выключенный мод остаётся установленным, удалённый обновления не
-            вернут, пока вы сами не вернёте его через меню мода. Подтверждённые автором зависимости защищены:
-            сначала выключите моды, которым они нужны.
+          <p className="mt-2 truncate text-xs text-muted" title={OFF_HINT}>
+            {OFF_HINT}
           </p>
         )}
         {filter === "changes" && last && last.removed.length > 0 && (
-          <p className="mt-3 text-[13px] text-muted">
+          <p className="mt-2 truncate text-xs text-muted" title={last.removed.join(", ")}>
             Удалены в {last.to}: {last.removed.join(", ")}
           </p>
         )}
       </div>
 
-      <div className="mt-4 flex min-h-0 flex-1">
+      {progress && <UpdateStrip progress={progress} />}
+      <div className="flex min-h-0 flex-1">
         <Slot name="categories">
           {nav.length > 0 && (
             <div className="flex h-8 items-center justify-between pl-2 text-[11px] text-faint">
@@ -1041,30 +1239,39 @@ export function Mods() {
         <div
           ref={listRef}
           onScroll={handleScroll}
-          onKeyDown={onKey}
           tabIndex={0}
           data-drop-zone
           className={`min-h-0 flex-1 overflow-y-auto border-t border-line bg-bg outline-none transition-shadow select-none ${dropping ? "ring-1 ring-accent/40 ring-inset" : ""}`}
         >
-          <div className={`${ROW_GRID} label sticky top-0 z-10 h-9 border-b border-line bg-bg text-left`}>
-            <div className="pl-5 font-medium" title={PRIORITY_HINT}>
-              #
-            </div>
-            <div className="font-medium" title={PRIORITY_HINT}>
-              Название <span className="font-normal text-faint">· ниже в списке — важнее</span>
-            </div>
-            <div className="font-medium">Версия</div>
-            <div className="pr-5" />
-          </div>
-          <div className="sticky top-9 z-[5] h-0 overflow-visible">
-            {stickySeparator && <div className="h-8">{renderSeparator(stickySeparator)}</div>}
-          </div>
-          <div className="relative" style={{ height: flatList.totalHeight }}>
-            {visibleSlice.map((item) => (
-              <div key={item.key} className="absolute inset-x-0" style={{ top: item.top, height: item.height }}>
-                {renderRow(item)}
+          {view === "order" && (
+            <div className={`${ROW_GRID} label sticky top-0 z-10 h-9 border-b border-line bg-bg text-left`}>
+              <div className="pl-5 font-medium" title={PRIORITY_HINT}>
+                #
               </div>
-            ))}
+              <div className="font-medium" title={PRIORITY_HINT}>
+                Название <span className="font-normal text-faint">· ниже в списке — важнее</span>
+              </div>
+              <div className="font-medium">Версия</div>
+              <div className="pr-5" />
+            </div>
+          )}
+          <div className={`sticky z-[5] h-0 overflow-visible ${view === "order" ? "top-9" : "top-0"}`}>
+            {view === "order"
+              ? orderPosition.stickySeparator && <div className="h-8">{renderSeparator(orderPosition.stickySeparator)}</div>
+              : overviewPosition.sticky && renderOverviewSection(overviewPosition.sticky)}
+          </div>
+          <div className="relative" style={{ height: shownList.totalHeight }}>
+            {visibleRows.view === "overview"
+              ? visibleRows.items.map((item) => (
+                  <div key={`${item.kind}:${item.key}`} className="absolute inset-x-0" style={{ top: item.top, height: item.height }}>
+                    {renderOverviewRow(item)}
+                  </div>
+                ))
+              : visibleRows.items.map((item) => (
+                  <div key={item.key} className="absolute inset-x-0" style={{ top: item.top, height: item.height }}>
+                    {renderRow(item)}
+                  </div>
+                ))}
             <div
               ref={dropLineRef}
               aria-hidden
@@ -1189,22 +1396,6 @@ const CategoryNav = memo(function CategoryNav(props: {
         );
       })}
     </nav>
-  );
-});
-
-const MenuButton = memo(function MenuButton({ onOpen }: { onOpen: (x: number, y: number) => void }) {
-  return (
-    <button
-      onClick={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        onOpen(r.right, r.bottom + 4);
-      }}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted opacity-0 transition-[opacity,background-color] group-hover/row:opacity-100 group-hover/sep:opacity-100 hover:bg-raised hover:text-fg focus-visible:opacity-100 aria-expanded:opacity-100"
-      title="Действия с модом"
-      aria-haspopup="menu"
-    >
-      <MoreHorizontal size={16} />
-    </button>
   );
 });
 
@@ -1610,8 +1801,9 @@ function ModDialog({ dialog, onClose }: { dialog: DialogRequest; onClose: () => 
               title: "Удалить мод сборки?",
               body: (
                 <p>
-                  Папка мода удалится с диска, мод пропадёт из списка, и обновления сборки его не вернут. Передумаете — «Вернуть в сборку»
-                  в меню мода, и он скачается заново со следующим обновлением. Если от мода зависят другие, удалите или выключите и их.
+                  Папка мода удалится с диска, мод пропадёт из списка, и обновления сборки его не вернут. Пока лаунчер открыт, это
+                  можно отменить через Ctrl+Z, а позже — вернуть через «Вернуть в сборку» в меню мода. Если от мода зависят другие,
+                  удалите или выключите и их.
                 </p>
               ),
               confirm: "Удалить",
@@ -1620,7 +1812,12 @@ function ModDialog({ dialog, onClose }: { dialog: DialogRequest; onClose: () => 
             }
           : {
               title: "Удалить мод?",
-              body: <p>Папка мода удалится с диска вместе со всеми файлами, мод пропадёт из списка во всех профилях. Отменить это нельзя.</p>,
+              body: (
+                <p>
+                  Папка мода удалится с диска вместе со всеми файлами, мод пропадёт из списка во всех профилях. Пока лаунчер открыт,
+                  удаление можно отменить через Ctrl+Z.
+                </p>
+              ),
               confirm: "Удалить",
               danger: true,
               ok: () => act(() => api.deleteMod(t.folder)),
@@ -1780,8 +1977,7 @@ function ModDialog({ dialog, onClose }: { dialog: DialogRequest; onClose: () => 
       body: (
         <>
           <p>
-            Папки модов удалятся с диска. Моды сборки обновления не вернут, пока вы не вернёте их через меню мода; ваши моды не
-            вернуть.
+            Папки модов удалятся с диска. Пока лаунчер открыт, удаление можно отменить одним нажатием Ctrl+Z.
           </p>
           <p className="max-h-40 overflow-y-auto font-mono text-xs text-faint">{many.map((m) => m.label).join("\n")}</p>
         </>
@@ -1791,7 +1987,7 @@ function ModDialog({ dialog, onClose }: { dialog: DialogRequest; onClose: () => 
       ok: () => {
         onClose();
         void run(async () => {
-          for (const m of many) await (fromBuild(m) ? api.removeBuildMod(m.id!) : api.deleteMod(m.folder));
+          await api.deleteMods(many.map((m) => ({ id: fromBuild(m) ? m.id : null, folder: m.folder, label: m.label })));
           await refreshLocalMods();
         });
       },
@@ -1865,11 +2061,8 @@ const NeedsBadge = memo(function NeedsBadge({ needs }: { needs?: Need[] }) {
 
 type NexusUpdate = { version: string | null; url: string; row: ModUpdateRow };
 
-async function startModUpdates(rows: ModUpdateRow[], premium: boolean) {
-  const { direct, popup } = updateDownloads(rows, premium);
-  for (const d of direct) await api.nexusDownload(d.game, d.modId, d.fileId, true);
-  await api.nexusOpenDownload(popup);
-}
+const startNexusUpdate = (update: NexusUpdate, account: { premium: boolean } | null) =>
+  account ? startModUpdates([update.row], account.premium) : api.openUrl(update.url);
 
 const TOOLTIP_WIDTH = 288;
 
@@ -1893,7 +2086,7 @@ const VersionCell = memo(function VersionCell({ version, update }: { version: st
       <Badge
         render={<button type="button" />}
         variant="warning"
-        onClick={() => run(() => (account ? startModUpdates([update.row], account.premium) : api.openUrl(update.url)))}
+        onClick={() => run(() => startNexusUpdate(update, account))}
         onMouseEnter={show}
         onMouseLeave={() => setTip(null)}
         onFocus={show}
@@ -1918,20 +2111,6 @@ const VersionCell = memo(function VersionCell({ version, update }: { version: st
     </div>
   );
 });
-
-function Switch(props: { checked: boolean; disabled?: boolean; title: string; onChange: (v: boolean) => void }) {
-  return (
-    <BaseSwitch.Root
-      checked={props.checked}
-      disabled={props.disabled}
-      title={props.title}
-      onCheckedChange={props.onChange}
-      className="mr-1 inline-flex h-[18px] w-8 shrink-0 cursor-pointer items-center rounded-full p-[2px] transition-[background-color] duration-200 outline-none focus-visible:ring-2 focus-visible:ring-accent/60 data-checked:bg-fg data-unchecked:bg-input data-disabled:cursor-not-allowed data-disabled:opacity-64"
-    >
-      <BaseSwitch.Thumb className="block size-3.5 rounded-full bg-muted shadow-sm transition-[translate,background-color] duration-150 data-checked:translate-x-3.5 data-checked:bg-bg" />
-    </BaseSwitch.Root>
-  );
-}
 
 function rowTone(selected: boolean, active: boolean): string {
   return selected ? "bg-accent/10 hover:bg-accent/15" : active ? "bg-raised/50" : "hover:bg-raised/50";
@@ -1992,8 +2171,11 @@ const BuildModRow = memo(function BuildModRow(props: {
             {m.damaged && !m.outdated && (
               <ModBadge tone="secondary" icon={Wrench} title="Восстановится: проверка нашла изменённые или удалённые файлы" />
             )}
-            {!m.installed && !m.removed && props.installedVersion && (
+            {!m.installed && !m.removed && (m.enabled || !m.optional) && props.installedVersion && (
               <ModBadge tone="secondary" icon={Plus} title="Новый: установится со следующим обновлением сборки" />
+            )}
+            {!m.installed && !m.removed && !m.enabled && m.optional && props.installedVersion && (
+              <ModBadge tone="outline" icon={Download} title="Не скачан: включите, чтобы загрузить" />
             )}
             {requiresTitle && <ModBadge tone="outline" icon={Link2} title={requiresTitle}>{String(m.requires.length)}</ModBadge>}
             {depReason && <ModBadge tone="outline" icon={Anchor} title={depReason} />}
@@ -2009,11 +2191,21 @@ const BuildModRow = memo(function BuildModRow(props: {
       <VersionCell version={m.version} update={props.update} />
       <div className="pr-5">
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-          {(props.author || (m.optional && props.requiredBy.length === 0)) && m.installed && (
+          {(props.author
+            ? m.installed
+            : m.optional && props.requiredBy.length === 0 && (m.installed || (!m.removed && !!props.installedVersion))) && (
             <Switch
-              checked={m.enabled}
+              checked={m.installed && m.enabled}
               disabled={props.locked}
-              title={props.locked ? props.lockReason : m.enabled ? "Выключить мод" : "Включить мод"}
+              title={
+                props.locked
+                  ? props.lockReason
+                  : !m.installed
+                    ? "Скачать и включить мод"
+                    : m.enabled
+                      ? "Выключить мод"
+                      : "Включить мод"
+              }
               onChange={(v) => props.onToggle(m.id, v)}
             />
           )}
@@ -2154,19 +2346,20 @@ function PriorityCell({ n }: { n?: number }) {
   return <div className="pl-5 font-mono text-[11px] text-faint tabular-nums">{n ?? ""}</div>;
 }
 
-const COLLAPSED_KEY = "mods.collapsed";
+const COLLAPSED_KEYS: Record<ModsView, string> = { order: "mods.collapsed", overview: "mods.overview.collapsed" };
+const DEFAULT_COLLAPSED: Record<ModsView, string[]> = { order: [], overview: [CORE_KEY] };
 
-function loadCollapsed(): Set<string> {
+function loadCollapsed(view: ModsView): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]") as string[]);
+    return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEYS[view]) ?? "null") ?? DEFAULT_COLLAPSED[view]);
   } catch {
-    return new Set();
+    return new Set(DEFAULT_COLLAPSED[view]);
   }
 }
 
-function saveCollapsed(titles: Set<string>) {
+function saveCollapsed(view: ModsView, titles: Set<string>) {
   try {
-    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...titles]));
+    localStorage.setItem(COLLAPSED_KEYS[view], JSON.stringify([...titles]));
   } catch {
   }
 }
@@ -2193,13 +2386,11 @@ type NavEntry = { item: NavItem; label: string } | { section: string; items: { i
 function navSections(nav: NavItem[]): NavEntry[] {
   const out: NavEntry[] = [];
   for (const item of nav) {
-    const title = item.title.replace(/^\d+\s*-\s*/, "");
-    const cut = title.indexOf(" - ");
-    const section = cut > 0 ? title.slice(0, cut).trim() : null;
+    const { area: section, name } = sectionTitle(item.title);
     const last = out[out.length - 1];
-    if (!section) out.push({ item, label: title });
-    else if (last && "section" in last && last.section === section) last.items.push({ item, label: title.slice(cut + 3).trim() });
-    else out.push({ section, items: [{ item, label: title.slice(cut + 3).trim() }] });
+    if (!section) out.push({ item, label: name });
+    else if (last && "section" in last && last.section === section) last.items.push({ item, label: name });
+    else out.push({ section, items: [{ item, label: name }] });
   }
   return out.map((e) => ("section" in e && e.items.length === 1 ? { item: e.items[0].item, label: `${e.section} · ${e.items[0].label}` } : e));
 }
@@ -2213,18 +2404,15 @@ const SKELETON_GROUPS = [
 function ModsSkeleton() {
   return (
     <div role="status" aria-label="Загрузка списка модов…" className="flex h-full flex-col">
-      <PageTitle sub={<Skeleton shape="pill" className="mt-1 h-3 w-40" />}>
-        <Skeleton shape="pill" className="my-1 h-3.5 w-16" />
-      </PageTitle>
-      <div className="px-6 pt-4">
-        <div className="flex items-center justify-end gap-3">
-          <Skeleton className="h-8 w-64 rounded-control" />
-          <Skeleton className="size-8 rounded-control" />
-          <Skeleton className="h-8 w-36 rounded-control" />
-        </div>
-        <Notices />
+      <Slot name="toolbar">
+        <Skeleton className="h-9 w-48 rounded-lg" />
+        <Skeleton className="h-9 w-72 rounded-lg" />
+      </Slot>
+      <div className="flex items-center justify-between px-6 pt-1 pb-2">
+        <Skeleton className="h-8 w-72 rounded-control" />
+        <Skeleton className="h-8 w-40 rounded-control" />
       </div>
-      <div className="mt-4 min-h-0 flex-1 overflow-hidden border-t border-line">
+      <div className="min-h-0 flex-1 overflow-hidden border-t border-line">
         <div className="flex h-9 items-center gap-6 border-b border-line pl-5">
           <Skeleton shape="pill" className="h-2.5 w-3" />
           <Skeleton shape="pill" className="h-2.5 w-20" />

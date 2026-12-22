@@ -161,7 +161,7 @@ pub fn promote(host: &mut dyn Host, downloader: &Downloader, log: &(dyn Fn(Event
 }
 
 fn check_parts(manifest: &Manifest, downloader: &Downloader, log: &(dyn Fn(Event) + Sync)) -> Result<()> {
-    let parts = manifest.packages().map(|p| p.parts.len()).sum();
+    let parts = manifest.packages().map(|p| p.parts.len()).sum::<usize>() + usize::from(manifest.mo2.is_some());
     log(Event::Checking { done: 0, total: parts });
     let broken = check_published(manifest, downloader, &|done, total| log(Event::Checking { done, total }));
     if broken.is_empty() {

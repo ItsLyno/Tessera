@@ -77,6 +77,10 @@ const state = vi.hoisted(() => {
     verify: vi.fn(),
     startRepair: vi.fn(),
     startRollback: vi.fn(),
+    undoStatus: { undo: null, redo: null },
+    undoBusy: false,
+    undoModlist: vi.fn(),
+    redoModlist: vi.fn(),
   };
 });
 
@@ -91,7 +95,7 @@ vi.mock("../store", async (importOriginal) => {
 
 describe("Mods page virtualization", () => {
   beforeEach(() => {
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+    vi.stubGlobal("localStorage", { getItem: (key: string) => (key === "mods.view" ? "order" : null), setItem: vi.fn() });
   });
 
   afterEach(() => {
@@ -142,33 +146,28 @@ describe("Mods page virtualization", () => {
       state.overwrite = prevOverwrite;
     }
   });
-  it("offers to update every Nexus update at once only with a Nexus account", () => {
-    const prev = { nexus: state.nexus, nexusUpdates: state.nexusUpdates };
+});
+
+describe("Mods page overview", () => {
+  beforeEach(() => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is what a player of a build sees first: own mods on top, core folded, only visible rows", () => {
+    const prev = state.build.mods;
     try {
-      state.nexusUpdates = {
-        mods: [
-          {
-            folder: "User Mod A",
-            game: "cyberpunk2077",
-            modId: 7,
-            version: "1.0",
-            personal: true,
-            managed: false,
-            canUpdate: true,
-            status: { kind: "update", file: { fileId: 70, name: "", fileName: "", size: null }, version: "2.0" },
-            pageUrl: "",
-            needs: [],
-          },
-        ],
-        untracked: [],
-        checkedAt: 1,
-        rateLimit: null,
-      } as never;
-      expect(renderToStaticMarkup(<Mods />)).not.toContain("Обновить все");
-      state.nexus = { account: { name: "player", premium: false } } as never;
-      expect(renderToStaticMarkup(<Mods />)).toContain("Обновить все");
+      state.build.mods = [...prev, { ...makeMod(900), name: "RED4ext", requires: [], optional: false }];
+      const html = renderToStaticMarkup(<Mods />);
+      expect(html.indexOf('data-row="User Mod A"')).toBeLessThan(html.indexOf("Основа сборки"));
+      expect(html).toContain("1 · всё в порядке");
+      expect(html).not.toContain('data-row="RED4ext"');
+      expect((html.match(/data-row="/g) ?? []).length).toBeLessThan(40);
     } finally {
-      Object.assign(state, prev);
+      state.build.mods = prev;
     }
   });
 });

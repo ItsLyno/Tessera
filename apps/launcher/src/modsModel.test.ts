@@ -64,6 +64,7 @@ describe("modsModel", () => {
     const offDep = buildMod("offDep", "OffDep", { enabled: false });
     const removed = buildMod("gone", "Gone", { removed: true, installed: false });
     const damaged = buildMod("bad", "Bad", { damaged: true });
+    const lazyOff = buildMod("lazy", "Lazy", { enabled: false, installed: false });
     const rows: ModRow[] = [
       { kind: "separator", title: "Base", color: "#fff" },
       core,
@@ -72,17 +73,19 @@ describe("modsModel", () => {
       offDep,
       removed,
       damaged,
+      lazyOff,
     ];
 
     const idx = indexBuildMods(rows, "1.0");
-    expect(idx.all.map((m) => m.id)).toEqual(["core", "lib", "app", "offDep", "gone", "bad"]);
+    expect(idx.all.map((m) => m.id)).toEqual(["core", "lib", "app", "offDep", "gone", "bad", "lazy"]);
+    expect(idx.changeCount).toBe(1);
     expect(idx.byId.get("lib")?.name).toBe("Lib");
     expect(idx.requiredBy.get("core")?.map((m) => m.id)).toEqual(["lib"]);
     expect(idx.requiredBy.get("lib")?.map((m) => m.id)).toEqual(["app"]);
     expect(idx.requiredBy.get("offDep")?.map((m) => m.id)).toEqual(["app"]);
     expect(idx.missingDependency.has("app")).toBe(true);
     expect(idx.missingDependency.has("lib")).toBe(false);
-    expect(idx.offCount).toBe(2);
+    expect(idx.offCount).toBe(3);
     expect(idx.changeCount).toBe(1);
   });
 

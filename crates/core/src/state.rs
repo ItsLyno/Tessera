@@ -11,6 +11,12 @@ use crate::{Error, Result};
 #[serde(rename_all = "camelCase")]
 pub struct State {
     pub build_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mo2_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mo2_files: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mo2_damaged: bool,
     pub base_hash: Option<String>,
     /// Files of the installed base package, relative to the instance root.
     /// Lets an update remove what a newer base no longer has.
@@ -43,7 +49,8 @@ pub struct State {
     /// into their section (see [`crate::plan::is_players`]).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub separators: BTreeSet<String>,
-    /// What the latest update changed, for "added / updated in 1.4.0" marks.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub want_coop: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_update: Option<LastUpdate>,
 }

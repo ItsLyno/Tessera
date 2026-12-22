@@ -275,6 +275,29 @@ pub fn strip_ui_state(ini: &str) -> String {
     out
 }
 
+pub fn active_stylesheet(ini: &str) -> Option<String> {
+    let mut in_settings = false;
+    for line in ini.lines() {
+        let t = line.trim();
+        if let Some(section) = t.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
+            in_settings = section.eq_ignore_ascii_case("Settings");
+            continue;
+        }
+        if !in_settings {
+            continue;
+        }
+        if let Some(val) = t.strip_prefix("style=") {
+            let val = val.trim();
+            let val = val.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(val);
+            let val = val.replace('\\', "/");
+            if !val.is_empty() {
+                return Some(val);
+            }
+        }
+    }
+    None
+}
+
 /// Game files the executables of a Cyberpunk instance start; the folder in front of them is a game folder.
 const GAME_BINARIES: &[&str] = &["/bin/x64/Cyberpunk2077.exe", "/tools/redmod/bin/redMod.exe", "/REDprelauncher.exe"];
 
@@ -344,6 +367,7 @@ const BASIC_GAMES_DIR: &str = "plugins/basic_games/games";
 pub const DEFAULT_PROFILE: &str = "Default";
 
 const MO2_LATEST: &str = "https://api.github.com/repos/ModOrganizer2/modorganizer/releases/latest";
+const MO2_TAG_PREFIX: &str = "https://api.github.com/repos/ModOrganizer2/modorganizer/releases/tags/v";
 
 /// The portable archive of an official MO2 release.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -353,11 +377,21 @@ pub struct Release {
     pub size: u64,
 }
 
-/// Latest MO2 release on GitHub. MO2 2.5+ ships the Cyberpunk game plugin, so
-/// an instance without the build needs nothing else.
 pub fn latest_release(dl: &crate::download::Downloader) -> Result<Release> {
     let json: serde_json::Value = serde_json::from_str(&dl.get_text(MO2_LATEST)?)?;
     pick_release(&json).ok_or_else(|| Error::Download(format!("{MO2_LATEST}: no portable archive in the release")))
+}
+
+pub fn release_for_version(dl: &crate::download::Downloader, version: &str) -> Result<Release> {
+    let version = version.trim().trim_start_matches('v');
+    let url = format!("{MO2_TAG_PREFIX}{version}");
+    let json: serde_json::Value = serde_json::from_str(&dl.get_text(&url)?)?;
+    pick_release(&json).ok_or_else(|| Error::Download(format!("{url}: no portable archive in the release")))
+}
+
+pub fn installed_version(inst: &Instance) -> Option<String> {
+    crate::game::read_exe_version(&inst.exe())
+        .map(|v| format!("{}.{}.{}", v.product[0], v.product[1], v.product[2]))
 }
 
 /// `Mod.Organizer-2.5.2.7z`; next to it are the installer and `-pdbs`, `-src` archives.
@@ -375,18 +409,7 @@ fn pick_release(json: &serde_json::Value) -> Option<Release> {
     })
 }
 
-/// Unpacks MO2's portable archive into `inst` (which must not exist yet) and
-/// sets it up for `game`, so MO2 starts without its instance wizard. Goes
-/// through `<root>.part`: a failed attempt leaves no half instance behind.
-pub fn create_portable(inst: &Instance, game: &Game, archive_path: &Path, game_dir: Option<&Path>) -> Result<()> {
-    let root = inst.root();
-    if root.exists() {
-        return Err(Error::Io { path: root.to_owned(), source: std::io::ErrorKind::AlreadyExists.into() });
-    }
-    let part = PathBuf::from(format!("{}.part", root.display()));
-    if part.exists() {
-        std::fs::remove_dir_all(&part).map_err(|e| Error::io(&part, e))?;
-    }
+pub fn extract_runtime(archive_path: &Path, dest: &Path, game: &Game) -> Result<Vec<String>> {
     let kind = crate::archive::kind(archive_path)?;
     let entries = crate::archive::entries(archive_path, kind)?;
     let exe = entries
@@ -399,17 +422,31 @@ pub fn create_portable(inst: &Instance, game: &Game, archive_path: &Path, game_d
         .filter_map(|e| Some((e.clone(), e.strip_prefix(prefix)?.to_owned())))
         .filter(|(_, rel)| crate::archive::is_safe(rel))
         .collect();
-    crate::archive::extract(archive_path, kind, &files, &part)?;
-
-    let staged = Instance::new(&part);
-    let write = |path: PathBuf, text: &str| std::fs::write(&path, text).map_err(|e| Error::io(&path, e));
-    write(part.join("portable.txt"), "")?;
+    crate::archive::extract(archive_path, kind, &files, dest)?;
+    let portable = dest.join("portable.txt");
+    std::fs::write(&portable, "").map_err(|e| Error::io(&portable, e))?;
     if let (Some(name), Some(bytes)) = (&game.mo2.basic_games, game.basic_games_plugin) {
-        let games = part.join(BASIC_GAMES_DIR);
+        let games = dest.join(BASIC_GAMES_DIR);
         std::fs::create_dir_all(&games).map_err(|e| Error::io(&games, e))?;
         let plugin = games.join(name);
         std::fs::write(&plugin, bytes).map_err(|e| Error::io(&plugin, e))?;
     }
+    Ok(crate::tree::list_files(dest)?.into_iter().map(|f| f.path).collect())
+}
+
+pub fn create_portable(inst: &Instance, game: &Game, archive_path: &Path, game_dir: Option<&Path>) -> Result<()> {
+    let root = inst.root();
+    if root.exists() {
+        return Err(Error::Io { path: root.to_owned(), source: std::io::ErrorKind::AlreadyExists.into() });
+    }
+    let part = PathBuf::from(format!("{}.part", root.display()));
+    if part.exists() {
+        std::fs::remove_dir_all(&part).map_err(|e| Error::io(&part, e))?;
+    }
+    extract_runtime(archive_path, &part, game)?;
+
+    let staged = Instance::new(&part);
+    let write = |path: PathBuf, text: &str| std::fs::write(&path, text).map_err(|e| Error::io(&path, e));
     write(
         staged.ini_path(),
         &format!("[General]\r\ngameName={}\r\nselected_profile=@ByteArray({DEFAULT_PROFILE})\r\n", game.mo2.game_name),
@@ -583,5 +620,13 @@ mod tests {
         // A dropped section at the end leaves no blank line behind either.
         assert_eq!(strip_ui_state("[General]\r\na=1\r\n\r\n[Widgets]\r\nb=2\r\n"), "[General]\r\na=1\r\n");
         assert_eq!(strip_ui_state("[General]\nversion=2.5.2"), "[General]\nversion=2.5.2");
+    }
+
+    #[test]
+    fn reads_active_stylesheet_from_settings_section() {
+        let ini = "[General]\r\nstyle=Wrong.qss\r\n[Settings]\r\nlog_level=1\r\nstyle=Cyberpunk-2077.qss\r\n[Plugins]\r\nstyle=Other.qss\r\n";
+        assert_eq!(active_stylesheet(ini).as_deref(), Some("Cyberpunk-2077.qss"));
+        assert_eq!(active_stylesheet("[Settings]\nstyle=\n"), None);
+        assert_eq!(active_stylesheet("[Settings]\nstyle=\"Transparent-Style/Dark.qss\"\n").as_deref(), Some("Transparent-Style/Dark.qss"));
     }
 }

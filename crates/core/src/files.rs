@@ -45,21 +45,19 @@ impl FileList {
 
 /// Ids come from the author's `meta.ini` and may hold anything; the file
 /// name is derived from a hash, the id is kept inside.
-fn path(inst: &Instance, id: &str) -> PathBuf {
+pub fn record_path(inst: &Instance, id: &str) -> PathBuf {
     let name = &blake3::hash(id.as_bytes()).to_hex()[..16];
     inst.root().join(".lyno").join("files").join(format!("{name}.json"))
 }
 
-/// The record of mod `id` taken from `package`; `None` if there is none, it
-/// is unreadable or it belongs to another package.
 pub fn load(inst: &Instance, id: &str, package: &str) -> Option<FileList> {
-    let text = std::fs::read_to_string(path(inst, id)).ok()?;
+    let text = std::fs::read_to_string(record_path(inst, id)).ok()?;
     let list: FileList = serde_json::from_str(&text).ok()?;
     (list.id == id && list.package == package).then_some(list)
 }
 
 pub fn save(inst: &Instance, list: &FileList) -> Result<()> {
-    let path = path(inst, &list.id);
+    let path = record_path(inst, &list.id);
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
     }
@@ -69,7 +67,7 @@ pub fn save(inst: &Instance, list: &FileList) -> Result<()> {
 }
 
 pub fn remove(inst: &Instance, id: &str) -> Result<()> {
-    let path = path(inst, id);
+    let path = record_path(inst, id);
     match std::fs::remove_file(&path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),

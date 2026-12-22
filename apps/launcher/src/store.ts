@@ -25,6 +25,7 @@ import {
   type RequireInfo,
   type InstanceEntry,
   type LauncherUpdate,
+  type ModSwitch,
   type NexusJob,
   type NexusStatus,
   type OverwriteInfo,
@@ -32,6 +33,7 @@ import {
   type RunReport,
   type Settings,
   type Status,
+  type UndoStatus,
   type UpdateEvent,
   type UpdatesView,
   type UserRow,
@@ -81,6 +83,9 @@ interface AppStore {
   error: string | null;
   /** A warning that isn't an error, shown like one (a just-installed mod's missing requirements). */
   notice: string | null;
+  info: string | null;
+  undoStatus: UndoStatus;
+  undoBusy: boolean;
   launcherUpdate: LauncherUpdate | null;
   authorRun: AuthorRun | null;
   built: BuiltRelease | null;
@@ -149,6 +154,9 @@ interface AppStore {
   openOnboarding: () => void;
   closeOnboarding: () => void;
   setModEnabled: (id: string, enabled: boolean) => Promise<void>;
+  switchMods: (changes: ModSwitch[]) => Promise<void>;
+  modsFocus: ModsFocus | null;
+  showInMods: (focus: ModsFocus) => void;
   verify: () => Promise<void>;
   startRepair: (ids: string[], base: boolean, resetSettings: boolean) => Promise<void>;
   /** Author: the published version of a build mod back over their edits. */
@@ -183,6 +191,8 @@ interface AppStore {
   refreshDownloads: () => Promise<void>;
   refreshUserMods: () => Promise<void>;
   refreshLocalMods: () => Promise<void>;
+  undoModlist: () => Promise<void>;
+  redoModlist: () => Promise<void>;
   /** Archives waiting for the player to name the mod (first one asked). */
   installAsks: InstallAsk[];
   /** A file name in MO2's downloads or a path from Explorer, installed once `answerInstall` names it. */
@@ -251,6 +261,9 @@ export const useApp = create<AppStore>((set, get) => ({
   verifyReport: null,
   error: null,
   notice: null,
+  info: null,
+  undoStatus: { undo: null, redo: null },
+  undoBusy: false,
   launcherUpdate: null,
   authorRun: null,
   built: null,
@@ -288,6 +301,21 @@ export const useApp = create<AppStore>((set, get) => ({
     set({ runReport: null });
   },
   setPage: (page) => set({ page, settingsOpen: false }),
+  modsFocus: null,
+  showInMods: (modsFocus) => set({ page: "mods", settingsOpen: false, modsFocus }),
+  switchMods: async (changes) => {
+    if (changes.length === 0) return;
+    await get().run(async () => {
+      const needsInstall = await api.setModsEnabled(changes);
+      if (needsInstall) {
+        await get().refreshBuild();
+        await get().startUpdate();
+        return;
+      }
+      await get().refreshLocalMods();
+      void get().refreshStatus();
+    });
+  },
   openSettings: (settingsTab) => set({ settingsOpen: true, settingsTab }),
   closeSettings: () => set({ settingsOpen: false }),
   refreshStatus: async () => {
@@ -391,12 +419,23 @@ export const useApp = create<AppStore>((set, get) => ({
   setModEnabled: async (id, enabled) => {
     try {
       const build = get().build;
-      // The author switches by folder: a mod of the next release isn't in the manifest yet.
       const row = build?.mods.find((m) => m.kind === "mod" && m.id === id);
+      let needsInstall = false;
       if (get().settings?.authorMode && row?.kind === "mod") await api.setUserModEnabled(row.name, enabled);
-      else await api.setModEnabled(id, enabled);
+      else needsInstall = await api.setModEnabled(id, enabled);
+      if (needsInstall) {
+        await get().refreshBuild();
+        await get().startUpdate();
+        return;
+      }
+      const undoStatus = await api.modlistUndoStatus().catch(() => get().undoStatus);
       if (build) {
-        set({ build: { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, enabled } : m)) } });
+        set({
+          build: { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, enabled } : m)) },
+          undoStatus,
+        });
+      } else {
+        set({ undoStatus });
       }
       await get().refreshStatus();
     } catch (e) {
@@ -648,17 +687,22 @@ export const useApp = create<AppStore>((set, get) => ({
     }
   },
   refreshUserMods: async () => {
-    const [userMods, overwrite] = await Promise.all([api.userMods().catch(() => []), api.overwriteInfo().catch(() => null)]);
-    set({ userMods, overwrite });
+    const [userMods, overwrite, undoStatus] = await Promise.all([
+      api.userMods().catch(() => []),
+      api.overwriteInfo().catch(() => null),
+      api.modlistUndoStatus().catch(() => ({ undo: null, redo: null })),
+    ]);
+    set({ userMods, overwrite, undoStatus });
   },
   refreshLocalMods: async () => {
-    const [buildRes, userMods, overwrite] = await Promise.all([
+    const [buildRes, userMods, overwrite, undoStatus] = await Promise.all([
       api.localBuild().then(
         (b) => ({ ok: true as const, build: b }),
         () => ({ ok: false as const }),
       ),
       api.userMods().catch(() => [] as UserRow[]),
       api.overwriteInfo().catch(() => null),
+      api.modlistUndoStatus().catch(() => ({ undo: null, redo: null })),
     ]);
     if (buildRes.ok) {
       set((s) => ({
@@ -666,9 +710,44 @@ export const useApp = create<AppStore>((set, get) => ({
         buildError: buildRes.build ? null : s.buildError,
         userMods,
         overwrite,
+        undoStatus,
       }));
     } else {
-      set({ userMods, overwrite });
+      set({ userMods, overwrite, undoStatus });
+    }
+  },
+  undoModlist: async () => {
+    if (get().undoBusy) return;
+    set({ undoBusy: true });
+    try {
+      const res = await api.modlistUndo();
+      set({ undoStatus: res.status });
+      if (res.label) {
+        await get().refreshLocalMods();
+        void get().refreshStatus();
+        set({ info: `Отменено: ${res.label}` });
+      }
+    } catch (e) {
+      set({ error: String(e) });
+    } finally {
+      set({ undoBusy: false });
+    }
+  },
+  redoModlist: async () => {
+    if (get().undoBusy) return;
+    set({ undoBusy: true });
+    try {
+      const res = await api.modlistRedo();
+      set({ undoStatus: res.status });
+      if (res.label) {
+        await get().refreshLocalMods();
+        void get().refreshStatus();
+        set({ info: `Повторено: ${res.label}` });
+      }
+    } catch (e) {
+      set({ error: String(e) });
+    } finally {
+      set({ undoBusy: false });
     }
   },
   installArchive: async (file, after) => {
@@ -755,6 +834,15 @@ export interface InstallAsk {
 
 export function isJobActive(job: NexusJob): boolean {
   return !["done", "failed", "cancelled"].includes(job.state.kind);
+}
+
+export type ModsFocus = { kind: "mod"; name: string } | { kind: "updates" };
+
+export function modsLockReason(s: Pick<AppStore, "progress" | "backupProgress" | "status">): string | null {
+  if (s.progress) return "Дождитесь окончания обновления";
+  if (s.backupProgress || s.status?.backingUp) return "Дождитесь окончания резервного копирования";
+  if (s.status?.gameRunning || s.status?.mo2Running) return "Закройте игру и Mod Organizer 2, чтобы включать и выключать моды";
+  return null;
 }
 
 /** The pending update only downloads damaged files again, the version stays the same. */

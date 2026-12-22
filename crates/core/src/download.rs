@@ -148,16 +148,18 @@ impl Downloader {
         cancel: &dyn Fn() -> bool,
         on: &mut dyn FnMut(PartEvent),
     ) -> Result<()> {
-        if dest.is_file() && file_len(dest) == part.size && blake3_file(dest)? == part.blake3 {
+        if dest.is_file() && file_len(dest) == part.size && (part.blake3.is_empty() || blake3_file(dest)? == part.blake3) {
             on(PartEvent::Bytes(part.size));
             return Ok(());
         }
         let partial = partial_path(dest);
         self.fetch_partial(&part.url, part.size, &partial, cancel, on)?;
-        let hash = blake3_file(&partial)?;
-        if hash != part.blake3 {
-            let _ = std::fs::remove_file(&partial);
-            return Err(Error::Integrity(format!("{}: hash mismatch, file removed", part.url)));
+        if !part.blake3.is_empty() {
+            let hash = blake3_file(&partial)?;
+            if hash != part.blake3 {
+                let _ = std::fs::remove_file(&partial);
+                return Err(Error::Integrity(format!("{}: hash mismatch, file removed", part.url)));
+            }
         }
         std::fs::rename(&partial, dest).map_err(|e| Error::io(dest, e))
     }

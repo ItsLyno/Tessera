@@ -20,7 +20,7 @@ export function rowKey(r: UserRow): string {
 }
 
 export function isBuildModChange(m: BuildMod, installedVersion: string | null): boolean {
-  return !!m.recent || m.outdated || m.damaged || (!m.installed && !m.removed && !!installedVersion);
+  return !!m.recent || m.outdated || m.damaged || (!m.installed && !m.removed && (m.enabled || !m.optional) && !!installedVersion);
 }
 
 export function isBuildModOff(m: BuildMod): boolean {

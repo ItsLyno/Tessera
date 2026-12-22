@@ -184,6 +184,7 @@ pub fn backup_restore(app: AppHandle, id: u64, backup_before: bool) -> CmdResult
     }
     let store = store_for(&app, &game.id)?;
     let cancel = acquire_backup_slot(&state)?;
+    crate::commands::clear_undo_for_instance(&state, &inst);
     let instance_name = active_instance_name(&settings, game);
     let game_dir = settings.game_dir().map(std::path::Path::to_owned);
 

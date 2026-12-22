@@ -500,6 +500,17 @@ impl NexusApi {
         Ok(parse_mod_details(&v, game))
     }
 
+    pub fn mod_cards(&self, game: &str, mod_ids: &[u64]) -> Result<Vec<CatalogMod>> {
+        const QUERY: &str = "query($ids: [CompositeDomainWithIdInput!]!) { legacyModsByDomain(ids: $ids, count: 40) { nodes { \
+            modId name summary version category downloads endorsements createdAt updatedAt adultContent thumbnailLargeUrl thumbnailUrl pictureUrl uploader { name } } } }";
+        let mut cards = Vec::new();
+        for chunk in mod_ids.chunks(40) {
+            let ids: Vec<_> = chunk.iter().map(|id| serde_json::json!({ "gameDomain": game, "modId": id })).collect();
+            cards.extend(parse_mod_cards(&self.graphql(QUERY, serde_json::json!({ "ids": ids }))?, game));
+        }
+        Ok(cards)
+    }
+
     pub fn catalog_files(&self, game: &str, mod_id: u64, game_id: Option<u64>) -> Result<Vec<FileInfo>> {
         if self.has_key() {
             return Ok(self.files(game, mod_id)?.downloadable());
@@ -677,6 +688,10 @@ fn parse_mod_details(v: &serde_json::Value, game: &str) -> ModDetails {
         description: description_text(node["description"].as_str().unwrap_or_default()),
         requirements: requirements(node, game),
     }
+}
+
+fn parse_mod_cards(v: &serde_json::Value, game: &str) -> Vec<CatalogMod> {
+    v["data"]["legacyModsByDomain"]["nodes"].as_array().into_iter().flatten().filter_map(|n| catalog_mod(n, game)).collect()
 }
 
 fn parse_u64(v: &serde_json::Value) -> Option<u64> {
@@ -977,6 +992,20 @@ mod tests {
         assert_eq!(details.requirements[0].mod_id, Some(2380));
         let info = details.mod_info.unwrap();
         assert_eq!((info.mod_id, info.name.as_str(), info.author.as_str()), (107, "Cyber Engine Tweaks", "yamashi"));
+    }
+
+    #[test]
+    fn reads_cards_of_several_mods_and_skips_broken_nodes() {
+        let v = serde_json::json!({ "data": { "legacyModsByDomain": { "nodes": [
+            { "modId": 107, "name": "CET", "summary": "Scripting &amp; tweaks", "thumbnailUrl": "https://staticdelivery.nexusmods.com/t.jpg" },
+            null,
+            { "modId": 5, "name": "Bare", "summary": "", "thumbnailUrl": "javascript:alert(1)" },
+        ] } } });
+        let cards = parse_mod_cards(&v, "cyberpunk2077");
+        assert_eq!(cards.iter().map(|c| c.mod_id).collect::<Vec<_>>(), [107, 5]);
+        assert_eq!(cards[0].summary, "Scripting & tweaks");
+        assert_eq!(cards[0].thumbnail.as_deref(), Some("https://staticdelivery.nexusmods.com/t.jpg"));
+        assert_eq!(cards[1].thumbnail, None);
     }
 
     #[test]

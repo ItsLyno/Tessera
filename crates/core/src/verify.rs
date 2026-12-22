@@ -110,9 +110,12 @@ pub fn verify(inst: &Instance, game: &Game, state: &State, cancel: &AtomicBool, 
     let mut damaged = Vec::new();
     let mut customized = Vec::new();
 
+    let mut seen_base = HashSet::new();
     let missing: Vec<String> = state
         .base_files
         .iter()
+        .chain(&state.mo2_files)
+        .filter(|rel| seen_base.insert(rel.to_ascii_lowercase()))
         .filter(|rel| !is_player_file(&game.rules, rel) && !tree::from_slash(inst.root(), rel).is_file())
         .cloned()
         .collect();
@@ -125,7 +128,7 @@ pub fn verify(inst: &Instance, game: &Game, state: &State, cancel: &AtomicBool, 
     }
 
     // List everything first so progress has a total.
-    let keep = |p: &str| rules::is_hashed(p) && !game.rules.is_generated(p);
+    let keep = |p: &str| rules::is_hashed(p) && !game.rules.is_unshipped(p);
     let mut mods = Vec::with_capacity(state.mods.len());
     let mut total_bytes = 0;
     for (id, m) in &state.mods {
@@ -241,7 +244,7 @@ pub fn verify(inst: &Instance, game: &Game, state: &State, cancel: &AtomicBool, 
 }
 
 fn settings_shadows<'a>(rules: &Rules, inst: &Instance, paths: impl Iterator<Item = &'a str>) -> Vec<String> {
-    paths.filter(|p| rules.is_settings(p) && !rules.is_generated(p) && tree::from_slash(&inst.overwrite_dir(), p).is_file())
+    paths.filter(|p| rules.is_settings(p) && !rules.is_unshipped(p) && tree::from_slash(&inst.overwrite_dir(), p).is_file())
         .map(|p| format!("overwrite/{p}"))
         .collect()
 }
@@ -261,7 +264,7 @@ pub(crate) fn compare(rules: &Rules, record: &FileList, current: &[(FileEntry, S
     let mut diff = Diff::default();
     let now: BTreeMap<&str, &str> = current.iter().map(|(f, h)| (f.path.as_str(), h.as_str())).collect();
     // Records of packages built before a file counted as generated still list it.
-    for (path, want) in record.files.iter().filter(|(p, _)| !rules.is_generated(p)) {
+    for (path, want) in record.files.iter().filter(|(p, _)| !rules.is_unshipped(p)) {
         match now.get(path.as_str()) {
             None => diff.missing.push(path.clone()),
             Some(h) if *h == want.blake3 => {}
@@ -288,6 +291,7 @@ pub fn mark(state: &mut State, ids: &[String], base: bool, reset_settings: bool)
         m.reset_settings = m.damaged && reset_settings;
     }
     state.base_damaged = base;
+    state.mo2_damaged = base && state.mo2_version.is_some();
 }
 
 fn hash_file(path: &Path, buf: &mut [u8], cancel: &AtomicBool, on_delta: &mut dyn FnMut(u64)) -> Result<String> {

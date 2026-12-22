@@ -19,6 +19,7 @@ export function Topbar() {
         data-tauri-drag-region
         className="flex h-9 min-w-0 shrink items-center gap-3 rounded-lg border border-line bg-surface/95 px-3.5 empty:hidden"
       />
+      <div ref={slotRef("toolbar")} data-tauri-drag-region className="flex min-w-0 shrink items-center gap-2 empty:hidden" />
       <div data-tauri-drag-region className="h-full flex-1" />
       <div className="relative flex h-9 shrink-0 items-center gap-1 rounded-lg border border-line bg-surface/95 px-1">
         <Inbox />
@@ -33,7 +34,7 @@ export function Topbar() {
 export function WindowControls() {
   const win = isTauri() ? getCurrentWindow() : null;
   return (
-    <div className="flex h-9 items-center gap-0.5 rounded-lg border border-line bg-surface/95 px-1">
+    <div className="flex h-9 shrink-0 items-center gap-0.5 rounded-lg border border-line bg-surface/95 px-1">
       <WinButton label="Свернуть" onClick={() => win?.minimize()}>
         <Minus size={16} strokeWidth={1.5} />
       </WinButton>
@@ -105,7 +106,7 @@ function BuildUpdate() {
         className="text-accent"
       >
         <Package size={16} />
-        <span className="hidden min-[1200px]:inline">{action}</span>
+        <span className="max-xl:hidden">{action}</span>
       </Button>
       {open && (
         <div className="popover absolute top-full right-0 z-50 mt-2 flex max-h-[60vh] w-[420px] flex-col overflow-hidden text-[13px] shadow-2xl">

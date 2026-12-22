@@ -27,6 +27,7 @@ pub mod install;
 pub mod manifest;
 pub mod meta;
 pub mod mo2;
+pub mod mod_cards;
 pub mod mod_install;
 pub mod modlist;
 pub mod nexus;
@@ -46,6 +47,7 @@ pub mod state;
 pub mod tracking;
 pub mod translate;
 pub mod tree;
+pub mod undo;
 pub mod verify;
 pub mod wizard;
 

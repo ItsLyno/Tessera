@@ -134,6 +134,7 @@ fn options(version: &str, base_url: &str, out: &Path, previous: Option<Manifest>
         build_version: version.into(),
         game_version: "2.31".into(),
         mo2_version: "2.5.2".into(),
+        mo2_source: None,
         base_url: base_url.into(),
         out_dir: out.to_path_buf(),
         previous,
@@ -199,9 +200,14 @@ fn preflight_warns_before_packing() {
     list.entries.extend([Entry::separator("LYNO USER MODS"), Entry::enabled("Mine")]);
     list.save(&path).unwrap();
     let warnings = preflight(&author, games::cyberpunk(), "LYNO", "2.31", &out).unwrap();
-    assert_eq!(warnings.len(), 4, "{warnings:?}");
-    for expected in ["under LYNO USER MODS are not shipped: Mine", "\"Gone\" is in modlist.txt but has no folder",
-        "\"No Nexus\": no Nexus mod id", "\"CET\" requires archive-mod, which is switched off"] {
+    assert_eq!(warnings.len(), 5, "{warnings:?}");
+    for expected in [
+        "under LYNO USER MODS are not shipped: Mine",
+        "\"Gone\" is in modlist.txt but has no folder",
+        "\"No Nexus\": no Nexus mod id",
+        "\"CET\" requires archive-mod, which is switched off",
+        "disabled optional mod(s) are not in the install wizard or Coop",
+    ] {
         assert!(warnings.iter().any(|w| w.contains(expected)), "{expected}: {warnings:?}");
     }
 
@@ -637,7 +643,7 @@ fn players_pick_fomod_options_of_build_mods() {
     assert!(built.warnings[0].contains("\"Archive Mod\": players can't pick its FOMOD options"), "{:?}", built.warnings);
     upload(&built, &release);
     let m = built.manifest;
-    assert_eq!(m.schema, lyno_core::manifest::SCHEMA_VERSION);
+    assert_eq!(m.schema, lyno_core::manifest::SCHEMA_FOMOD);
     assert_eq!(m.setup.as_ref().unwrap().fomod_mods().collect::<Vec<_>>(), ["hud"], "a mod without its archive ships as installed");
     let hud = m.mod_specs().find(|s| s.id == "hud").unwrap();
     assert_eq!(hud.fomod.as_ref().unwrap().default, Some(hud_choice("Red")));
@@ -2206,4 +2212,113 @@ fn witcher3_modpack_ships_no_compiled_scripts_and_keeps_the_players_filelists() 
     let hud = user.root().join("mods/Friendly HUD/mods/modFriendlyHUD/content/scripts/game/hud.ws");
     assert_eq!(std::fs::read(hud).unwrap(), noise(20_000, 2));
     assert_eq!(std::fs::read_to_string(&players_filelist).unwrap(), "modFriendlyHUD.xml;\nmodMine.xml;");
+}
+
+#[test]
+fn slim_base_installs_official_mo2_upgrades_from_legacy_and_skips_disabled_optional_mods() {
+    let tmp = tempfile::tempdir().unwrap();
+    let author = tmp.path().join("author");
+    let release = tmp.path().join("release");
+    std::fs::create_dir_all(&release).unwrap();
+
+    let mo2_archive = release.join("Mod.Organizer-2.5.2.zip");
+    {
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&mo2_archive).unwrap());
+        for (name, bytes) in [
+            ("MO2/ModOrganizer.exe", &b"MZ official 2.5.2"[..]),
+            ("MO2/uibase.dll", &b"official uibase"[..]),
+            ("MO2/dlls/Qt6Core.dll", &b"qt6core"[..]),
+        ] {
+            w.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            w.write_all(bytes).unwrap();
+        }
+        w.finish().unwrap();
+    }
+    let mo2_size = std::fs::metadata(&mo2_archive).unwrap().len();
+
+    write(&author, "ModOrganizer.exe", b"MZ author");
+    write(&author, "uibase.dll", b"author uibase");
+    write(&author, "dlls/Qt6Core.dll", b"qt6core");
+    write(&author, "portable.txt", b"");
+    write(&author, "ModOrganizer.ini", b"[General]\r\ngamePath=@ByteArray(D:/Author/Cyberpunk 2077)\r\n[Settings]\r\nstyle=Cyberpunk-2077.qss\r\n");
+    write(&author, "stylesheets/Cyberpunk-2077.qss", b"/* cp */");
+    write(&author, "stylesheets/Cyberpunk-2077/icon.svg", b"<svg/>");
+    write(&author, "stylesheets/Transparent-Style/Starfield.png", b"unused wallpaper");
+    write(&author, "VramRipperdoc.exe", b"stray tool");
+    write(&author, "VRAM-RipperDoc-Report.json", b"{}");
+    write(&author, "profiles/LYNO/settings.ini", b"[General]\r\nLocalSettings=false\r\n");
+    write(&author, "profiles/LYNO/create_FINAL_mo2_separators.ps1", b"# stray");
+    write(&author, "profiles/LYNO/modlist.txt", b"-Optional Off\r\n+Core Mod\r\n-Core_separator\r\n");
+    write(&author, "mods/Core_separator/meta.ini", b"[LYNO]\ncore=true\n");
+    write(&author, "mods/Core Mod/meta.ini", b"[General]\nmodid=1\n");
+    write(&author, "mods/Core Mod/r6/scripts/core.reds", b"core");
+    write(&author, "mods/Core Mod/r6/scripts/hidden.reds.mohidden", b"hidden");
+    write(&author, "mods/Optional Off/meta.ini", b"[General]\nmodid=2\n[LYNO]\noptional=true\n");
+    write(&author, "mods/Optional Off/archive/pc/mod/off.archive", b"disabled payload");
+
+    let (base_url, requests) = serve(release.clone());
+    let out = tmp.path().join("out");
+    let mo2_spec = lyno_core::manifest::Mo2Spec { url: format!("{base_url}/Mod.Organizer-2.5.2.zip"), size: mo2_size };
+    let mut no_info = |_: &ModMeta| ModInfo::default();
+
+    let slim_opts = BuildOptions { mo2_source: Some(mo2_spec.clone()), ..options("2.0.0", &base_url, &out, None) };
+    let built = build(&author, &slim_opts, &mut no_info, &mut |_| {}).unwrap();
+    upload(&built, &release);
+    let m2 = built.manifest;
+    assert_eq!(m2.schema, lyno_core::manifest::SCHEMA_VERSION);
+    assert_eq!(m2.mo2.as_ref(), Some(&mo2_spec));
+    assert!(check_published(&m2, &Downloader::new(), &|_, _| {}).is_empty());
+
+    let fresh = Instance::new(tmp.path().join("fresh"));
+    let dl = Downloader::new();
+    let cancel = AtomicBool::new(false);
+    let p = plan(&m2, &State::default(), &ModList::default());
+    assert_eq!(p.actions, [Action::Mo2, Action::Base, Action::Install { id: "core-mod".into() }]);
+    Installer { inst: &fresh, game: games::cyberpunk(), manifest: &m2, downloader: &dl, cancel: &cancel }.apply(&p, &mut |_| {}).unwrap();
+    assert_eq!(std::fs::read(fresh.exe()).unwrap(), b"MZ official 2.5.2");
+    assert!(fresh.root().join("stylesheets/Cyberpunk-2077.qss").is_file());
+    assert!(!fresh.root().join("stylesheets/Transparent-Style/Starfield.png").exists());
+    assert!(!fresh.root().join("VramRipperdoc.exe").exists());
+    assert!(!fresh.root().join("profiles/LYNO/create_FINAL_mo2_separators.ps1").exists());
+    assert!(!fresh.mods_dir().join("Core Mod/r6/scripts/hidden.reds.mohidden").exists());
+    assert!(!fresh.mods_dir().join("Optional Off").exists());
+    assert!(ModList::load(&fresh.modlist_path("LYNO")).unwrap().get("Optional Off").is_none());
+
+    let mut st = State::load(&state_path(&fresh)).unwrap();
+    let cur = ModList::load(&fresh.modlist_path("LYNO")).unwrap();
+    assert!(plan(&m2, &st, &cur).is_up_to_date());
+    assert!(verify(&fresh, games::cyberpunk(), &st, &cancel, &mut |_| {}).unwrap().damaged.is_empty());
+
+    lyno_core::plan::request_enable(&m2, &mut st, "optional-off").unwrap();
+    st.save(&state_path(&fresh)).unwrap();
+    let p_lazy = plan(&m2, &st, &cur);
+    assert_eq!(p_lazy.actions, [Action::Install { id: "optional-off".into() }]);
+    Installer { inst: &fresh, game: games::cyberpunk(), manifest: &m2, downloader: &dl, cancel: &cancel }.apply(&p_lazy, &mut |_| {}).unwrap();
+    assert!(fresh.mods_dir().join("Optional Off/archive/pc/mod/off.archive").is_file());
+    assert_eq!(ModList::load(&fresh.modlist_path("LYNO")).unwrap().get("Optional Off").unwrap().state, EntryState::Enabled);
+
+    let legacy = Instance::new(tmp.path().join("legacy"));
+    let legacy_opts = options("1.0.0", &base_url, &tmp.path().join("out-legacy"), None);
+    let legacy_built = build(&author, &legacy_opts, &mut no_info, &mut |_| {}).unwrap();
+    upload(&legacy_built, &release);
+    let m1 = legacy_built.manifest;
+    assert!(m1.mo2.is_none());
+    let p1 = plan(&m1, &State::default(), &ModList::default());
+    Installer { inst: &legacy, game: games::cyberpunk(), manifest: &m1, downloader: &dl, cancel: &cancel }.apply(&p1, &mut |_| {}).unwrap();
+    std::fs::write(lyno_core::install::installed_manifest_path(&legacy), serde_json::to_string(&m1).unwrap()).unwrap();
+    write(legacy.root(), "VramRipperdoc.exe", b"old stray");
+    let mut legacy_state = State::load(&state_path(&legacy)).unwrap();
+    legacy_state.base_files.push("VramRipperdoc.exe".into());
+    legacy_state.save(&state_path(&legacy)).unwrap();
+
+    requests.lock().unwrap().clear();
+    let cur_legacy = ModList::load(&legacy.modlist_path("LYNO")).unwrap();
+    let adopted = lyno_core::install::load_state(&legacy, &m2, &cur_legacy).unwrap();
+    let p_up = plan(&m2, &adopted, &cur_legacy);
+    assert!(!p_up.actions.contains(&Action::Mo2));
+    Installer { inst: &legacy, game: games::cyberpunk(), manifest: &m2, downloader: &dl, cancel: &cancel }.apply(&p_up, &mut |_| {}).unwrap();
+    assert!(legacy.exe().is_file());
+    assert!(legacy.root().join("dlls/Qt6Core.dll").is_file());
+    assert!(!legacy.root().join("VramRipperdoc.exe").exists());
+    assert!(!requests.lock().unwrap().iter().any(|r| r.contains("Mod.Organizer-2.5.2.zip")));
 }

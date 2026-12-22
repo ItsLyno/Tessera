@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
 
-pub const SCHEMA_VERSION: u32 = 5;
-/// Builds without FOMOD mods stay at this one, so launchers that don't know [`ModSpec::fomod`] still read them.
+pub const SCHEMA_VERSION: u32 = 6;
+pub const SCHEMA_FOMOD: u32 = 5;
 pub const SCHEMA_WITHOUT_FOMOD: u32 = 4;
 
 /// The MO2 profile of the Coop mod set: the author's, from which `publish` records `ModSpec::coop`,
@@ -47,7 +47,8 @@ pub struct Manifest {
     pub redmod: bool,
     #[serde(default)]
     pub changelog: Vec<ChangelogEntry>,
-    /// Portable MO2 and instance config, unpacked into the instance root.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mo2: Option<Mo2Spec>,
     pub base: Package,
     /// In MO2 UI order (lowest priority first).
     pub mods: Vec<ModEntry>,
@@ -177,6 +178,13 @@ impl NexusRef {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct Mo2Spec {
+    pub url: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Package {
     /// Tree hash of the unpacked folder (see [`crate::tree`]), without
     /// `meta.ini` (see [`crate::rules::is_hashed`]).
@@ -244,6 +252,14 @@ impl Manifest {
                 "unsupported schema {} (launcher supports {SCHEMA_VERSION})",
                 self.schema
             )));
+        }
+        if let Some(mo2) = &self.mo2 {
+            if self.schema < SCHEMA_VERSION {
+                return Err(Error::Manifest(format!("external mo2 requires schema {SCHEMA_VERSION}")));
+            }
+            if mo2.url.is_empty() || mo2.size == 0 {
+                return Err(Error::Manifest("mo2 source must have non-empty url and size".into()));
+            }
         }
         let mut ids = HashSet::new();
         let mut names = HashSet::new();
@@ -359,6 +375,7 @@ pub(crate) mod tests {
             profile: "LYNO".into(),
             redmod: false,
             changelog: vec![],
+            mo2: None,
             base: package("base"),
             mods,
             setup: None,
@@ -398,10 +415,13 @@ pub(crate) mod tests {
 
     #[test]
     fn reads_the_schemas_it_knows() {
-        for schema in [3, 4, 5] {
+        for schema in [3, 4, 5, 6] {
             assert!(Manifest { schema, ..manifest(vec![]) }.validate().is_ok(), "{schema}");
         }
-        assert!(Manifest { schema: 6, ..manifest(vec![]) }.validate().is_err());
+        assert!(Manifest { schema: 7, ..manifest(vec![]) }.validate().is_err());
+        let mo2 = Some(Mo2Spec { url: "https://example.invalid/mo2.7z".into(), size: 100 });
+        assert!(Manifest { schema: 5, mo2: mo2.clone(), ..manifest(vec![]) }.validate().is_err());
+        assert!(Manifest { schema: 6, mo2, ..manifest(vec![]) }.validate().is_ok());
     }
 
     #[test]

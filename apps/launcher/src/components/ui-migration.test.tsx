@@ -2,11 +2,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BetaBadge } from "./BetaBadge";
 import { Chip } from "./Chip";
+import { Switch } from "./Switch";
 import { segmentedGroupClassName, segmentedItemClassName } from "./SegmentedControl";
 
 describe("T3 Code controls in the launcher", () => {
   it("uses the shared badge for the catalog beta label", () => {
     expect(renderToStaticMarkup(<BetaBadge />)).toContain('data-slot="badge"');
+  });
+
+  it("paints an enabled mod switch green", () => {
+    const html = renderToStaticMarkup(<Switch checked title="Выключить" onChange={() => undefined} />);
+    expect(html).toContain("data-checked:bg-emerald-500");
   });
 
   it("renders a selected filter as a segmented toggle and keeps its count", () => {

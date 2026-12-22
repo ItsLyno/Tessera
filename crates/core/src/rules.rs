@@ -14,31 +14,44 @@ pub struct Rules {
 }
 
 impl Rules {
-    /// True for files the game, its frameworks or MO2 regenerate at runtime: they never ship.
-    /// `path` is relative to a mod folder (= the game folder), with `/`.
     pub fn is_generated(&self, path: &str) -> bool {
         self.runtime.iter().any(|g| g.matches(path))
     }
 
-    /// True for files that hold settings: the ones a player changes, in game or by hand, inside a
-    /// mod. Through MO2's virtual file system the game writes new files to `overwrite/`, but rewrites
-    /// files that already exist in a mod in place, so a shipped config the player changed differs
-    /// from the package without the mod being damaged. [`crate::verify`] reports such files apart
-    /// from damage, and a repair keeps them.
+    pub fn is_unshipped(&self, path: &str) -> bool {
+        self.is_generated(path) || is_ignored_mod_file(path)
+    }
+
     pub fn is_settings(&self, path: &str) -> bool {
         is_hashed(path) && self.settings.iter().any(|g| g.matches(path))
     }
 
-    /// True for files of `profiles/<profile>/` that are the author's own and stay out of the base
-    /// package (`rel` is relative to the profile folder): `modlist.txt` (the manifest defines the load
-    /// order), profile-local `saves/`, logs, and what the game keeps there per machine.
     pub fn is_private_profile_file(&self, rel: &str) -> bool {
         let p = rel.to_ascii_lowercase();
         p == "modlist.txt"
             || p.starts_with("saves/")
             || p.ends_with(".log")
+            || p.ends_with(".ps1")
+            || p.ends_with(".bat")
+            || p.ends_with(".cmd")
+            || p.ends_with(".sh")
+            || p.ends_with(".exe")
+            || p.ends_with(".bak")
+            || p.ends_with(".orig")
+            || p.ends_with(".tmp")
             || self.private_profile_files.iter().any(|g| g.matches(&p))
     }
+}
+
+pub fn is_ignored_mod_file(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    if lower.split('/').any(|s| s == ".git" || s == "__pycache__" || s.ends_with(".mohidden")) {
+        return true;
+    }
+    let name = lower.rsplit('/').next().unwrap_or(&lower);
+    name.ends_with(".bak")
+        || name.ends_with(".orig")
+        || matches!(name, "thumbs.db" | ".ds_store" | "desktop.ini")
 }
 
 /// True for files whose content identifies a mod package.
@@ -84,8 +97,27 @@ mod tests {
             "bin/x64/plugins/address_library/version-844424935426776.bin",
             "red4ext/plugins/UltraTool/sector_bounds.cache",
             "red4ext/plugins/UltraTool/light_decisions.cache",
+            "bin/x64/plugins/AdvancedCrashReporter/engine-names.bin",
+            "bin/x64/plugins/AdvancedCrashReporter/module-names/cyber_engine_tweaks-ABC.bin",
         ] {
             assert!(rules().is_generated(p), "{p}");
+            assert!(rules().is_unshipped(p), "{p}");
+        }
+        for p in [
+            "red4ext/plugins/cet_mod_manager/cet_mod_manager.dll.mohidden",
+            "archive/pc/mod/old.archive.MOHIDDEN",
+            "r6/scripts/Disabled.mohidden/init.reds",
+            "bin/x64/plugins/cyber_engine_tweaks/mods/Shift/userConfig.json.bak",
+            "r6/tweaks/mod.yaml.orig",
+            "Thumbs.db",
+            "archive/pc/mod/.DS_Store",
+            "desktop.ini",
+            ".git/HEAD",
+            "r6/scripts/.git/config",
+            "plugins/__pycache__/a.pyc",
+        ] {
+            assert!(!rules().is_generated(p), "{p}");
+            assert!(rules().is_unshipped(p), "{p}");
         }
         for p in [
             "archive/pc/mod/basegame_x.archive",
@@ -165,7 +197,14 @@ mod tests {
 
     #[test]
     fn private_profile_files() {
-        for p in ["modlist.txt", "UserSettings.json", "saves/ManualSave-1/sav.dat"] {
+        for p in [
+            "modlist.txt",
+            "UserSettings.json",
+            "saves/ManualSave-1/sav.dat",
+            "create_FINAL_mo2_separators.ps1",
+            "helper.bat",
+            "settings.ini.bak",
+        ] {
             assert!(rules().is_private_profile_file(p), "{p}");
         }
         for p in ["settings.ini", "plugins.txt", "archives.txt"] {

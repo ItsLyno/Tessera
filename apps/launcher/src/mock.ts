@@ -42,12 +42,15 @@ import type {
   BisectVerdict,
   BisectView,
   HistoryRow,
+  ModCard,
   Conflicts,
   RunReport,
   RequireInfo,
   Secret,
   Settings,
   Status,
+  UndoResult,
+  UndoStatus,
   UpdateEvent,
   UpdateFinished,
   VerifyReport,
@@ -56,6 +59,7 @@ import type {
   FomodState,
   FomodWizard,
   ArchiveRoot,
+  DeleteItem,
   DownloadItem,
   RateLimit,
   UserRow,
@@ -104,6 +108,13 @@ function mod(name: string, author: string, version: string, size: number, nexusI
   } as ModRow;
 }
 
+const mockProblems: Record<string, Partial<Extract<ModRow, { kind: "mod" }>>> = {
+  "Better HUD": { enabled: false },
+  "HUD x Map Patch": { enabled: true, requires: ["better-hud", "better-map"] },
+  "Rain Overhaul": { enabled: true, damaged: true },
+  "Hyst Body": { description: "Реалистичное тело для женской V. Нужны рефиты одежды из раздела совместимости." },
+};
+
 const mods: ModRow[] = [
   { kind: "separator", title: "Фреймворки", color: "#00b4d8" },
   mod("Cyber Engine Tweaks", "yamashi", "1.35.0", 24 * MB, 107, { optional: false, outdated: true }),
@@ -150,8 +161,9 @@ function bulk(): ModRow[] {
     { kind: "separator", title, color } as ModRow,
     ...names.map((name, i) =>
       mod(name, "author", `1.${i % 7}.${i % 3}`, ((i % 9) + 1) * 12 * MB, n++, {
-        enabled: n % 17 !== 0,
+        enabled: n % 17 !== 0 || /^0[01] /.test(title),
         optional: !/^0[01] /.test(title),
+        ...mockProblems[name],
       }),
     ),
   ]);
@@ -228,7 +240,7 @@ let build: BuildInfo = {
   mods,
   upToDate: false,
   changes: 4,
-  repairs: 0,
+  repairs: 1,
   downloadSize: 28 * MB,
   downloaded: 9 * MB,
   online: true,
@@ -821,6 +833,24 @@ const catalogMods = catalogNames.map((name, i) => ({
   filesUrl: `https://www.nexusmods.com/cyberpunk2077/mods/${100 + i * 37}?tab=files`,
 }));
 
+const mockSummaries = [
+  "Перерабатывает систему целиком: больше вариантов, меньше рутины.",
+  "Small fixes that make Night City feel alive, no performance cost.",
+  "Полностью настраивается через Mod Settings прямо в игре.",
+  "High quality 4K assets with optimized memory usage and LODs.",
+  "Исправляет давнюю ошибку игры, которую так и не закрыли патчем.",
+];
+
+function mockCard(modId: number): ModCard {
+  const row = [...mods, ...userMods].find((r) => r.kind === "mod" && r.nexusUrl?.endsWith(`/mods/${modId}`));
+  const name = row?.kind === "mod" ? row.name : `Mod ${modId}`;
+  return {
+    modId,
+    summary: mockSummaries[modId % mockSummaries.length],
+    cover: modId % 6 === 0 ? null : mockPicture(name, (modId * 47) % 360),
+  };
+}
+
 let nexusHandlers: NexusHandlers | null = null;
 let jobSeq = 0;
 
@@ -957,6 +987,22 @@ function freeProfileName(own: { list: string[] }, name: string) {
   return n;
 }
 
+type MockUndoEntry = { label: string; before: { build: typeof build; userMods: typeof userMods }; after: { build: typeof build; userMods: typeof userMods } };
+const mockUndo: MockUndoEntry[] = [];
+const mockRedo: MockUndoEntry[] = [];
+const mockUndoStatus = (): UndoStatus => ({
+  undo: mockUndo.at(-1)?.label ?? null,
+  redo: mockRedo.at(-1)?.label ?? null,
+});
+function recordMockUndo(label: string, change: () => void) {
+  const before = { build: structuredClone(build), userMods: structuredClone(userMods) };
+  change();
+  const after = { build: structuredClone(build), userMods: structuredClone(userMods) };
+  mockRedo.length = 0;
+  mockUndo.push({ label, before, after });
+  if (mockUndo.length > 30) mockUndo.shift();
+}
+
 export const mock = {
   getSettings: async () => settings,
   saveSettings: async (s: Settings) => {
@@ -1012,14 +1058,25 @@ export const mock = {
     void simulateUpdate();
   },
   removeBuildMod: async (id: string) => {
-    build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, removed: true, installed: false } : m)) };
+    const mod = build.mods.find((m) => m.kind === "mod" && m.id === id);
+    const label = `Удаление «${mod?.kind === "mod" ? (mod.title ?? mod.name) : id}»`;
+    recordMockUndo(label, () => {
+      build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, removed: true, installed: false } : m)) };
+    });
   },
   restoreBuildMod: async (id: string) => {
-    build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, removed: false } : m)) };
+    recordMockUndo(`Возврат «${id}»`, () => {
+      build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, removed: false } : m)) };
+    });
   },
-  setModEnabled: async (id: string, enabled: boolean) => {
+  setModEnabled: async (id: string, enabled: boolean): Promise<boolean> => {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы включать и выключать моды");
-    build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, enabled } : m)) };
+    const mod = build.mods.find((m) => m.kind === "mod" && m.id === id);
+    const name = mod?.kind === "mod" ? mod.name : id;
+    recordMockUndo(`${enabled ? "Включение" : "Выключение"} «${name}»`, () => {
+      build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === id ? { ...m, enabled } : m)) };
+    });
+    return false;
   },
   authorWizard: async (): Promise<Setup | null> => authorDraft,
   authorSetupImages: async () => ({ ...mockImages }),
@@ -1177,6 +1234,25 @@ export const mock = {
   modlistRestore: async (_id: number) => {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
     await delay(300);
+  },
+  modlistUndoStatus: async (): Promise<UndoStatus> => mockUndoStatus(),
+  modlistUndo: async (): Promise<UndoResult> => {
+    if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
+    const entry = mockUndo.pop();
+    if (!entry) return { label: null, status: mockUndoStatus() };
+    build = structuredClone(entry.before.build);
+    userMods = structuredClone(entry.before.userMods);
+    mockRedo.push(entry);
+    return { label: entry.label, status: mockUndoStatus() };
+  },
+  modlistRedo: async (): Promise<UndoResult> => {
+    if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы менять моды");
+    const entry = mockRedo.pop();
+    if (!entry) return { label: null, status: mockUndoStatus() };
+    build = structuredClone(entry.after.build);
+    userMods = structuredClone(entry.after.userMods);
+    mockUndo.push(entry);
+    return { label: entry.label, status: mockUndoStatus() };
   },
   backupList: async (): Promise<BackupList> => {
     const list = backupsByGame[settings.activeGame] ?? [];
@@ -1564,6 +1640,10 @@ export const mock = {
       ],
     };
   },
+  nexusModCards: async (_game: string, modIds: number[]): Promise<ModCard[]> => {
+    await delay(300);
+    return modIds.map(mockCard);
+  },
   translateText: async (text: string) => {
     await delay(250);
     return text;
@@ -1633,48 +1713,83 @@ export const mock = {
   },
   userMods: async () => userMods,
   setUserModEnabled: async (folder: string, enabled: boolean) => {
-    userMods = userMods.map((r) => (r.kind === "mod" && r.name === folder ? { ...r, enabled } : r));
+    recordMockUndo(`${enabled ? "Включение" : "Выключение"} «${folder}»`, () => {
+      userMods = userMods.map((r) => (r.kind === "mod" && r.name === folder ? { ...r, enabled } : r));
+    });
   },
-  setModsEnabled: async (changes: ModSwitch[]) => {
+  setModsEnabled: async (changes: ModSwitch[]): Promise<boolean> => {
     if (status.gameRunning || status.mo2Running) throw new Error("Закройте игру и Mod Organizer 2, чтобы включать и выключать моды");
-    for (const c of changes) {
-      if (c.id) build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === c.id ? { ...m, enabled: c.enabled } : m)) };
-      else userMods = userMods.map((r) => (r.kind === "mod" && r.name === c.folder ? { ...r, enabled: c.enabled } : r));
-    }
+    const label =
+      changes.length === 1
+        ? `${changes[0].enabled ? "Включение" : "Выключение"} «${changes[0].folder}»`
+        : `${changes[0]?.enabled ? "Включение" : "Выключение"} ${changes.length} модов`;
+    recordMockUndo(label, () => {
+      for (const c of changes) {
+        if (c.id) build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === c.id ? { ...m, enabled: c.enabled } : m)) };
+        else userMods = userMods.map((r) => (r.kind === "mod" && r.name === c.folder ? { ...r, enabled: c.enabled } : r));
+      }
+    });
+    return false;
   },
   openUserModFolder: async (_folder: string) => {},
   deleteMod: async (folder: string) => {
-    userMods = userMods.filter((r) => r.kind !== "mod" || r.name !== folder);
+    recordMockUndo(`Удаление «${folder}»`, () => {
+      userMods = userMods.filter((r) => (r.kind === "mod" ? r.name !== folder : userKey(r) !== folder));
+    });
+  },
+  deleteMods: async (items: DeleteItem[]) => {
+    if (items.length === 0) return;
+    const label = items.length === 1 ? `Удаление «${items[0].label ?? items[0].folder}»` : `Удаление ${items.length} модов`;
+    recordMockUndo(label, () => {
+      for (const item of items) {
+        if (item.id && !settings.authorMode) {
+          build = { ...build, mods: build.mods.map((m) => (m.kind === "mod" && m.id === item.id ? { ...m, removed: true, installed: false } : m)) };
+        } else {
+          userMods = userMods.filter((r) => (r.kind === "mod" ? r.name !== item.folder : userKey(r) !== item.folder));
+        }
+      }
+    });
   },
   renameMod: async (folder: string, name: string) => {
     if (userMods.some((r) => r.kind === "mod" && r.name === name)) throw new Error(`Мод «${name}» уже есть`);
-    userMods = userMods.map((r) =>
-      r.kind === "mod" && r.name === folder ? { ...r, name } : r.kind === "separator" && userKey(r) === folder ? { ...r, title: name } : r,
-    );
+    recordMockUndo(`Переименование «${folder}»`, () => {
+      userMods = userMods.map((r) =>
+        r.kind === "mod" && r.name === folder ? { ...r, name } : r.kind === "separator" && userKey(r) === folder ? { ...r, title: name } : r,
+      );
+    });
   },
   moveUserMod: async (folder: string, after: string | null) => {
     const row = userMods.find((r) => userKey(r) === folder);
     if (!row) throw new Error("Перетаскивать можно только ваши моды: порядок сборки задаёт её автор");
-    userMods = userMods.filter((r) => r !== row);
-    place(row, after);
+    recordMockUndo(`Перемещение «${folder}»`, () => {
+      userMods = userMods.filter((r) => r !== row);
+      place(row, after);
+    });
   },
   moveUserMods: async (folders: string[], after: string | null) => {
-    let cursor = after;
-    for (const folder of folders) {
-      const row = userMods.find((r) => userKey(r) === folder);
-      if (!row) throw new Error("Перетаскивать можно только ваши моды: порядок сборки задаёт её автор");
-      userMods = userMods.filter((r) => r !== row);
-      place(row, cursor);
-      cursor = folder;
-    }
+    const label = folders.length === 1 ? `Перемещение «${folders[0]}»` : `Перемещение ${folders.length} модов`;
+    recordMockUndo(label, () => {
+      let cursor = after;
+      for (const folder of folders) {
+        const row = userMods.find((r) => userKey(r) === folder);
+        if (!row) throw new Error("Перетаскивать можно только ваши моды: порядок сборки задаёт её автор");
+        userMods = userMods.filter((r) => r !== row);
+        place(row, cursor);
+        cursor = folder;
+      }
+    });
   },
   addSeparator: async (title: string, after: string | null) => {
     if (userMods.some((r) => r.kind === "separator" && r.title === title)) throw new Error(`Разделитель «${title}» уже есть`);
-    const at = after === null ? userMods.length : userMods.findIndex((r) => userKey(r) === after) + 1;
-    userMods.splice(at, 0, { kind: "separator", title, color: null });
+    recordMockUndo(`Разделитель «${title}»`, () => {
+      const at = after === null ? userMods.length : userMods.findIndex((r) => userKey(r) === after) + 1;
+      userMods.splice(at, 0, { kind: "separator", title, color: null });
+    });
   },
   setSeparatorColor: async (folder: string, color: string | null) => {
-    userMods = userMods.map((r) => (r.kind === "separator" && userKey(r) === folder ? { ...r, color } : r));
+    recordMockUndo(`Цвет «${folder}»`, () => {
+      userMods = userMods.map((r) => (r.kind === "separator" && userKey(r) === folder ? { ...r, color } : r));
+    });
   },
   overwriteInfo: async (): Promise<OverwriteInfo> => overwrite,
   overwriteToMod: async (name: string) => {
@@ -1788,8 +1903,9 @@ export const mock = {
     own.list = own.list.filter((p) => p !== name);
     if (own.selected === name) own.selected = own.list[0];
   },
-  setCoop: async (active: boolean) => {
+  setCoop: async (active: boolean): Promise<boolean> => {
     status = { ...status, coopActive: active };
+    return false;
   },
   instanceAdd: async (dir: string) => useInstance({ name: dir.split("\\").pop() ?? dir, dir, game: settings.activeGame, modpack: null }),
   instanceRemove: async (dir: string) => {
