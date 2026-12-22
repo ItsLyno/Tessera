@@ -1,13 +1,25 @@
 {
-  "schema": 4,
+  "schema": 6,
   "name": "LYNO//HARDWIRED",
   "game": "cyberpunk2077",
-  "buildVersion": "1.4.4",
-  "gameVersion": "2.5",
-  "gameExe": "2.5",
+  "buildVersion": "1.4.5",
+  "gameVersion": "2.51",
+  "gameExe": "2.51",
   "mo2Version": "2.5.2",
   "profile": "LYNO",
   "changelog": [
+    {
+      "version": "1.4.5",
+      "date": "2026-12-22",
+      "notes": [
+        "Добавлен NSG Better Traffic LOD",
+        "Добавлен Medical Center - Walk-In Interior",
+        "Добавлен LYNO Living World",
+        "Добавлен LYNO Wanted",
+        "Добавлен LYNO - Compatibility 2.51",
+        "Удалён LYNO Combat Tactics"
+      ]
+    },
     {
       "version": "1.4.4",
       "date": "2026-12-16",
@@ -278,14 +290,18 @@
       ]
     }
   ],
+  "mo2": {
+    "url": "https://github.com/ModOrganizer2/modorganizer/releases/download/v2.5.2/Mod.Organizer-2.5.2.7z",
+    "size": 149660212
+  },
   "base": {
-    "hash": "07580ba47e2de6c7c0a8539e8e1b253d851748264f5ef8ea0c5dc37798366150",
-    "size": 434893963,
+    "hash": "0d8d50a53d599dd903d9beba112619f21c5d7e72d7e6dbb43e507d1745546cef",
+    "size": 1143771,
     "parts": [
       {
-        "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/base-07580ba47e2de6c7.tar.zst.001",
-        "size": 189272728,
-        "blake3": "cca83d022f194446df5e6bb2180b6ed44af0735b91a6cd70d668ec17cedfbd74"
+        "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/base-0d8d50a53d599dd9.tar.zst.001",
+        "size": 342814,
+        "blake3": "e2968136db77e7f9f274fc741e11a684351b784eb332c50a0a9c43da836d48e6"
       }
     ]
   },
@@ -302,20 +318,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.38.1",
+      "version": "1.39.2",
       "author": "yamashi",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 107
       },
       "package": {
-        "hash": "eafb01515f6fa3e559e0bfe5826e5132eafb1112bbe60800c4bb133cc838aac6",
-        "size": 45148141,
+        "hash": "8ce3d170de91fc86f47fde5a0decba514345d43cce2f4e0b9ce5557e4b8fb0d4",
+        "size": 45734454,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.2/cyber-engine-tweaks-eafb01515f6fa3e5.tar.zst.001",
-            "size": 34107999,
-            "blake3": "c9b705ea32a0fe32b0d6639142ca89c01a0c3e3844221611972bd57ed277227b"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/cyber-engine-tweaks-8ce3d170de91fc86.tar.zst.001",
+            "size": 34318892,
+            "blake3": "7aab59a5cb70774a60e85d75b7276cf15e902766633e609f8a8bda2c395840af"
           }
         ]
       }
@@ -326,20 +342,20 @@
       "name": "Codeware",
       "enabled": true,
       "coop": true,
-      "version": "1.21.6",
+      "version": "1.22.4",
       "author": "psiberx",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 7780
       },
       "package": {
-        "hash": "eede2b1bd74bc8d3b11c3e5edd9016328664c5844b625a56355f60a7f9f14a23",
-        "size": 32947926,
+        "hash": "37c4bb9791470e863fe4162152c6ee4f8bd63f4e30fefc913023d3573de44120",
+        "size": 32956767,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.2/codeware-eede2b1bd74bc8d3.tar.zst.001",
-            "size": 2494323,
-            "blake3": "1db6a821d6cabc3a6e5685327273be937c762c19923534252ae727b0c8f36c6e"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/codeware-37c4bb9791470e86.tar.zst.001",
+            "size": 2509199,
+            "blake3": "43442f9a5361da01b698fe9effc18b209754f9a8862d1f6c1378b94fac4cd08e"
           }
         ]
       }
@@ -350,20 +366,20 @@
       "name": "RED4ext",
       "enabled": true,
       "coop": true,
-      "version": "1.31.1",
+      "version": "1.32.3",
       "author": "WopsS",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 2380
       },
       "package": {
-        "hash": "030cdf242cb17ee2918456fa7daafa9d32e18c8b91d9e6b30e67ba7d8ef55ed2",
-        "size": 1468456,
+        "hash": "61ba386056081e8bd1d62595969423bcb5411ae3c2a52cf07e5d510be92677fb",
+        "size": 1473576,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/red4ext-030cdf242cb17ee2.tar.zst.001",
-            "size": 498988,
-            "blake3": "dc15e8ca9450a037c1f671bb8549e5b08e72ddf81465f528b0933a6e67dcba4e"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/red4ext-61ba386056081e8b.tar.zst.001",
+            "size": 489308,
+            "blake3": "3c48858474bde1f8f98d6f8bc5e0a512c5705610fbd6575e75fbca9c83e25ace"
           }
         ]
       }
@@ -374,20 +390,20 @@
       "name": "redscript",
       "enabled": true,
       "coop": true,
-      "version": "0.5.32",
+      "version": "1.0.5",
       "author": "jac3km4",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 1511
       },
       "package": {
-        "hash": "0656977a2b1645859373d53b89496cd1ac3d962d73c3dd17868be2f7387718f5",
-        "size": 2361099,
+        "hash": "691a7af5fa62027889b34efadc08d14db0a9940f2afd6ebe77e6ebbd1b1e6191",
+        "size": 4590859,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.2/redscript-0656977a2b164585.tar.zst.001",
-            "size": 910194,
-            "blake3": "52844dbfdbe42aec3269e1e20326cff34ef939dd841777cf04cd37034de6aa46"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/redscript-691a7af5fa620278.tar.zst.001",
+            "size": 1867242,
+            "blake3": "bba62fc65cf9cf7cd70fb4720c4a6f3ed240d581b4d3baaaec67eba9ade995dd"
           }
         ]
       }
@@ -398,20 +414,20 @@
       "name": "TweakXL",
       "enabled": true,
       "coop": true,
-      "version": "1.12.2",
+      "version": "1.13.1",
       "author": "psiberx",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 4197
       },
       "package": {
-        "hash": "5bb4c40a46ddac0e54d9c808cbe72951b5a14ee25d6bf7bcd872f305b2aefc90",
-        "size": 2125382,
+        "hash": "95aca435d9d956c4e2f646f26a75ecd36b3e0b742d0e3359b37cfa380edad08d",
+        "size": 2128454,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/tweakxl-5bb4c40a46ddac0e.tar.zst.001",
-            "size": 978573,
-            "blake3": "3cc0a9187108020cdf1c7f62eade2c305e8ef79867cc85f63f77ad6e11a029c3"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/tweakxl-95aca435d9d956c4.tar.zst.001",
+            "size": 980650,
+            "blake3": "14e199d605ee83fe85744efbeedfcc593f31f814cf8f84ada088852c4f172f98"
           }
         ]
       }
@@ -422,20 +438,20 @@
       "name": "ArchiveXL",
       "enabled": true,
       "coop": true,
-      "version": "1.28.13",
+      "version": "1.29.3",
       "author": "psiberx",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 4198
       },
       "package": {
-        "hash": "7c774aca4c05c16e73a07ff87fbb549e4e075d350e0380826483bbfea04f4eac",
-        "size": 3587470,
+        "hash": "207c8261ba42b79fe30e01944e30936dff6433244f835f5bc39d42736a9a9290",
+        "size": 3572107,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.2/archivexl-7c774aca4c05c16e.tar.zst.001",
-            "size": 903181,
-            "blake3": "1ad88bfa113163cb5de4e25d8cba0adbdf7090e1201620af26a7b4008b80b178"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/archivexl-207c8261ba42b79f.tar.zst.001",
+            "size": 899132,
+            "blake3": "4c6e9702017f3656236a022f2aa9cdc8b536b179c870eca424ec106eea3413f4"
           }
         ]
       }
@@ -446,20 +462,20 @@
       "name": "Input Loader",
       "enabled": true,
       "coop": true,
-      "version": "0.2.6",
+      "version": "0.2.7",
       "author": "Jack Humbert",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 4575
       },
       "package": {
-        "hash": "31c3830837b2c7c6bcf1a857538c052d50ea433943d84790dc1d87db67fcb933",
-        "size": 1629329,
+        "hash": "6fea3a16f2760915b80a7597c57b04c99b2376e8cda5a861462990fbc4781ab2",
+        "size": 1665169,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.2/input-loader-31c3830837b2c7c6.tar.zst.001",
-            "size": 441548,
-            "blake3": "73e77b4b2221a1d69407f0ae481894acc176157a133db878750371f8918e4fd6"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/input-loader-6fea3a16f2760915.tar.zst.001",
+            "size": 443798,
+            "blake3": "b83284e0623ef318fc392bc54e82cc2c30986c507e27acaabddf713cb34c6d91"
           }
         ]
       }
@@ -477,13 +493,13 @@
         "modId": 3518
       },
       "package": {
-        "hash": "7df9c8e814606438b96ee61e02f0077d0c6d32a2db6d15099e63f365e353c75b",
-        "size": 423792,
+        "hash": "7fb8a3a6b9add8e07e31c20a1c9253510037121a199911a6057571ac6ff23b96",
+        "size": 394078,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/native-settings-ui-7df9c8e814606438.tar.zst.001",
-            "size": 64956,
-            "blake3": "a861809a4a4197d37baffdd838e88774f01569fa9c4ada7755a7d5b3db8e83d0"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/native-settings-ui-7fb8a3a6b9add8e0.tar.zst.001",
+            "size": 49364,
+            "blake3": "5d417bf83704ab5c5027c56b35941a90f71c5f447988f980b78ce22659b50c60"
           }
         ]
       }
@@ -494,20 +510,20 @@
       "name": "Mod Settings",
       "enabled": true,
       "coop": true,
-      "version": "0.2.38",
+      "version": "0.2.39",
       "author": "Jack Humbert",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 4885
       },
       "package": {
-        "hash": "bba62e27656a50a418c52dbb61479dbad5c09e79a6f4a0430aa5aa9865b0d8aa",
-        "size": 1392401,
+        "hash": "47402c046cc7b8c3e61eaf6364c286f84876e74cba8df94022e0e4b483ac13f9",
+        "size": 1419856,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.2/mod-settings-bba62e27656a50a4.tar.zst.001",
-            "size": 461824,
-            "blake3": "cd1ce177c83ec0e0f3c230f34dbcb26bd951b70d8a09c06775c0995c7ac7fe34"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/mod-settings-47402c046cc7b8c3.tar.zst.001",
+            "size": 466145,
+            "blake3": "31cc1303b6a957db81cc8ba0252494ae317d2294bdd742439e59f3e32e3036b7"
           }
         ]
       }
@@ -518,20 +534,20 @@
       "name": "Audioware",
       "enabled": true,
       "coop": true,
-      "version": "1.11",
+      "version": "1.12",
       "author": "Roms1383",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 12001
       },
       "package": {
-        "hash": "1beff445b22a3a86a36fa25c417ce980507d21e3bd6085f9dc36a521f6471786",
-        "size": 3839303,
+        "hash": "05921ad3ca6d671b54c9d74e302ecb9cba59247d455a941ceae4e78bcd1d422d",
+        "size": 3942727,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.3.0/audioware-1beff445b22a3a86.tar.zst.001",
-            "size": 1314999,
-            "blake3": "4318c0708c847b1dd9d5e9203f4a7170213d5bf958de1b5afe473a5b930b9f7a"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/audioware-05921ad3ca6d671b.tar.zst.001",
+            "size": 1357321,
+            "blake3": "651e5d2c95a92a90055bd4d0aad7ff92aa0fa5943a616e5b6de47099aae89f49"
           }
         ]
       }
@@ -549,13 +565,13 @@
         "modId": 6945
       },
       "package": {
-        "hash": "31b4175b7397c4d553359e9c7023d9fc6458150d5110a0f6434119fe9e1deadc",
-        "size": 292832,
+        "hash": "d039f86ee2cd9cea57543d23e93ac9acd76947657654a62b15cbe7e867214f62",
+        "size": 292839,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.2/equipment-ex-31b4175b7397c4d5.tar.zst.001",
-            "size": 71695,
-            "blake3": "36c326e06304f4765402122746ee682a840788ece2ba567eeb5c8155aa43ac65"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/equipment-ex-d039f86ee2cd9cea.tar.zst.001",
+            "size": 71696,
+            "blake3": "e4db543467d75232b09ad4d8f15bd364c63fcd049363716b80281b9c7db2cac4"
           }
         ]
       }
@@ -614,20 +630,20 @@
       "name": "AudioXL",
       "enabled": true,
       "coop": true,
-      "version": "0.12",
+      "version": "0.12.1",
       "author": "DigitalVixen",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 33442
       },
       "package": {
-        "hash": "9709759c0444eef32c95ffe4fe4470ef499c40bc5334616b959023597fdefd54",
-        "size": 4534539,
+        "hash": "cb3f21d86e01f9a597a22e3ea2ce877bba4a06bdeb2629e2ad312602ce248002",
+        "size": 4538067,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/audioxl-9709759c0444eef3.tar.zst.001",
-            "size": 1312728,
-            "blake3": "885c3dedf6cdae1e051d6f58b0912027fb00a85618d24a8bbe016bb9d9e24a97"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/audioxl-cb3f21d86e01f9a5.tar.zst.001",
+            "size": 1351105,
+            "blake3": "5efe5a5862d89b3e5caf04501bfdd710ccf643e826ea7111aedbfc41aedd8de8"
           }
         ]
       }
@@ -639,20 +655,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "0.7.4",
+      "version": "0.7.5",
       "author": "dimkatet",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 34967
       },
       "package": {
-        "hash": "584323e8043f1a7ed3a45150ae05068334d36d1a4c687ff7731e3bc789ebbec4",
+        "hash": "ec40552b9cf06161ed4b37d4b302450dfacf5c48f777b45faa161ed6f957c71e",
         "size": 1207238,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/redgraph-584323e8043f1a7e.tar.zst.001",
-            "size": 364718,
-            "blake3": "7c702f07a6b2ccc5eb9070e719f18d875931cafea9c0c58a83678afd3189cfae"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/redgraph-ec40552b9cf06161.tar.zst.001",
+            "size": 364742,
+            "blake3": "e6cda5cb3fe1f5bdc3b23b7c20ffacea0c497dd71a7ea130bb7e6761c23ff37e"
           }
         ]
       }
@@ -716,7 +732,7 @@
       "name": "Dedra Core",
       "enabled": true,
       "coop": true,
-      "version": "1.10",
+      "version": "1.13",
       "author": "Dedra",
       "nexus": {
         "game": "cyberpunk2077",
@@ -747,13 +763,13 @@
         "modId": 35521
       },
       "package": {
-        "hash": "787feef9808a1e1d1b1f026c579e4a74828a53add3201462cdd8e3ff48db1175",
-        "size": 41237574,
+        "hash": "c4220fe1106db7717f9ab80cb60cfb3eb378ab2568e9b0a9c3dce541326bb2d5",
+        "size": 41237238,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/gettenso-core-787feef9808a1e1d.tar.zst.001",
-            "size": 41141556,
-            "blake3": "000919e6e561e554ae76a76b8163678da4444f2af559351202caa54b65e25160"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/gettenso-core-c4220fe1106db771.tar.zst.001",
+            "size": 41141549,
+            "blake3": "c928db2da7a5153ac686c5494dc2dd665f5ae2039f5c286285b0eadc7c696bba"
           }
         ]
       }
@@ -788,7 +804,7 @@
       "name": "CET Window Manager 2.1.1",
       "enabled": true,
       "coop": true,
-      "version": "2.1.2",
+      "version": "2.1.3",
       "author": "spirit - sprt_",
       "title": "CET Window Manager",
       "nexus": {
@@ -796,13 +812,13 @@
         "modId": 18448
       },
       "package": {
-        "hash": "ec7392eaaf5851973b738358bd26e3eee3d509e584649706c410b87589fe09ba",
-        "size": 160268,
+        "hash": "6dd44f1cceac0b51625e5cefb6bf8d4588785da8b06a0f4f53e87dbf7966b264",
+        "size": 165900,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.3.0/cet-window-manager-2-1-1-ec7392eaaf585197.tar.zst.001",
-            "size": 52701,
-            "blake3": "f6422d3bbd8df47a6e870c8f3773a9cf941f07f5ef94064145dca155b5869d98"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/cet-window-manager-2-1-1-6dd44f1cceac0b51.tar.zst.001",
+            "size": 55237,
+            "blake3": "02c9b3a3be03e4e951381771f52ceda9372e8ea25e2cab7f8272449a5341f439"
           }
         ]
       }
@@ -813,20 +829,20 @@
       "name": "RedWindows",
       "enabled": true,
       "coop": false,
-      "version": "3.0.1",
+      "version": "3.0.3",
       "author": "DigitalVixen",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 32370
       },
       "package": {
-        "hash": "1987d9db1497b9809ad1d883b6fedb501ee5bfaaa418f4e524503a15d439b7d9",
-        "size": 714372,
+        "hash": "eb433606ca08fdac5fd6b3480cfd0ea9005466841497cb42cfa5c0c8cac4a8fb",
+        "size": 765310,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/redwindows-1987d9db1497b980.tar.zst.001",
-            "size": 108861,
-            "blake3": "435cba06a0fa84a8c79de0af6f6cedaaebbdf98c6bcd69972071fa70b1b311cb"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/redwindows-eb433606ca08fdac.tar.zst.001",
+            "size": 143553,
+            "blake3": "a5a7232205366f8b5aea2337aa421e042442a7fb2c6bd3179ec2c68b04e1f589"
           }
         ]
       }
@@ -844,13 +860,13 @@
         "modId": 10038
       },
       "package": {
-        "hash": "599c5332fd69effbfab92d636fd5e6e1aba3c18ac731733326f4c5ef7fcec299",
-        "size": 27988,
+        "hash": "456a76e64374ec7639c620b738297f45cdd95e1011fd452c46bd3af63e01ad6e",
+        "size": 27976,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.3/browser-extension-599c5332fd69effb.tar.zst.001",
-            "size": 8360,
-            "blake3": "d0b0cd4842732e7e864be78270a5c0da3fabae54d7a1fff56a178e5955befc21"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/browser-extension-456a76e64374ec76.tar.zst.001",
+            "size": 8423,
+            "blake3": "93ecc1d8259208dfa4896a4c43281f1f04fb15ec65cb9594477ca873af7e7068"
           }
         ]
       }
@@ -911,20 +927,20 @@
       "name": "Deceptious Quest Core",
       "enabled": true,
       "coop": true,
-      "version": "3.3.3",
+      "version": "3.3.4",
       "author": "Deceptious",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 7831
       },
       "package": {
-        "hash": "e2565be8c3ab49db5dd011ce59e4f5119be768a674430f56c46f9ed87a9fc1ef",
+        "hash": "7cea61bbd736a393d8d45c97c44002f607c18061b50a236fdfaf7553cf2b51f0",
         "size": 3306678,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.2/deceptious-quest-core-e2565be8c3ab49db.tar.zst.001",
-            "size": 2808506,
-            "blake3": "c9d7c2686fdd924f2519fea0f687339b5258d70502741027438672be30cda04c"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/deceptious-quest-core-7cea61bbd736a393.tar.zst.001",
+            "size": 2808609,
+            "blake3": "cef284ee5553fd661c39711cf258e8b68bb5d0bf0672e25d9f5f7bb9f40fa50f"
           }
         ]
       }
@@ -935,20 +951,20 @@
       "name": "Deceptious Quest Core Utilities and Settings",
       "enabled": true,
       "coop": true,
-      "version": "1.3.2",
+      "version": "1.3.3",
       "author": "Deceptious",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 24404
       },
       "package": {
-        "hash": "813f53e53d2d83c2b1510b1ceb45a2e3030eb2a5db86f56041233aad4b65d7b5",
-        "size": 67843,
+        "hash": "3d1ba8b92a09c77504f79452041c30659b7ff74e862d631f3f50be77e324cc4c",
+        "size": 74052,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.3/deceptious-quest-core-utilities-and-settings-813f53e53d2d83c2.tar.zst.001",
-            "size": 12609,
-            "blake3": "0975e54802c6b65b672becbaa1a9a63a2be1cd1826cceee028600fbd9987e786"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/deceptious-quest-core-utilities-and-settings-3d1ba8b92a09c775.tar.zst.001",
+            "size": 12978,
+            "blake3": "6779a52ce42c3032bbf37e305a08a2c0fa32c984ceca2c6af7222274f974b23c"
           }
         ]
       }
@@ -992,13 +1008,13 @@
         "modId": 895
       },
       "package": {
-        "hash": "d9b8e2554fc7558331f6b01d9a60d1834b03822073e2053d0f11cde922addc28",
-        "size": 1593856,
+        "hash": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+        "size": 0,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/cet-mod-manager-d9b8e2554fc75583.tar.zst.001",
-            "size": 479831,
-            "blake3": "dafdcf45029432cee2edbb6402b523d2d798ec68fde9eae9e2fe6a50410cbfbf"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/cet-mod-manager-af1349b9f5f9a1a6.tar.zst.001",
+            "size": 3174,
+            "blake3": "14d9b26a9154d88fbd213075edbe1e7f246b8ab0d4b745b5f2f991cf7b83f8d3"
           }
         ]
       }
@@ -1017,13 +1033,13 @@
         "modId": 8340
       },
       "package": {
-        "hash": "0fdfad0e499b1f2f0c4ca3744dbed0aba7319bb0c832306a7b546d8d4cd57037",
-        "size": 20818,
+        "hash": "fba857e6bf6c7871c6ae1d664b5acab33a6750d5cfd04363eccc0226d8c929a2",
+        "size": 20786,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.3/find-ex-0fdfad0e499b1f2f.tar.zst.001",
-            "size": 5905,
-            "blake3": "cc95a754edde566037412a876e2d3238c6292dc08a631840e41c93c2d51601e7"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/find-ex-fba857e6bf6c7871.tar.zst.001",
+            "size": 5953,
+            "blake3": "f2f989ff9cfc99bbb97df415702c0dad5be2b3764ac6f60f496fbe0998822ec4"
           }
         ]
       }
@@ -1066,13 +1082,13 @@
         "modId": 20488
       },
       "package": {
-        "hash": "56aeb0677aa53f7be9db9b1012d07ccc75e9f73ff7a8d647efe572adee043997",
-        "size": 120657,
+        "hash": "08802ee34ee9311431f61832814e5ab023f1361f59668e598a8022cc7b82ba6f",
+        "size": 120613,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.3/utilities-2077-56aeb0677aa53f7b.tar.zst.001",
-            "size": 42517,
-            "blake3": "4f3265276ab5da2fa8d87e7600ca438670ecb588c76e4ba408135573874ae444"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/utilities-2077-08802ee34ee93114.tar.zst.001",
+            "size": 42595,
+            "blake3": "cf0ed8e676605e85adb5030467c00fc9c6a12ccdcd4968d0b4098a155f0c3491"
           }
         ]
       }
@@ -1090,13 +1106,13 @@
         "modId": 26771
       },
       "package": {
-        "hash": "760589612f3f8fb39aec5619affe8d920a77ab7aaaa1af0b300e880dea418a04",
-        "size": 87972,
+        "hash": "1e43f73f76543487c7e187d1ebebb5b9d603ad6062540420c9c6699adddccb31",
+        "size": 87956,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.2/custom-perk-framework-760589612f3f8fb3.tar.zst.001",
-            "size": 16353,
-            "blake3": "7d024ff5d7051d8ebffaec275278c4f923d5276765d172eb528a467b75f711f1"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/custom-perk-framework-1e43f73f76543487.tar.zst.001",
+            "size": 16415,
+            "blake3": "e12f458271aefbecf7beabd59526aa4e4a437ae8bed16176cd9ad7882c3ba2d5"
           }
         ]
       }
@@ -1107,20 +1123,20 @@
       "name": "Redscript Configuration Framework",
       "enabled": true,
       "coop": true,
-      "version": "3.4.1",
+      "version": "3.4.3",
       "author": "DigitalVixen",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 30726
       },
       "package": {
-        "hash": "5f29289661c274c3193adc95a786e5898a0faf04cdd6c0a6c3e6a8879501ee93",
-        "size": 1293314,
+        "hash": "86f91e22f0b4c1f8ddfcf6aa8824d74a01ad137211433e68e0a7d4b0d3279063",
+        "size": 946090,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/redscript-configuration-framework-5f29289661c274c3.tar.zst.001",
-            "size": 194583,
-            "blake3": "36c66224c22a142d6438d0533b66ad76511da7fe083a060a831a4227f20cdde0"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/redscript-configuration-framework-86f91e22f0b4c1f8.tar.zst.001",
+            "size": 116538,
+            "blake3": "73ae25f22ebb3bef28ae67c3c1951c0009818bef8c8927f22ec9e1a50e158928"
           }
         ]
       }
@@ -1155,20 +1171,20 @@
       "name": "RedIMGRetriever",
       "enabled": true,
       "coop": true,
-      "version": "0.6.1",
+      "version": "0.6.2",
       "author": "DigitalVixen",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 31919
       },
       "package": {
-        "hash": "6fb66cdad91dcf65267f6d52fc098e8264fb2cc49004ffdccb465f7a3ff90840",
-        "size": 2055194,
+        "hash": "9596a5af0c3800a90232c9b8a2260d78d7cdaf56dc47cfddeeaf11fb3a745289",
+        "size": 3078268,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/redimgretriever-6fb66cdad91dcf65.tar.zst.001",
-            "size": 564226,
-            "blake3": "910dd8e00621dc5c2b6ba6ba4e511396e229db8b7af70f9c0021d84846ffc1d4"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/redimgretriever-9596a5af0c3800a9.tar.zst.001",
+            "size": 646861,
+            "blake3": "474581b0784e7b160f331bcab8cddf09ccccc479f344c7b8704432a6100fa234"
           }
         ]
       }
@@ -1179,20 +1195,20 @@
       "name": "RedFunctions",
       "enabled": true,
       "coop": true,
-      "version": "0.22.1",
+      "version": "0.25.1",
       "author": "DigitalVixen",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 32312
       },
       "package": {
-        "hash": "0168af3dccd21b0b720ce96d76ec9503bc27b147fa6fefd76879569739825bd8",
-        "size": 8882231,
+        "hash": "9a461a8d736eac3edd55042f07bf9cc93ca44af890d63ef3f79784090a500f9a",
+        "size": 9078010,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/redfunctions-0168af3dccd21b0b.tar.zst.001",
-            "size": 5992966,
-            "blake3": "28078732f4d1a64d9ff56a017dc5a36688f402bbc9135bddbceb50db57f725e3"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/redfunctions-9a461a8d736eac3e.tar.zst.001",
+            "size": 6077909,
+            "blake3": "c9ab57ae1df26797efa476c6d6fba44f4fbc9d872349a0b8fc19c5a1592963e0"
           }
         ]
       }
@@ -1203,20 +1219,20 @@
       "name": "RedFileSystem",
       "enabled": true,
       "coop": true,
-      "version": "0.16.1",
+      "version": "0.17",
       "author": "Rayshader",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 13378
       },
       "package": {
-        "hash": "f7ab40b2a3553d3ed22854ca5c56dfd6158aeb54c44ec80e6d26074e75176d38",
-        "size": 567406,
+        "hash": "9bcb192536bc66537abb337042fa10d8c695f741fc889570426efba22b2db9a4",
+        "size": 566894,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/redfilesystem-f7ab40b2a3553d3e.tar.zst.001",
-            "size": 227811,
-            "blake3": "424690704229109f4c8efd5f2ca4d5d7ec54c2c5b7f7329665e018dbee59822c"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/redfilesystem-9bcb192536bc6653.tar.zst.001",
+            "size": 227464,
+            "blake3": "599fd2b674c82a8a4e0fa292a49b0259a3870f71446975f6f93d9675f056dfbb"
           }
         ]
       }
@@ -1227,20 +1243,20 @@
       "name": "RedData",
       "enabled": true,
       "coop": true,
-      "version": "0.11.1",
+      "version": "0.12",
       "author": "Rayshader",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 14139
       },
       "package": {
-        "hash": "e49a4f35199b448ff738c9375154ee15ef5f06d2d11e63d89e9014c72b8c2fd3",
-        "size": 812042,
+        "hash": "a08a00834cb2ff4adaf462b5ae4a7345063e960d046ec65d3b981d46a9682ae4",
+        "size": 808970,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/reddata-e49a4f35199b448f.tar.zst.001",
-            "size": 264174,
-            "blake3": "42b4d879437d544841ce5cb8d71371ba7b9463367da5fa30042db95603797bae"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/reddata-a08a00834cb2ff4a.tar.zst.001",
+            "size": 263473,
+            "blake3": "f4d89b95361acd00417fee7c1d6edab33f76daf07e96f75ef1a02578500662d4"
           }
         ]
       }
@@ -1251,20 +1267,20 @@
       "name": "Window Utils (GUI Library - Animation - Grid Alignment)",
       "enabled": true,
       "coop": true,
-      "version": "1.2.2",
+      "version": "1.3",
       "author": "CyanideX",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 26589
       },
       "package": {
-        "hash": "8bdab82aa3a10d7fb39aa29156fee4ae7eaa0153eea65c40febe225091acf839",
-        "size": 1031401,
+        "hash": "7b9a9e3dfc63b4b3d401ff3dbcb55ea8790c2c80415e2faba7f9f0ba53169f53",
+        "size": 1050500,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.3.0/window-utils-gui-library-animation-grid-alignment-8bdab82aa3a10d7f.tar.zst.001",
-            "size": 252066,
-            "blake3": "7034a5e3439a6aa72fd8ee46a470d5aec0dd0bd3e4090d1819778aa871831712"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/window-utils-gui-library-animation-grid-alignment-7b9a9e3dfc63b4b3.tar.zst.001",
+            "size": 258873,
+            "blake3": "e1185e5e0ed83e5e0f9f383522e90d07633530339c5b51aeebe4f2ea214ebc05"
           }
         ]
       }
@@ -1275,20 +1291,20 @@
       "name": "RedHttpClient",
       "enabled": true,
       "coop": true,
-      "version": "0.8.1",
+      "version": "0.9",
       "author": "Rayshader",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 14192
       },
       "package": {
-        "hash": "f544eed30fbbe52e7cdc3bd39f6b68245b795e411d86dc5fb581a8c77989288a",
-        "size": 1170606,
+        "hash": "05d08d6be91f12915f3c577984c27d3dc8b215f9f2c26dd74051a82724bd625c",
+        "size": 1172654,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/redhttpclient-f544eed30fbbe52e.tar.zst.001",
-            "size": 480726,
-            "blake3": "e0c58e343f4b865b125b904b69e6451024d68f6d83961fbf589f2e174c64c006"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/redhttpclient-05d08d6be91f1291.tar.zst.001",
+            "size": 479964,
+            "blake3": "1a59c0445a1b24dfddf7d2579761d97ccc63c35b635121240885f90421ca02ba"
           }
         ]
       }
@@ -1299,20 +1315,20 @@
       "name": "DigitalVixen Core",
       "enabled": true,
       "coop": true,
-      "version": "5.1",
+      "version": "5.1.1",
       "author": "DigitalVixen",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 28390
       },
       "package": {
-        "hash": "6b0a1ed2fec54b95be6342464e7079b0ff9cd1ab957ac6fa32306ecedc5fd020",
-        "size": 12786379,
+        "hash": "73044d18c4ff0a4ada99f567f29426128a693c38c2f3c1fe267567fc5678e38f",
+        "size": 13104823,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/digitalvixen-core-6b0a1ed2fec54b95.tar.zst.001",
-            "size": 594156,
-            "blake3": "8d26548ba001dd61be90f0f95560b4dd87c03cf5d45041d22094a5c69b2cc4f9"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/digitalvixen-core-73044d18c4ff0a4a.tar.zst.001",
+            "size": 646780,
+            "blake3": "66eb18824f6b61856657d3285b436234da4cf0f4e61a1c8c9cead7d0f9f6d97c"
           }
         ]
       }
@@ -1323,7 +1339,7 @@
       "name": "NightlyNow Core",
       "enabled": true,
       "coop": true,
-      "version": "1.2.1",
+      "version": "1.2.2",
       "author": "NightlyNow",
       "nexus": {
         "game": "cyberpunk2077",
@@ -1455,13 +1471,13 @@
         "modId": 5519
       },
       "package": {
-        "hash": "6d74eb55e503afd3275aff7078c4c1ba22c6feef9521ceac0dfc284fc56673ca",
-        "size": 29386842,
+        "hash": "fa1556079603efedfc1f8b9058cd829dc4b6d6a60e4e70a63e6861e54f6ddca4",
+        "size": 29386710,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.3.0/night-city-interactions-core-6d74eb55e503afd3.tar.zst.001",
-            "size": 25682483,
-            "blake3": "d417fb87e9b0c2962fd982a7e3660cae2a3d38e4e910a02e256bc456605069f5"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/night-city-interactions-core-fa1556079603efed.tar.zst.001",
+            "size": 25682478,
+            "blake3": "8c1c0cd11be3719aeaf1dac9ee7f342177c350de0e2fa2511f4eef48e7ed7159"
           }
         ]
       }
@@ -1553,20 +1569,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.7",
+      "version": "1.8",
       "author": "Akiway",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 34403
       },
       "package": {
-        "hash": "1a0f8909cd6e43cbde228eab64f24fbd68f2e1f3648b9eb92ee7af382830af52",
-        "size": 9320231,
+        "hash": "72c5b2634c553b53bbcb3f231497db38bef9e8167877fad53dc6b35bef8d478e",
+        "size": 1920616,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/advanced-crash-reporter-1a0f8909cd6e43cb.tar.zst.001",
-            "size": 8229730,
-            "blake3": "81eae5d951028005edf7b8170dee206795588c21a186258dca4ecd415ebec499"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/advanced-crash-reporter-72c5b2634c553b53.tar.zst.001",
+            "size": 784626,
+            "blake3": "ca3c2709796cf59948cd6d350a735f4be31bf446226a7f382ab58bca93edb93c"
           }
         ]
       }
@@ -1628,20 +1644,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "0.97",
+      "version": "0.98",
       "author": "sosuinepxisuyu",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 20405
       },
       "package": {
-        "hash": "e3c948e936b5755e6e1819d239a2135b89c0a03402352af70e60473264f18c9a",
-        "size": 28849692,
+        "hash": "22fb148d147561111780418c745cba85fcc80c82a1337c7e15b3c7f52d2bb441",
+        "size": 28849760,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/general-shadows-fixes-e3c948e936b5755e.tar.zst.001",
-            "size": 26813334,
-            "blake3": "432acb19e5a4053c8545091770dea9355d019a53d6763225126609a1ef23436f"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/general-shadows-fixes-22fb148d14756111.tar.zst.001",
+            "size": 26813364,
+            "blake3": "6666187df66b07399c25d55d9b60d66bc071b8b5b9f4ebe3a9df3c3d893b8c82"
           }
         ]
       }
@@ -1945,13 +1961,13 @@
         "modId": 40560
       },
       "package": {
-        "hash": "4df85e4106b5f600b654b7bae512bbeb3c846cfeb400024d63c0f8be401ff2b3",
-        "size": 69983,
+        "hash": "3731164c8cf6e49844207306a9e3712fbd277bb3081f6eb6ab38d088e7adf141",
+        "size": 69971,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/grenade-trajectory-preview-fix-2-5-4df85e4106b5f600.tar.zst.001",
-            "size": 28437,
-            "blake3": "1ce6a6807d3d8b9b39b39c90e734592e267dcdc751c75582bca9c27d47e68f36"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/grenade-trajectory-preview-fix-2-5-3731164c8cf6e498.tar.zst.001",
+            "size": 28429,
+            "blake3": "7a0e5af48a9700b2d2557630e53d12489533a6d1e79522b29bbfa37198d499df"
           }
         ]
       }
@@ -1995,13 +2011,13 @@
         "modId": 39429
       },
       "package": {
-        "hash": "d752fd2c02a094f3c5658bcd6b03e6aa64cdeba88f59f21fcc115abae5d2ec48",
-        "size": 9844,
+        "hash": "f0c3d86b7c8755bd6a3d054b4fd10945e9ae4eaaa55d46196886041a8ac61191",
+        "size": 9772,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/scope-and-sight-alignment-fix-d752fd2c02a094f3.tar.zst.001",
-            "size": 2602,
-            "blake3": "3e425b53a78d6ba1b8b1824af03b8966de4e7d113305a5688bbf87ce9e4bbc09"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/scope-and-sight-alignment-fix-f0c3d86b7c8755bd.tar.zst.001",
+            "size": 2599,
+            "blake3": "5231089da62ded18ff7b344350c4cab3f497d1fc05c8e7e92eea1945b638d237"
           }
         ]
       }
@@ -2072,13 +2088,13 @@
         "modId": 35922
       },
       "package": {
-        "hash": "37c20cd6405cde3f2c51117cfce0941e83c6df876204e627697e2ac432422c9c",
-        "size": 47252,
+        "hash": "19e7abf2f9f27059f74b9f8cc8317dd20224cbe7b6aa6d4552f28b1620636c19",
+        "size": 47200,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/curbside-improved-vehicle-summoning-37c20cd6405cde3f.tar.zst.001",
-            "size": 13644,
-            "blake3": "574ad99315dca6b85bce03bdf2c47c70f88910bcc38fddc727087bcfd1f8ac7d"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/curbside-improved-vehicle-summoning-19e7abf2f9f27059.tar.zst.001",
+            "size": 13650,
+            "blake3": "47886c72d9cb5e519d732a510f09821430d237c1b1914084770927dd2daacffe"
           }
         ]
       }
@@ -2192,7 +2208,7 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.3",
+      "version": "1.4",
       "author": "Spuddeh",
       "title": "Radioport Fixes - Dropouts and Misc Fixes",
       "nexus": {
@@ -2200,13 +2216,13 @@
         "modId": 33838
       },
       "package": {
-        "hash": "2fa676a948343c737a13a102545f2213387b5f03606c7b3ac8fd76efd70d91d8",
-        "size": 25654,
+        "hash": "1e16ca6b1f5099b0d4bfdb7d0a6f048df689b84796a402727c2889b9701e9db3",
+        "size": 28214,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/radioport-dropout-fix-2fa676a948343c73.tar.zst.001",
-            "size": 13209,
-            "blake3": "a1c16c214ad6c9368c297b448093ccf832805972bc2f495af144ca56173960d7"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/radioport-dropout-fix-1e16ca6b1f5099b0.tar.zst.001",
+            "size": 14073,
+            "blake3": "c7bec2235fde163709298c495ac4d2a2007e07872cc6ebcd191f910cc9cc294d"
           }
         ]
       }
@@ -2244,7 +2260,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.0.4",
+      "version": "1.0.6",
       "author": "dnbnhlp",
       "title": "Cyberware Bonus Stats Fix",
       "nexus": {
@@ -2252,13 +2268,13 @@
         "modId": 39119
       },
       "package": {
-        "hash": "37c0ba32b2e8a891bf6f3ee4645b1961cf40055097465be2060ddeaefba9889f",
-        "size": 13033,
+        "hash": "36ccbf92b251e5e4c2ef122243afd68cd3ec31583fc3ce3236fb9b4e97cc91e5",
+        "size": 15961,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/cyberware-bonus-stats-fix-cyberware-damage-bonus-fix-2-5-37c0ba32b2e8a891.tar.zst.001",
-            "size": 2198,
-            "blake3": "65d398b96d37f8eafa99f11d593e639538a121e2c6d1504642672b7c99c6d493"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/cyberware-bonus-stats-fix-cyberware-damage-bonus-fix-2-5-36ccbf92b251e5e4.tar.zst.001",
+            "size": 2480,
+            "blake3": "95da090f1ffac71e24fbb89887a16768877cb0fca73613ebf9290457ccf0169e"
           }
         ]
       }
@@ -2270,20 +2286,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.4",
+      "version": "1.5",
       "author": "CreativeHumor3462",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 39031
       },
       "package": {
-        "hash": "bde942bbb1392fd2d80f2c6bae05db19804aeb6c3c63493a497067a7ec207906",
-        "size": 32657408,
+        "hash": "5558e22ee146df0aa9953dbf78b4d801448c563d788b5189cee13202a180b7df",
+        "size": 35434496,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/clothing-shadows-fix-bde942bbb1392fd2.tar.zst.001",
-            "size": 29097359,
-            "blake3": "8f6d0a82f011a6b8690e7bb23b3b86d84fe9345ffcc9ad72d08baac7a137c80d"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/clothing-shadows-fix-5558e22ee146df0a.tar.zst.001",
+            "size": 29989212,
+            "blake3": "76cfec8730a128b50fd405944e48e0b51f0f2f648aaa31649c190dadb761871b"
           }
         ]
       }
@@ -2599,20 +2615,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.23.1",
+      "version": "1.24",
       "author": "anygoodname",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 29152
       },
       "package": {
-        "hash": "dbc95635e5b63fdc12c22249f33c563ec9d9e67ac81d9b8bd140ec359417ae08",
-        "size": 2903049,
+        "hash": "eb27d96706c4b4b3389d3370b627d05d189457cb69ddd5b004060fa578b3a1ad",
+        "size": 2904979,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/immersion-patch-cyberpunk-story-quest-fixes-dbc95635e5b63fdc.tar.zst.001",
-            "size": 2826533,
-            "blake3": "2dbe213ee6aff8bf71354792a801db134c1e24babbbacb903ae2ad8b9e803339"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/immersion-patch-cyberpunk-story-quest-fixes-eb27d96706c4b4b3.tar.zst.001",
+            "size": 2827169,
+            "blake3": "1bddc91658a876be3624b9accdf10a53fe7b331b28e358958aba184e05159d6d"
           }
         ]
       }
@@ -2731,7 +2747,7 @@
       "enabled": false,
       "optional": true,
       "coop": false,
-      "version": "0.8.5",
+      "version": "0.8.6",
       "author": "Triplord",
       "title": "Impact FX",
       "nexus": {
@@ -2739,13 +2755,13 @@
         "modId": 36631
       },
       "package": {
-        "hash": "3b4f55af0821149a3d544ea78540ba2b67eab2148ebf678e2512449b01516e5e",
-        "size": 136767915,
+        "hash": "73c035f27212368a8e705f87f33dfe1fb189bddedb071f2fce1fd6c60ee8527e",
+        "size": 134102687,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/impact-fx-cinematicimpactfx-settings-0-8-4-3b4f55af0821149a.tar.zst.001",
-            "size": 59763208,
-            "blake3": "f7908e20bffc16177d4fb7f0345df8ed481e942ef504c3ab726a4ed93af4b360"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/impact-fx-cinematicimpactfx-settings-0-8-4-73c035f27212368a.tar.zst.001",
+            "size": 58882416,
+            "blake3": "23bf442b056724f1b91cf87831ab1f12f007ea0371ac8dc6f8fe4e9ded5a8b1e"
           }
         ]
       }
@@ -2833,20 +2849,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "3.5.1",
+      "version": "3.6",
       "author": "CyanideX",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 16310
       },
       "package": {
-        "hash": "91d70bd19d21d6a062bd13fdd3092bf2deeae46d7c7061cf746451cc8c2a7452",
-        "size": 3702197,
+        "hash": "843c45e9d861bd542199a9a59666c845d980c7553b0b1be40f159a681494fdf3",
+        "size": 3702521,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/lut-switcher-3-realtime-scanner-weather-menu-91d70bd19d21d6a0.tar.zst.001",
-            "size": 3557286,
-            "blake3": "b63b5bdace5cd2e0affea5387b92956b744790821c35051619408e0e8e54349a"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lut-switcher-3-realtime-scanner-weather-menu-843c45e9d861bd54.tar.zst.001",
+            "size": 3557693,
+            "blake3": "317c66db687fface0f4daa464232c79384cd19f95bf476cc8a25027a6cae5eeb"
           }
         ]
       }
@@ -2968,13 +2984,13 @@
         "modId": 34592
       },
       "package": {
-        "hash": "b3ac415062cd721315782ab20ff0fe24af552a4694fd88e5669cbb8c95435b8c",
-        "size": 407950,
+        "hash": "bace5337174f8e6e0245eed0aba4d0af5401479f5698e50e62f8bbce6e65174a",
+        "size": 407942,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.1/the-grid-custom-street-light-hours-weather-effects-blackouts-b3ac415062cd7213.tar.zst.001",
-            "size": 330451,
-            "blake3": "ae324a806963b5027d65c2c9cdece696c795167b4d753f348d375bab70dae38e"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/the-grid-custom-street-light-hours-weather-effects-blackouts-bace5337174f8e6e.tar.zst.001",
+            "size": 330551,
+            "blake3": "fc38401f3173851ac2447b5f27c9694b97901380ca25fcb73d48fe0da6028f65"
           }
         ]
       }
@@ -3058,6 +3074,31 @@
     },
     {
       "kind": "mod",
+      "id": "nsg-better-traffic-lod",
+      "name": "NSG Better Traffic LOD",
+      "enabled": true,
+      "optional": true,
+      "coop": false,
+      "version": "1.0.1",
+      "author": "iDiogoRenan",
+      "nexus": {
+        "game": "cyberpunk2077",
+        "modId": 39132
+      },
+      "package": {
+        "hash": "c3f6f06136bac6fa804fe85728e13c6238f2fc1172a586af6c5fa44c989b9a4f",
+        "size": 14253737,
+        "parts": [
+          {
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/nsg-better-traffic-lod-c3f6f06136bac6fa.tar.zst.001",
+            "size": 9758572,
+            "blake3": "9f73da8b1fdff93fbbea0cb2807f2604d067048487f6c0425e7d741e8659487b"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "mod",
       "id": "rainsoaked-dynamic-rain-and-water-wetness-rainsoaked",
       "name": "RainSoaked - Dynamic Rain and Water Wetness - RainSoaked",
       "enabled": true,
@@ -3071,13 +3112,13 @@
         "modId": 38156
       },
       "package": {
-        "hash": "7fd0aae9f014db9ffd8f5849601d4427b07c3fa623a7f92a827134596e64447d",
-        "size": 152502,
+        "hash": "ecaf121371dd0f7f680cf7a5ba65e51d330b3e1b80d1c4d055ca5591d60edd3a",
+        "size": 152450,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/rainsoaked-dynamic-rain-and-water-wetness-rainsoaked-7fd0aae9f014db9f.tar.zst.001",
-            "size": 41662,
-            "blake3": "93c62e9a0b7c3d43ca6639669c1b70a4acd5eb91bc92963240b0e8cdaa55132a"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/rainsoaked-dynamic-rain-and-water-wetness-rainsoaked-ecaf121371dd0f7f.tar.zst.001",
+            "size": 41652,
+            "blake3": "50a926a5a68b7d13dedc05b7357e0b9a6ce6d3d6bded469ff343c57f09e38829"
           }
         ]
       }
@@ -3222,20 +3263,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "0.4",
+      "version": "0.4.1",
       "author": "dimkatet",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 38654
       },
       "package": {
-        "hash": "bc4dda41f0fd497e40777ee381a045b4a177054979ed54613572bdaf044fb0bb",
-        "size": 1319369,
+        "hash": "4b2c9e60fef3621b63f5781214453daddc6492b81b37c46410fe43577a3ba09c",
+        "size": 1311548,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/cyberpunk-hair-overhaul-bc4dda41f0fd497e.tar.zst.001",
-            "size": 393893,
-            "blake3": "6ca2dcce28de91ee1baf98e44d7d295398d1a48722cc1ebfd309539a8099e9cd"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/cyberpunk-hair-overhaul-4b2c9e60fef3621b.tar.zst.001",
+            "size": 391021,
+            "blake3": "871788f4a1e05194db4e1f7a1398b383cd969bb2d18e56a2f2b9d3ee6857c62e"
           }
         ]
       }
@@ -3576,20 +3617,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.3",
+      "version": "1.5.1",
       "author": "AppaAbba",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 33660
       },
       "package": {
-        "hash": "95914379e31480e2dd5ba89238d059b24921dcff2a5cb6494e9c978748ccfee7",
-        "size": 162206,
+        "hash": "3a3027cc7f5780a413b4d0acba35a8e158b486971f025c0c3f39e96c5f5342f5",
+        "size": 260655,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.2/v-physics-lab-95914379e31480e2.tar.zst.001",
-            "size": 101040,
-            "blake3": "1dbc6b133fd560b4c1460d904c3c127a1a6908fd8df2dbeb6c952362af56c281"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/v-physics-lab-3a3027cc7f5780a4.tar.zst.001",
+            "size": 129783,
+            "blake3": "256a18dd5cc850d5e3a1bd81ae94639a7d61a7708ef5977c96dcbf2daf05ddae"
           }
         ]
       }
@@ -3651,20 +3692,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "4.1.8",
+      "version": "4.1.9",
       "author": "PotatoOfDoom",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 3850
       },
       "package": {
-        "hash": "3fbea79b711296211a5f5c207668c2f216b0f1861c11fd31e18fcd811336318a",
-        "size": 1516231,
+        "hash": "773d442544263d9d29863eb603bee5743c77b4cedfc20f62d80ba891f93f24e6",
+        "size": 1532555,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/acu-character-preset-manager-3fbea79b71129621.tar.zst.001",
-            "size": 373381,
-            "blake3": "cac5d8cd3ebbf47dfc8d25cf83031d3a7f1fba9a1698e4015f870a647105a322"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/acu-character-preset-manager-773d442544263d9d.tar.zst.001",
+            "size": 378200,
+            "blake3": "beaab225417bd2cfa59d04913b256f09c86d3477a7b1bb031692b4747a00650b"
           }
         ]
       }
@@ -3945,13 +3986,13 @@
         "modId": 38837
       },
       "package": {
-        "hash": "dd323d81b09bdd45dd2072da6dc51e2ebbef0f0986a131772846627c93f02b63",
-        "size": 9146793,
+        "hash": "7a784f022660ff83911f91bd2f9b3953e62d95be2ce1462dd3f313213b70d090",
+        "size": 9146593,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/immersive-helmet-view-core-dd323d81b09bdd45.tar.zst.001",
-            "size": 3386399,
-            "blake3": "b1e14516ff17c2e77b8fcd03fa1a8a2276d14a727aac3857a1dcf896eb6de581"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/immersive-helmet-view-core-7a784f022660ff83.tar.zst.001",
+            "size": 3386355,
+            "blake3": "d8dbed1ef562f19df16c68a8b1c51bea7f3fbfe20ce94b3de71cbc10621b45f1"
           }
         ]
       }
@@ -4089,20 +4130,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.1",
+      "version": "1.2",
       "author": "Atomiictv",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 24729
       },
       "package": {
-        "hash": "7d05e691ee30ad55f3e656f6e8653e3c7ab16f946974565bd74d7464e5152a99",
+        "hash": "9800570c0630b0c39daeb9b20c3d943701335d034f1895706c515deb950ad209",
         "size": 49274394,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.1/cheerleader-outfit-archive-xl-7d05e691ee30ad55.tar.zst.001",
-            "size": 49117341,
-            "blake3": "7096b36ac80e56bb7819fe2b65bf3f488d12ba641e621a44a732513de9fc3d62"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/cheerleader-outfit-archive-xl-9800570c0630b0c3.tar.zst.001",
+            "size": 49117445,
+            "blake3": "d0c887a1b471540e3d7111575b8df6bd90a65c76bb9633d67697799fecbc84ef"
           }
         ]
       }
@@ -4189,20 +4230,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.0",
+      "version": "2",
       "author": "AtomiicTV",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 33404
       },
       "package": {
-        "hash": "17e7dfa1c79449dab576d31e7d9b89126b693c4268cf65ef4d8afcfc1e738a38",
+        "hash": "eddcb52a61e8c49e50545eeec8ec123e0f8d782a077e6817747a86cf5d481567",
         "size": 131319672,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.1/task-force-outfit-ines-archive-xl-17e7dfa1c79449da.tar.zst.001",
-            "size": 131267959,
-            "blake3": "688c10da868fb6d6c115b01e69f99a22b2e33895517125681ac87a96308d7471"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/task-force-outfit-ines-archive-xl-eddcb52a61e8c49e.tar.zst.001",
+            "size": 131267175,
+            "blake3": "76f68ba82d25329041e689039456ecad204ba05fe47a2c0a9200d7ea7993b273"
           }
         ]
       }
@@ -4214,20 +4255,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.4",
+      "version": "1.5",
       "author": "Rev",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 26201
       },
       "package": {
-        "hash": "bf764360c58126f5803dbe01e9ce791c25ba778e72f6dde668fee7b55f3ce863",
-        "size": 16316690,
+        "hash": "c6a29677b1ae3b9288e326fc869c4e8a7013be859f883c12b9ea4d0646d2ef4b",
+        "size": 14084370,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.1/rev-s-threads-stockings-pack-bf764360c58126f5.tar.zst.001",
-            "size": 15955214,
-            "blake3": "5c967251ffb414fb84a2465ef2f9c7682487baea8ef78e6f5b498072cda9ee61"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/rev-s-threads-stockings-pack-c6a29677b1ae3b92.tar.zst.001",
+            "size": 13749111,
+            "blake3": "1230b5144a7083e375b8ea8882ee72bd4f49b88feed82ea8b13cfb55df7a2662"
           }
         ]
       }
@@ -4601,20 +4642,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "3.13",
+      "version": "3.14",
       "author": "Atomiic",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 20058
       },
       "package": {
-        "hash": "49c0d8955731993f5e0176cf28de41e89005884e45fa9a68bb4cd902f0604d72",
-        "size": 135883,
+        "hash": "d105a9a7c7d9e82894c1eab3f5c1a9c3a3027155622b5c27dc2fe99c74402061",
+        "size": 137049,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/atomiic-shop-49c0d8955731993f.tar.zst.001",
-            "size": 57674,
-            "blake3": "830e8e827b7b2dd57db9f10afc2524c35eb2149b76e4c93a2c35ea72c25f91c5"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/atomiic-shop-d105a9a7c7d9e828.tar.zst.001",
+            "size": 57769,
+            "blake3": "eae2c75b736fe38720ea5c5dd13a797a1d5a68c391d3394892a028b5013c60b4"
           }
         ]
       }
@@ -4726,7 +4767,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "39",
+      "version": "40",
       "author": "meluminary and veilgardens",
       "title": "MELUMINARY x VEILGARDENS VIRTUAL ATELIER",
       "nexus": {
@@ -4734,13 +4775,13 @@
         "modId": 26511
       },
       "package": {
-        "hash": "4c265257ca1ca44220c1ad7d0e023a62df10b56d3edf2c8ffe060d41bc76b6d8",
-        "size": 84690,
+        "hash": "0bb700afb25a6b641d749615022661b1b5c680506246223917c4d76d22e788d9",
+        "size": 87308,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/meluminary-x-veilgardens-virtual-atelier-femv-4c265257ca1ca442.tar.zst.001",
-            "size": 15378,
-            "blake3": "3a3e3ad2eba2924deae0de168ce5034202d7a73f9f66853d64b14ff8960ace50"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/meluminary-x-veilgardens-virtual-atelier-femv-0bb700afb25a6b64.tar.zst.001",
+            "size": 15565,
+            "blake3": "201b50beb744257056bc01896d08856aacaa0e5d1270dfeee10ecf271ed31b5d"
           }
         ]
       }
@@ -4765,13 +4806,13 @@
         "modId": 37496
       },
       "package": {
-        "hash": "2f23315ed4cd7f9bf779f952523002f2f987063d7a6d28aae61b795d9d24a276",
-        "size": 518515,
+        "hash": "046e78728bda240cc28323550faba369ad17cdf6e492a9d6db128d8be6aa8131",
+        "size": 518483,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.2/better-phone-ui-messages-and-contacts-overhaul-photo-gallery-better-phone-ui-2f23315ed4cd7f9b.tar.zst.001",
-            "size": 104254,
-            "blake3": "d7502de5535902c9e2eac3ef8de2d5fbba43f5792a1444e259b13366190a523c"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/better-phone-ui-messages-and-contacts-overhaul-photo-gallery-better-phone-ui-046e78728bda240c.tar.zst.001",
+            "size": 104243,
+            "blake3": "cfddc8baf114de41aa76e5f688856915add092d407853629b3ba269509f4624a"
           }
         ]
       }
@@ -4791,13 +4832,13 @@
         "modId": 34933
       },
       "package": {
-        "hash": "8e96a0f7ca3ec427f7a353f825644973d8c188c7c45792a0c108014a0c80e386",
-        "size": 111187,
+        "hash": "d23abad292601b37ff480e1b4be52aa9521ef8c20baebd77575e6755449f16f9",
+        "size": 111171,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/ping-menu-search-mod-support-ping-8e96a0f7ca3ec427.tar.zst.001",
-            "size": 24014,
-            "blake3": "8408aeeedf03aa1e8eff5d37af56a698b0da8dc29286f4dc1a9cdb4b11435c64"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/ping-menu-search-mod-support-ping-d23abad292601b37.tar.zst.001",
+            "size": 24010,
+            "blake3": "3068d24142137f0f2cabdbe33c3c546711633088541cf0bc42f15dc4d677144d"
           }
         ]
       }
@@ -4809,20 +4850,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "2.2.2",
+      "version": "3.0.1",
       "author": "Hvizeu",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 39232
       },
       "package": {
-        "hash": "95c348ec2c7fc36cbf3674e46897859193dde82686c510be2c77a4e1b2c64995",
-        "size": 5884179,
+        "hash": "8bc49fc4ea678ca1d4126e37d38ba87dfb313bcdb2978aa6b6535e279b9b5f5b",
+        "size": 16752656,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/extended-character-creation-95c348ec2c7fc36c.tar.zst.001",
-            "size": 1163773,
-            "blake3": "01d1554c28ad12782c8f524a6284f42bbdfed4966a97cd3ad686353d984f0394"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/extended-character-creation-8bc49fc4ea678ca1.tar.zst.001",
+            "size": 4714717,
+            "blake3": "dc881b612fa3455484d3fccf5ff2f9101068bc32f6d6efe1bd32656abf6aeaa5"
           }
         ]
       }
@@ -4834,7 +4875,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.0.8",
+      "version": "1.0.10",
       "author": "pointdotpoint",
       "title": "Wardrobe UI Improvements",
       "nexus": {
@@ -4842,13 +4883,13 @@
         "modId": 36262
       },
       "package": {
-        "hash": "4ac3d74eddd7356dca5b75c04972f1003c1cf84f257a9abf0fcb7897812fafe7",
-        "size": 339727,
+        "hash": "1d0b522242021fa1693c7678dc5e122ff1b7b0e8255ada47e3dc71d66c5bed6c",
+        "size": 355032,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/wardrobe-ui-improvements-wardrobeuiimprovements-1-0-1-4ac3d74eddd7356d.tar.zst.001",
-            "size": 76044,
-            "blake3": "f402dd4d98015a6f43ae64e3c6a7dd5eb51e59b1a6ffb921036182d0cfb283ee"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/wardrobe-ui-improvements-wardrobeuiimprovements-1-0-1-1d0b522242021fa1.tar.zst.001",
+            "size": 79945,
+            "blake3": "4af48c933ddb3c989bc146d5a30438bc45bff04e84bd026de2eaaf90c2a1b312"
           }
         ]
       }
@@ -4892,13 +4933,13 @@
         "modId": 29625
       },
       "package": {
-        "hash": "c1b62c806f2fef77851f785e04f41ba94160aedd9313ddfe5642645af7c77039",
-        "size": 500847,
+        "hash": "19c8a6f8d032f463152a2ace499c9e5179b183d5e721a95cc3041541b75eabdd",
+        "size": 500747,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/informative-healthbar-c1b62c806f2fef77.tar.zst.001",
-            "size": 69885,
-            "blake3": "4bd5b6ac0bee107da0eb690ce6484ac6c34021f5afb1abe55493c293ed3c4edd"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/informative-healthbar-19c8a6f8d032f463.tar.zst.001",
+            "size": 69881,
+            "blake3": "88202b5943c2ea5e6794cea2d4a851b5db78771d56424a1a2e74de667eab16bf"
           }
         ]
       }
@@ -4991,13 +5032,13 @@
         "modId": 35483
       },
       "package": {
-        "hash": "5034da820ddbb9dd1ef3c8422c1c70464fd8687699567cbdd00c5657902b58ee",
-        "size": 4650578,
+        "hash": "13ba3d9f6564794971378a1fea282df15dc44039a22fe6c50c97419776b7e821",
+        "size": 4650550,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/mime-mouse-interactive-model-enhancement-mime-5034da820ddbb9dd.tar.zst.001",
-            "size": 3658895,
-            "blake3": "4465e943c14998bab62cba163298de62d734f6493ecba3fe452b2e1f92a4a6ff"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/mime-mouse-interactive-model-enhancement-mime-13ba3d9f65647949.tar.zst.001",
+            "size": 3658805,
+            "blake3": "9b894e8a6687cdef6f31fb48d5c13cdbaf14c3b287691fe137e689f880591da4"
           }
         ]
       }
@@ -5117,13 +5158,13 @@
         "modId": 19632
       },
       "package": {
-        "hash": "560730eba9a0472e2635b8517c22499ae8b7181b8e450db3184ef352692d9b7d",
-        "size": 1356882,
+        "hash": "822b7aa8aab966e2518472dc299a8d2b4c2ce96c0f80c6069495d9d9efefff23",
+        "size": 1356588,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.2/inventory-adjustments-hub-560730eba9a0472e.tar.zst.001",
-            "size": 855322,
-            "blake3": "e0e1d886c7ce2b8a4047f2a560a573ab120ce3f1a31ee47e95256aeb87942d88"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/inventory-adjustments-hub-822b7aa8aab966e2.tar.zst.001",
+            "size": 855311,
+            "blake3": "dfbdc031d67165468313c97bf464ee3b56e8675ff9e604ad08f93e5ee90f661c"
           }
         ]
       }
@@ -5160,20 +5201,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "0.2.5",
+      "version": "0.2.6",
       "author": "Jack Humbert",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 4583
       },
       "package": {
-        "hash": "325bd3ef7dc77039871805f304d9e363842f6d421fad61dd6b834968f5959b8f",
-        "size": 2208526,
+        "hash": "929e9d4dc53a709cb2a5f03d4cf0797d1c2d188818034c310123224d46fa3604",
+        "size": 2203888,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/in-world-navigation-325bd3ef7dc77039.tar.zst.001",
-            "size": 705782,
-            "blake3": "8deacdd1abdc4a003630605d7ba62bac95440b0780f9591c0b39ab35ebf0fc3c"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/in-world-navigation-929e9d4dc53a709c.tar.zst.001",
+            "size": 705193,
+            "blake3": "5670d501a7866f10a1657b98ff8829b5dd497b07ea8d4ea9c85299b37437a36b"
           }
         ]
       }
@@ -5267,13 +5308,13 @@
         "modId": 31789
       },
       "package": {
-        "hash": "275769c15baeea0718e0c34e1121352d4c0f6d09b4b7114f71e8f5edfdb8f716",
-        "size": 80364,
+        "hash": "1b63cb0fb96c994be711b04b744b43ba25dfe054a7a2774bc07fffffb4cc5c8a",
+        "size": 80332,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.2/readable-shards-275769c15baeea07.tar.zst.001",
-            "size": 16616,
-            "blake3": "c3d66bdf8bb0e248fe0dd8e5eeeb6d7dbb713eab780c51e854afb55a3592adb6"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/readable-shards-1b63cb0fb96c994b.tar.zst.001",
+            "size": 16674,
+            "blake3": "2471ca6791b4dccc614950ba3a929f30cc5fd8da59e7f90b290d59de207e7817"
           }
         ]
       }
@@ -5392,13 +5433,13 @@
         "modId": 22744
       },
       "package": {
-        "hash": "4ec874f1080b5751d116f0e5ed57338311ded2b86d4879fb3edb3eb953c059d0",
-        "size": 40841,
+        "hash": "53f13533b8ff3eb09764d1fd44bff63f31250d3d03830a6086bdce466f77b609",
+        "size": 40817,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.1.0/show-me-how-many-proper-inventory-activity-logs-4ec874f1080b5751.tar.zst.001",
-            "size": 19333,
-            "blake3": "f7b1c80f2acbb2cfeafc4aba22632e5ec299b4a6ec09a839dfa4d8135666943b"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/show-me-how-many-proper-inventory-activity-logs-53f13533b8ff3eb0.tar.zst.001",
+            "size": 19416,
+            "blake3": "bf2e9f37f9473c7164a3ee7368adb1cdcd32e9503627328625da19ce8f6f46f6"
           }
         ]
       }
@@ -5417,13 +5458,13 @@
         "modId": 34160
       },
       "package": {
-        "hash": "fa0865708dbecf31d4464f3892bcd74ec4c31624baec8a8ebd282759e6d408a4",
-        "size": 209240,
+        "hash": "ad9e0afb90ab97233cb528a4976db665432e0bf003d74dda063d608517ce9af8",
+        "size": 209212,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/immersive-scanner-fa0865708dbecf31.tar.zst.001",
-            "size": 41787,
-            "blake3": "4d9a4d303ade462e46fdd93baef7965e31450f7fed673be502f84a6e61beb62f"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/immersive-scanner-ad9e0afb90ab9723.tar.zst.001",
+            "size": 41791,
+            "blake3": "3d99fcdc8e7a3f087706bf16ee7391af9dd23043bc3f6507a613dcd8ab2dd6e6"
           }
         ]
       }
@@ -5623,13 +5664,13 @@
         "modId": 33018
       },
       "package": {
-        "hash": "481df15ae9729b1323d98d5e3a865d00988c3a10dbf90695cea59becbed087c1",
-        "size": 20357,
+        "hash": "c65b26be1c81cbd50350aa161e828f991bf85a19c2d410f97420f8f4224255eb",
+        "size": 20277,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.6/vault-anywhere-481df15ae9729b13.tar.zst.001",
-            "size": 7118,
-            "blake3": "8ebedb37fc3d9a660a8911c6e8f8e18c63aa6db00239ed705e7e4678e8bd1fd7"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/vault-anywhere-c65b26be1c81cbd5.tar.zst.001",
+            "size": 7175,
+            "blake3": "e9a1b655d8f7929c80e94489716f1113f329e1a61423500c3467d0eee4cd3cc3"
           }
         ]
       }
@@ -5648,13 +5689,13 @@
         "modId": 24637
       },
       "package": {
-        "hash": "13c5430d5ce24d6583e97e8e0f00dc77a3d8cc3dc0ec5ceac5f997aa714dd972",
-        "size": 109825,
+        "hash": "a4a547c465ba03688d3b7d70b0154c9e51e7aa5beeb2a1ab728aac2e09b31a8d",
+        "size": 109801,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.1/autodrive-cinematic-camera-extended-13c5430d5ce24d65.tar.zst.001",
-            "size": 38287,
-            "blake3": "e2084b284ea696a61296781c58f23cbfc2134543ac4bb2cb8bfeed496fd28224"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/autodrive-cinematic-camera-extended-a4a547c465ba0368.tar.zst.001",
+            "size": 38347,
+            "blake3": "ba964e3a5d440a6c7cebcf1faa701b1a7cbd2dc0b1b49becbd95fe33e167a36c"
           }
         ]
       }
@@ -5692,7 +5733,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "9.3",
+      "version": "9.3.1",
       "author": "DigitalVixen",
       "title": "True First Person Camera 2.0",
       "nexus": {
@@ -5700,13 +5741,13 @@
         "modId": 30558
       },
       "package": {
-        "hash": "71816e71180358574fa06012d4e4a0c87c1c4a68ec1ca703133aaab7cf9c5f7c",
-        "size": 2195390,
+        "hash": "b742791a0ad0af5532e7dafd9d2f5440539ff08c411d4cc463bc34b4aaa84a51",
+        "size": 2964260,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/true-first-person-camera-2-0-true-first-personcamera-2-0-71816e7118035857.tar.zst.001",
-            "size": 529282,
-            "blake3": "6a55d395e43a689fd9d05221432427a5b43a8769ebfad614a14a198356fefb98"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/true-first-person-camera-2-0-true-first-personcamera-2-0-b742791a0ad0af55.tar.zst.001",
+            "size": 687397,
+            "blake3": "b2f34e0efdc949bc9ce1d1a55d096f7096c0554145ca7cabc6e2b68e7c46d20e"
           }
         ]
       }
@@ -5741,10 +5782,10 @@
       "kind": "mod",
       "id": "immersive-third-person-best-of-both-worlds-v2",
       "name": "Immersive Third Person - Best Of Both Worlds V2",
-      "enabled": true,
+      "enabled": false,
       "optional": true,
       "coop": false,
-      "version": "2.0.1",
+      "version": "2.0.2",
       "author": "CybrDrake",
       "title": "Immersive Third Person - Best Of Both Worlds",
       "nexus": {
@@ -5752,13 +5793,13 @@
         "modId": 32203
       },
       "package": {
-        "hash": "3050a103d371440abaa014e284e236a6e8e12f9179ba5cea5603e0c0dd556567",
-        "size": 1262331967,
+        "hash": "dfafa74fd3396c4ce745ebfbc4126a6795711ccd0da61d40ff1b971f5e39c36c",
+        "size": 1268468685,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/immersive-third-person-best-of-both-worlds-v2-3050a103d371440a.tar.zst.001",
-            "size": 1257092039,
-            "blake3": "d7ad6583c5b3d82d678d39f537a55ddbd646219d42bc363fb696046e3eb3a811"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/immersive-third-person-best-of-both-worlds-v2-dfafa74fd3396c4c.tar.zst.001",
+            "size": 1263100496,
+            "blake3": "70af335bc5c216c5fd863ec324682ddd7f14d93fad538649c1596f2045d36ab9"
           }
         ]
       }
@@ -5767,10 +5808,10 @@
       "kind": "mod",
       "id": "immersive-third-person-true-first-person-camera-compatibility-fix-itp-tfpc-compatibility-fix",
       "name": "Immersive Third Person - True First Person Camera - Compatibility Fix - ITP TFPC Compatibility Fix",
-      "enabled": true,
+      "enabled": false,
       "optional": true,
       "coop": false,
-      "version": "1.4.2",
+      "version": "1.4.4",
       "author": "djoole",
       "title": "Immersive Third Person - True First Person Camera - Compatibility Fix",
       "nexus": {
@@ -5778,13 +5819,13 @@
         "modId": 33471
       },
       "package": {
-        "hash": "5a92850140f2b6d56f00efa61b2dea8cd2a4c1ef08074ad3365845e15ee082f7",
-        "size": 353221,
+        "hash": "6fc0e5d3167cad7788415e793abe8b964abf722ca2409366ee8c077de92c7d88",
+        "size": 368306,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/immersive-third-person-true-first-person-camera-compatibility-fix-itp-tfpc-compatibility-fix-5a92850140f2b6d5.tar.zst.001",
-            "size": 96787,
-            "blake3": "dd62820f8a5137dcec81bd2ffd9faa662c8657899c78be71eb85ff7f7ceb4516"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/immersive-third-person-true-first-person-camera-compatibility-fix-itp-tfpc-compatibility-fix-6fc0e5d3167cad77.tar.zst.001",
+            "size": 100778,
+            "blake3": "89e35515b6e74272d01c20624ac502db76d9325223b5d5a87e4a874fe731456e"
           }
         ]
       }
@@ -5801,7 +5842,7 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "3.4",
+      "version": "3.5.1",
       "author": "CyanideX",
       "title": "Load Begone (Skip Intro Splash Videos and More)",
       "nexus": {
@@ -5809,13 +5850,13 @@
         "modId": 8144
       },
       "package": {
-        "hash": "248ecb4db88f09e4ed0de4001c2a8c9eff0468ba14ff0ef91ecc29fe96edf593",
-        "size": 322519,
+        "hash": "7a3f647bf1bf36487f26b86a003aba7669787bd4d3c3033e4c252930f6272bc2",
+        "size": 342432,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/load-begone-skip-intro-splash-videos-and-more-fomod-load-begone-no-splash-videos-skip-continue-248ecb4db88f09e4.tar.zst.001",
-            "size": 78275,
-            "blake3": "60e70e106e58df861e4df030f8ae8cfc177bbe91bc3f1349413acba3ad76025a"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/load-begone-skip-intro-splash-videos-and-more-fomod-load-begone-no-splash-videos-skip-continue-7a3f647bf1bf3648.tar.zst.001",
+            "size": 89993,
+            "blake3": "900f482372cf52c6054747bf6548e99779c462e85128559befc44a9d58066cdc"
           }
         ]
       }
@@ -6466,20 +6507,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "3.8",
+      "version": "3.9",
       "author": "JericoHellden",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 35626
       },
       "package": {
-        "hash": "ced4b7473edb72314ef7f0117394640b8f881931764c404bc1bd50321c8c0863",
-        "size": 1365993,
+        "hash": "8704767f1773f2f040eeb78c47027351a393c1285b35d6e72e787baf1072ee0d",
+        "size": 1358612,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/expanded-dual-wielding-ced4b7473edb7231.tar.zst.001",
-            "size": 1133246,
-            "blake3": "405c73c082c918ca4ca64bf9ad5af67e4f4013514701c919448cfb7821d4e66e"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/expanded-dual-wielding-8704767f1773f2f0.tar.zst.001",
+            "size": 1132143,
+            "blake3": "58973677f8739733572baeeda5a7870825313304735cbbe246e46936dd525647"
           }
         ]
       }
@@ -6579,13 +6620,13 @@
         "modId": 27525
       },
       "package": {
-        "hash": "06a04eb6fa8cc956ff794d5a94af450e4965da25ec373f1197918a37e09892b8",
-        "size": 948987,
+        "hash": "d249bc79dfb543b448ff9f77ee27b344d1ac36ffb1b360069aa15be9f52d63d0",
+        "size": 948847,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.1.0/jacked-in-06a04eb6fa8cc956.tar.zst.001",
-            "size": 880051,
-            "blake3": "a0e3d09db08d0965b0fd0842c9ad1649649c9ffa78638ec31a3ab8c3d4f0088b"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/jacked-in-d249bc79dfb543b4.tar.zst.001",
+            "size": 880133,
+            "blake3": "4bc5047ed5bdb69af5bfb1d41e8e433918d39d4c8895b75a76f128866e4a8f02"
           }
         ]
       }
@@ -6630,13 +6671,13 @@
         "modId": 27698
       },
       "package": {
-        "hash": "654bff2ce3ac30d75fa626737e0a672434da677d6232e2b8fef25f7777bf4b66",
-        "size": 945228,
+        "hash": "b5bef68c7971f4ff6b655c44252121eb98f1f6c5fdda86daaa7415272c3f2019",
+        "size": 945180,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.3.0/filthy-access-points-654bff2ce3ac30d7.tar.zst.001",
-            "size": 900348,
-            "blake3": "9bb1cdab8b3e15ff8b413aea2f4bba766ad20971cae1e98edc18f6003d182d44"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/filthy-access-points-b5bef68c7971f4ff.tar.zst.001",
+            "size": 900346,
+            "blake3": "8fafedb9c0c61b6c57c7717380e289af0949e94f881c816e996a21d229b143f6"
           }
         ]
       }
@@ -6862,13 +6903,13 @@
         "modId": 32817
       },
       "package": {
-        "hash": "c986a3e0c96c1187358ef31861df3b8b6e844c8473fc04da58b18dd3206a99c4",
-        "size": 16782,
+        "hash": "8bce2e61020cf23887e6a09a09b662110359d144e21f8eaee20e537d1953cc87",
+        "size": 16726,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/melee-attack-variety-c986a3e0c96c1187.tar.zst.001",
-            "size": 5727,
-            "blake3": "5bdec7b0bfdca37cd72371d90e054304d15e013b42d600cc0e2fbb204fc8900e"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/melee-attack-variety-8bce2e61020cf238.tar.zst.001",
+            "size": 5724,
+            "blake3": "903e8abf7ee1be6a8a974920d4b15a6126d675e0edd551206a9557cd2a7c5882"
           }
         ]
       }
@@ -6887,13 +6928,13 @@
         "modId": 29125
       },
       "package": {
-        "hash": "d4782fae19c5bbc597795380af7ec12a73635b06c0e1442051c4eb6089cfd32b",
-        "size": 1431093,
+        "hash": "7d946ba4f238575ac25e4bf9433daa963582208f4e3ca840f1514e9b1b77759d",
+        "size": 1430781,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/combat-evolved-d4782fae19c5bbc5.tar.zst.001",
-            "size": 211122,
-            "blake3": "9a98338a9c303958eafe417ee0c60ba32668c7511c3a81b7a79fa67dd71baf96"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/combat-evolved-7d946ba4f238575a.tar.zst.001",
+            "size": 211109,
+            "blake3": "937ec5388f8bbb301e72f7fad5276595119f5d489425503c0a1c3ae1ac889f26"
           }
         ]
       }
@@ -6908,13 +6949,13 @@
       "version": "0.4.2",
       "author": "LYNO",
       "package": {
-        "hash": "ea277b1b0dd66a4d44efb59d5f851459c9117c9d26c1bf0e711649ca64991ed7",
-        "size": 161060,
+        "hash": "ee67f5109f54ef5af2e5cd84b9720ad207128d8b2b1e7e99b8b9fcb176083512",
+        "size": 161012,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/lyno-combat-scaling-ea277b1b0dd66a4d.tar.zst.001",
-            "size": 36764,
-            "blake3": "f8bb04f9b4c5f860dc4009aa129a29c67aa704acd2de37de377fb89793c6e316"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lyno-combat-scaling-ee67f5109f54ef5a.tar.zst.001",
+            "size": 36768,
+            "blake3": "72ce381996cc3d1ecf054f3dda9a48b15a2c5a296ffdbb85403e64d99c183853"
           }
         ]
       }
@@ -7008,13 +7049,13 @@
         "modId": 33431
       },
       "package": {
-        "hash": "4d60dec3b20107a47beba78e8d95bb56f14ed47de747b80b22344e5f9b6ac132",
-        "size": 16195,
+        "hash": "1a25d9278a61f0f2184d70893de4c849666793cfde47bd58ccdea83ef89b403a",
+        "size": 16191,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.1/maxtac-enhanced-4d60dec3b20107a4.tar.zst.001",
-            "size": 6402,
-            "blake3": "40a80de04ecaed36b008de0b6a16d37bd3efe5c6d64b05f0f588876040eb44d5"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/maxtac-enhanced-1a25d9278a61f0f2.tar.zst.001",
+            "size": 6454,
+            "blake3": "8c56379c5facfadffc910ba10cdbdac2de10206de02ab2a908b3afc7b2e42e4d"
           }
         ]
       }
@@ -7038,13 +7079,13 @@
         "modId": 3858
       },
       "package": {
-        "hash": "40fd6bf624cf4a423b73300e269fb09b3bc02e1a35404502c590ab448a5044d5",
-        "size": 3188605,
+        "hash": "a770ac7de45338447c72ae6659453947e62348dd79b6053a2919d466e7cc7f72",
+        "size": 3188576,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/ragdoll-physics-overhaul-40fd6bf624cf4a42.tar.zst.001",
-            "size": 766906,
-            "blake3": "c44104dbdfd861ac34db66d30a9f657e5fbd5383ab1e2f390a1fcbaf3a8f66c5"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/ragdoll-physics-overhaul-a770ac7de4533844.tar.zst.001",
+            "size": 766892,
+            "blake3": "74d465604444d9bc27e212e775be527575f3396370fbeca240ef29b99df3289b"
           }
         ]
       }
@@ -7132,20 +7173,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.1.5",
+      "version": "1.1.6",
       "author": "dnbnhlp",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 31624
       },
       "package": {
-        "hash": "74fdd6086aa5dda09223e7dec6035fd6f1c2bb88d75ed2c6b100e5cfaf8c13c0",
-        "size": 30731,
+        "hash": "02c727173af95b719859cc049d7515f8ad754d5b3e2e562b9c87b6d314bf89d4",
+        "size": 31214,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/immersive-explosions-74fdd6086aa5dda0.tar.zst.001",
-            "size": 9566,
-            "blake3": "84fd595cea882cb33a7594075831f980d6e5bb09a01d81a6ea2bc73e730ee77c"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/immersive-explosions-02c727173af95b71.tar.zst.001",
+            "size": 9648,
+            "blake3": "42addd684f7de855d1f9b31161fc5a15d2da594a4185c34c9f038c0f0f7a84af"
           }
         ]
       }
@@ -7214,13 +7255,13 @@
         "modId": 38700
       },
       "package": {
-        "hash": "af18c3805f9cde16041443bc84bc328da21a56f4b31dd9bb893423d8408e0d16",
-        "size": 338477492,
+        "hash": "cd0e2b3aa9d53ee61f55c384f396470d52febd4c17d2349903b6d04dcfc4edc7",
+        "size": 338477488,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/relentless-addon-expansion-af18c3805f9cde16.tar.zst.001",
-            "size": 301816215,
-            "blake3": "c91e9d503dea2f54adca25ae47cb13c650d2f568cf3b2d630b1afa6672fec73d"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/relentless-addon-expansion-cd0e2b3aa9d53ee6.tar.zst.001",
+            "size": 301816205,
+            "blake3": "676ef972b1a36488bc50c63172dbaf979607ddc6ec940356d6823fb0c1517d05"
           }
         ]
       }
@@ -7240,13 +7281,13 @@
         "modId": 35703
       },
       "package": {
-        "hash": "8fb8953459b6f137399b15b459ae744c0970c6e1e120f1e3f2298f95baae8a5a",
-        "size": 3455078,
+        "hash": "46ca1cb4f4a92f128f1837b6a8b3bf365f26addc8c03a7231f2038834eed53a0",
+        "size": 3455022,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/relentless-live-dismemberment-relentlesslivedismember-8fb8953459b6f137.tar.zst.001",
-            "size": 3032519,
-            "blake3": "87bcabfeaf3b6994544f93c6b319f4bf3707f747e4b3703725ec4c4b77fff090"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/relentless-live-dismemberment-relentlesslivedismember-46ca1cb4f4a92f12.tar.zst.001",
+            "size": 3032503,
+            "blake3": "04d703edc35892b5932364905ba25cdf82daae7e2d42ba6f450ff14439f30248"
           }
         ]
       }
@@ -7321,13 +7362,13 @@
         "modId": 29105
       },
       "package": {
-        "hash": "6e4d1746d5c361ad8448bdba92cd9501806fe1db0e09097760363d6d37ae3007",
-        "size": 440109,
+        "hash": "d9fcd34b9bd1d4b72a657c75ab783a85b664a44eaedfff56923fd92b89a5d727",
+        "size": 439901,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/shattered-chrome-6e4d1746d5c361ad.tar.zst.001",
-            "size": 80078,
-            "blake3": "af2093a8435bd91f076068f3cfb3a57d1ac0e546e6d9d16159caeee3e300f264"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/shattered-chrome-d9fcd34b9bd1d4b7.tar.zst.001",
+            "size": 80110,
+            "blake3": "2379a3206ba2624bef90221ebadf5207235922ae17fbf5d5d10151a1b0882400"
           }
         ]
       }
@@ -7346,13 +7387,13 @@
         "modId": 19798
       },
       "package": {
-        "hash": "23cc56aa4e4a28b8bb58afa9fd7c9b624d4fab047c3e3d6df527a10613fe2b62",
-        "size": 3366920,
+        "hash": "756dc7c1150ce72d1b65d2a9fa12a037c34e4ea3b60169b0130addd64425a974",
+        "size": 3366648,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/neuralware-chipware-expansion-23cc56aa4e4a28b8.tar.zst.001",
-            "size": 2386073,
-            "blake3": "c0c353928b9afdef999b078caf5324ab7a665d001da333b64941a02ede738f7f"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/neuralware-chipware-expansion-756dc7c1150ce72d.tar.zst.001",
+            "size": 2386026,
+            "blake3": "d175a9e6835c0a310c47f23e44fffe91a937b0b4f081a0b7435ac6266f06881a"
           }
         ]
       }
@@ -7421,13 +7462,13 @@
         "modId": 29101
       },
       "package": {
-        "hash": "3f590eb8c4947b62d4b7173f1d5784995c596c2b0e40e84714b20258b7078227",
-        "size": 195852,
+        "hash": "23811919ac95985cf561f3a6df5713798e208879bbbc90d2a4a7a6be6089f676",
+        "size": 195844,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/chrome-plating-3f590eb8c4947b62.tar.zst.001",
-            "size": 46076,
-            "blake3": "c259be24224b4bd0b2f7399d1a32219d859c4ac8111ecf1712acb281bc34a7d1"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/chrome-plating-23811919ac95985c.tar.zst.001",
+            "size": 46081,
+            "blake3": "19957a1491b36a9d74ba4434bc27d29261879a2308d04fedf5e8f7ffdd773b9d"
           }
         ]
       }
@@ -7464,7 +7505,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.3.2",
+      "version": "1.4",
       "author": "saltypigloaf",
       "title": "Raven Gemini 3 - Full Body Conversion Cyberware",
       "nexus": {
@@ -7472,13 +7513,13 @@
         "modId": 35290
       },
       "package": {
-        "hash": "9474986d2459c7f287596adbc75a85567514e1b3c20527c2fd04e7d4e158f353",
-        "size": 86338572,
+        "hash": "24cd221c3557b515a4699ca8e7da000c9446e22fe89af0b38a3941917aee1b38",
+        "size": 86512226,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/raven-gemini-3-full-body-conversion-cyberware-main-file-9474986d2459c7f2.tar.zst.001",
-            "size": 85415826,
-            "blake3": "9ee5b5bddb7d01164ce9b9e1cb57bb95aa10ec502b3870ceb79667a2690b70a1"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/raven-gemini-3-full-body-conversion-cyberware-main-file-24cd221c3557b515.tar.zst.001",
+            "size": 85581512,
+            "blake3": "f974fabd97bc3ebe238f391f7e3818caa4b21e588283c209fbedb26e5b035bdc"
           }
         ]
       }
@@ -7567,7 +7608,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.2.2",
+      "version": "1.4",
       "author": "ethan7648-CrispyCranky",
       "title": "Capri 2077",
       "nexus": {
@@ -7575,13 +7616,13 @@
         "modId": 36458
       },
       "package": {
-        "hash": "11c6ad0aceb83807009e83d3c6aff2fbb56643640047923d4285418ae0edeb8d",
-        "size": 246994947,
+        "hash": "0d9d7881df2362f2fb909f33e04f5e91f70ed5ca53aa3bbec37cf1190c918880",
+        "size": 249155893,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/capri-2077-capri2077-v1-0-17-11c6ad0aceb83807.tar.zst.001",
-            "size": 208619323,
-            "blake3": "d74a744595afeff6e47b9ecab907e38234a7f581b6e8d9d8e1790e43554116af"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/capri-2077-capri2077-v1-0-17-0d9d7881df2362f2.tar.zst.001",
+            "size": 210380641,
+            "blake3": "336e149649f1d013c5305eebf1a8dc4e3165b57496db875a55d421a60aa5e892"
           }
         ]
       }
@@ -7605,13 +7646,13 @@
         "modId": 26751
       },
       "package": {
-        "hash": "93bb3c20e1234d9da89d99d5516f935aac0bcd6bb78cd635f929e2b430bd3669",
-        "size": 456206,
+        "hash": "d3a920d8421ebb79acf211ba89635941f82ba0ec6d244c0d57a04a54bc8ee062",
+        "size": 456073,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.1.0/merc-protocol-perk-gameplay-expansion-93bb3c20e1234d9d.tar.zst.001",
-            "size": 71891,
-            "blake3": "a4c135392f73c48c4f9e8958b868530a98c7f4e256bd8142a6bae4f470b9c7b0"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/merc-protocol-perk-gameplay-expansion-d3a920d8421ebb79.tar.zst.001",
+            "size": 71939,
+            "blake3": "bb7e1db6aa5e4f6c05f400859abcfbe62c8ae6eb1712c3c5085b766f09ab9f28"
           }
         ]
       }
@@ -7630,13 +7671,13 @@
         "modId": 22784
       },
       "package": {
-        "hash": "efff70a61ef717d4ff4f66c09514fa9974f6ed4f599889befd9474230caacd5b",
-        "size": 179987,
+        "hash": "6cfd831a98d9a09fd016e77be862f1ce170686f547de864e003f15b8a85bbd46",
+        "size": 179955,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/better-leveling-revamp-of-custom-level-cap-efff70a61ef717d4.tar.zst.001",
-            "size": 39946,
-            "blake3": "f0e617da26f3b7fd93ffdba80a78c0c277d6902aec5f2877d65d3f08e54e1d9f"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/better-leveling-revamp-of-custom-level-cap-6cfd831a98d9a09f.tar.zst.001",
+            "size": 39943,
+            "blake3": "22c1632b5b001910c50da7338e1c9dcbbd45e7c90a059ff1bb81c6464f346e86"
           }
         ]
       }
@@ -7781,13 +7822,13 @@
         "modId": 35248
       },
       "package": {
-        "hash": "78cb3452b449c630c113ac76fd84c00f80aaad10ad2ee3be592733a91e33fa9a",
-        "size": 552086,
+        "hash": "7e0572b6a5123ea2424cb1e72287c601f37284e40647445b4575d137aec850f1",
+        "size": 551994,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.2/new-skill-mod-called-shot-called-shot-1-0-78cb3452b449c630.tar.zst.001",
-            "size": 437214,
-            "blake3": "6bd7d112c2f4c95f60f515a3b916321f6641dc89ae74f13222927ef730699011"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/new-skill-mod-called-shot-called-shot-1-0-7e0572b6a5123ea2.tar.zst.001",
+            "size": 437294,
+            "blake3": "43ca6ab5b3e0adab6d52a6a1c2118fd1ee6bea6812e4374cf3c020fe91a76608"
           }
         ]
       }
@@ -7877,13 +7918,13 @@
       "coop": true,
       "version": "1.5.1",
       "package": {
-        "hash": "bfd3592578925604970cfa0faa71e638b4821fca2f709b4682af69dac8f23416",
-        "size": 253685,
+        "hash": "b5a08df9dd8f6eecf44dda39bcf2cd586b18a66a0b568667fdd3a82ee64344fa",
+        "size": 63162,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/lynoeconomy-compatibility-bfd3592578925604.tar.zst.001",
-            "size": 53273,
-            "blake3": "bc55a4241f6dfbaa9cb164edc4bcab0a940971963b145dcf3494b8b8a41d33f4"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lynoeconomy-compatibility-b5a08df9dd8f6eec.tar.zst.001",
+            "size": 16757,
+            "blake3": "fca8bfe762724df4ea1be25a349295c93edab2cb7029d6ee98f70c0665283ba9"
           }
         ]
       }
@@ -7927,13 +7968,13 @@
         "modId": 19679
       },
       "package": {
-        "hash": "57064be4776b61079f36eb15a7b2da1cefdaa07a544a29ba523e1b3570c61be2",
-        "size": 927753,
+        "hash": "1376cfd9bb7d154fb4f9e333233b817db942ca380c41b2c01dd54814fb58bfc3",
+        "size": 927741,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.1.0/vendorsxl-57064be4776b6107.tar.zst.001",
-            "size": 158733,
-            "blake3": "2afca1a35b1478356b9dbc1e46e46dba5cfe25768520ae730adc185a4678ad04"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/vendorsxl-1376cfd9bb7d154f.tar.zst.001",
+            "size": 158791,
+            "blake3": "4e1a18ae8544e300d63dce70bb3af2db98f5399334f9b9dacdab36510e4b37cc"
           }
         ]
       }
@@ -8026,21 +8067,21 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "3.0",
+      "version": "3.04",
       "author": "ta1ant69",
-      "title": "True Cyberpsychosis (2.31 or 2.5)",
+      "title": "True Cyberpsychosis",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 38464
       },
       "package": {
-        "hash": "bc22e5e3d97707e149bfcc071fbb583b3a70cd492f49bbac297d7a0ebd852e8b",
-        "size": 38943937,
+        "hash": "335771f96bec8ea6b9cc2320528c77140481369dd81ab5bc46837a57e9c64de0",
+        "size": 38948819,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/true-cyberpsychosis-2-5-true-cyberpsychosis-1-7-4-patch-2-5-bc22e5e3d97707e1.tar.zst.001",
-            "size": 30107905,
-            "blake3": "242f868315cb862c4174624af6d488b9d1cc93e0050bc222ae817a7de72bf5d1"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/true-cyberpsychosis-2-5-true-cyberpsychosis-1-7-4-patch-2-5-335771f96bec8ea6.tar.zst.001",
+            "size": 30109795,
+            "blake3": "03757bd791044c7b2357ab91817b43a654b2d3e82a141b93b629ca38bc6c9341"
           }
         ]
       }
@@ -8084,13 +8125,13 @@
         "modId": 23187
       },
       "package": {
-        "hash": "ad8cd1f87986795fe5fd9b257dfb74d8231be44efbf6c6a75abdbf369a5aed43",
-        "size": 2439423,
+        "hash": "41529ca3f84875be5926a177475955d0304380a639857c2065dc366dc21bb510",
+        "size": 2439422,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.1/eviction-notice-story-driven-rent-system-ad8cd1f87986795f.tar.zst.001",
-            "size": 1776513,
-            "blake3": "1c998dcd426829a48644c2daafc4798f15b1ebbb1f434e60e3f70b3d748b7b5a"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/eviction-notice-story-driven-rent-system-41529ca3f84875be.tar.zst.001",
+            "size": 1776594,
+            "blake3": "c1d4c23b23816ad33f6846c97213905ac7ad0fc6c28aa1fd078e4456f728acc0"
           }
         ]
       }
@@ -8209,13 +8250,13 @@
         "modId": 29224
       },
       "package": {
-        "hash": "41b6b535382786d06ca1b2fca32821ae8dc1675e48f180671f9acf7029a10d39",
-        "size": 2676638,
+        "hash": "d22b3c6344a33ae0a2611e4ee0ce7baac35a99a05d9494d9e5a9972f2476941d",
+        "size": 2676346,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/trauma-team-international-premium-coverage-41b6b535382786d0.tar.zst.001",
-            "size": 1546934,
-            "blake3": "1334a694315a70c5c0d192a5c1345a65d63ccd0944bc2e74454fc32cd4dc9c42"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/trauma-team-international-premium-coverage-d22b3c6344a33ae0.tar.zst.001",
+            "size": 1546898,
+            "blake3": "6f0f9cd774e350b425aa63ae6d4da1efaeb29cc2a3667068b1c5f9d2b3a31bd2"
           }
         ]
       }
@@ -8227,7 +8268,7 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "2.3.2",
+      "version": "2.3.3",
       "author": "NightlyNow",
       "nexus": {
         "game": "cyberpunk2077",
@@ -8259,13 +8300,13 @@
         "modId": 23834
       },
       "package": {
-        "hash": "8cc199097adabf4bb7d4334fa2e110da8143318867f6fde816d3a317939402ca",
-        "size": 22058245,
+        "hash": "191cc696ff1c6cd99e8da7bd0f00f98fc5aefd8c595859d6fe39218aed2b3a8e",
+        "size": 22056921,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/immersive-odometer-and-fuel-system-8cc199097adabf4b.tar.zst.001",
-            "size": 18633596,
-            "blake3": "d42f0c0abdc2ac416e243ff8d1d0ef18ea74b33fff415cde6130265cccc009e3"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/immersive-odometer-and-fuel-system-191cc696ff1c6cd9.tar.zst.001",
+            "size": 18635782,
+            "blake3": "f7efe2d297f97559acce07b9f67d3d898e94009d0810753b82fbbad1f87d606b"
           }
         ]
       }
@@ -8352,7 +8393,7 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "2.6.1",
+      "version": "2.7",
       "author": "0nlyQ",
       "title": "Much Better Contracts (Repeatable Gigs)",
       "nexus": {
@@ -8360,13 +8401,13 @@
         "modId": 35142
       },
       "package": {
-        "hash": "257e60aa3e16699eefbfab38d91fce41c7b384471f90a799fb7742cf2c21aa26",
-        "size": 9681438,
+        "hash": "ab4e3913a5aa597ae2d0aca9e610bd5dd104c22f886b7bf21d7535d21d41303d",
+        "size": 9703552,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/much-better-contracts-repeatable-gigs-much-better-contracts-257e60aa3e16699e.tar.zst.001",
-            "size": 4421486,
-            "blake3": "748d393174ef3039e27b03fce254f6a01357b36b3b44f749cd909a3928731e4e"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/much-better-contracts-repeatable-gigs-much-better-contracts-ab4e3913a5aa597a.tar.zst.001",
+            "size": 4429876,
+            "blake3": "bff65c39654c44872c745a698e3c4dbfc62809bd8209ea86d6fa20af4a3d2a06"
           }
         ]
       }
@@ -8508,20 +8549,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.1",
+      "version": "1.2",
       "author": "Spuddeh",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 34896
       },
       "package": {
-        "hash": "01c067d42a9c97a6b9cdf82f88eb8874aa122ffb53191ed143c36af52c54a818",
-        "size": 130048,
+        "hash": "ec1674dae4db00267503e6b2610729a0e84136f1e36f8f8fdf978fa1e0b488c4",
+        "size": 178833,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/audible-traffic-radios-01c067d42a9c97a6.tar.zst.001",
-            "size": 57436,
-            "blake3": "33b7975bc0218a23b5dc18d42a30b660123263b6983256944e42f321c3c05b3c"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/audible-traffic-radios-ec1674dae4db0026.tar.zst.001",
+            "size": 73365,
+            "blake3": "41edd0ed757f5e4dacd9a34c987eff2e1e1d73e0d5d62ce544f0d3a6c41e9c90"
           }
         ]
       }
@@ -8559,7 +8600,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.5.2",
+      "version": "1.6.4",
       "author": "nightcityriot",
       "title": "Join Trauma Team - AV Rescue Shifts",
       "nexus": {
@@ -8567,13 +8608,13 @@
         "modId": 37338
       },
       "package": {
-        "hash": "4dbd00f8169533eebd32dc3fb1889c60ada545e8f8c6f093621168fc4d91e42c",
-        "size": 7866212,
+        "hash": "87f1d64a5daddfae0e9f477d6c1a2c0ce60a253c14ba0615365d94c180d9bc78",
+        "size": 7784002,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/join-trauma-team-av-rescue-shifts-traumateam-1-3-1-4dbd00f8169533ee.tar.zst.001",
-            "size": 7381939,
-            "blake3": "b4310c3ee6880ee915729cd6d8268803e30a0d466db29349ad9a4a358cbf52ba"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/join-trauma-team-av-rescue-shifts-traumateam-1-3-1-87f1d64a5daddfae.tar.zst.001",
+            "size": 7311239,
+            "blake3": "3f3e7b88bbc636d60bd0ce4d1b58bcc01fc01afbf267fe1672899488a775d0c8"
           }
         ]
       }
@@ -8585,20 +8626,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.2",
+      "version": "1.2.2",
       "author": "dnbnhlp",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 40440
       },
       "package": {
-        "hash": "5037811acb1cd55add991246a2e3087b83c065d44576a9204366ad90abd87fc4",
-        "size": 1187093,
+        "hash": "7e6a07b0d47a28b468bc76788b29f9b791cc1ecce3f83e3dc8fdd892cf1e8ce6",
+        "size": 1211982,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/immersive-door-opening-5037811acb1cd55a.tar.zst.001",
-            "size": 1105446,
-            "blake3": "b7b3d9e8989a0f5ea0fb4811ce414e8b28046ad81db9c8493bfa03539e4909c8"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/immersive-door-opening-7e6a07b0d47a28b4.tar.zst.001",
+            "size": 1106977,
+            "blake3": "3b983ef56e3513a1da91977b1c0177375eb5fed39a9437b23beba7c56320c1da"
           }
         ]
       }
@@ -8647,13 +8688,13 @@
         "modId": 25551
       },
       "package": {
-        "hash": "b5e25d2608a80729db07404dcf4ef2346c223e066f88ae3f4027e0a22502d644",
-        "size": 19463133,
+        "hash": "c3f9cd45fad63ef74138c554909f08139796efcba54b9ab5f46229c651842d9d",
+        "size": 19463129,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/nc-courier-jobs-b5e25d2608a80729.tar.zst.001",
-            "size": 10433554,
-            "blake3": "ace730fa48cc48102a81f0e63187006b63b326bcf276e50de007a7fc1ecd4134"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/nc-courier-jobs-c3f9cd45fad63ef7.tar.zst.001",
+            "size": 10433552,
+            "blake3": "5cd0ecd43474ecb37df998b2a2a4f134386ed0bb488e35914665441cfba0f26a"
           }
         ]
       }
@@ -8737,6 +8778,31 @@
     },
     {
       "kind": "mod",
+      "id": "medical-center-walk-in-interior",
+      "name": "Medical Center - Walk-In Interior",
+      "enabled": true,
+      "optional": true,
+      "coop": false,
+      "version": "1.0.6",
+      "author": "nightcityriot",
+      "nexus": {
+        "game": "cyberpunk2077",
+        "modId": 41565
+      },
+      "package": {
+        "hash": "c3ee0bb63e63128030a2c3db5cdcfd6e17d8c4341c2aaaf42d43127e24e93307",
+        "size": 341026,
+        "parts": [
+          {
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/medical-center-walk-in-interior-c3ee0bb63e631280.tar.zst.001",
+            "size": 251342,
+            "blake3": "a565e6700ea1482f30e73699beffe9b80f77f5210ae3c01611cfe2eccbe54c8c"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "mod",
       "id": "japantown-north-penthouse-player-apartment",
       "name": "Japantown North Penthouse - Player Apartment",
       "enabled": true,
@@ -8772,20 +8838,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.4.1",
+      "version": "1.5",
       "author": "not_alphanine",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 15043
       },
       "package": {
-        "hash": "c863af239857f976e885c7dea5c58ce5b170e2196de800e6a60da1b155bf6329",
-        "size": 5404545,
+        "hash": "31c4486e8676b11c96c6bad7ed06e4cb71a30a56ea3e1bd1412ba030d8d88851",
+        "size": 5412225,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.3.0/new-game-plus-native-c863af239857f976.tar.zst.001",
-            "size": 4413263,
-            "blake3": "6f2850ef8238f7cac2e598dc1fca83e788d5fb438095863d48fd61e7190c5b58"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/new-game-plus-native-31c4486e8676b11c.tar.zst.001",
+            "size": 4415672,
+            "blake3": "d079f698370a43b31abf161e8cd046ae59e1c2b1bb33a594c9d413c5e6b9854b"
           }
         ]
       }
@@ -8804,13 +8870,13 @@
         "modId": 29008
       },
       "package": {
-        "hash": "177de39e112eb193e9d3993717918ac7e4b4a29ed7de4fc46c0f12699945d4b6",
-        "size": 245508,
+        "hash": "9915f52686a536b18a17de9b90de3bca132af15502e41dafe80a0983135b3a7f",
+        "size": 245496,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/night-city-remembers-177de39e112eb193.tar.zst.001",
-            "size": 44704,
-            "blake3": "d39d126f3f3ff753019453e44f551f57eb6dd508e04398a84a361305f4c8ecbb"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/night-city-remembers-9915f52686a536b1.tar.zst.001",
+            "size": 44711,
+            "blake3": "40d3ae38bd80edc8be9d4472200e27c4a5c76a8c612c868def5f0db34efd3c2a"
           }
         ]
       }
@@ -8847,7 +8913,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "3.26",
+      "version": "3.27",
       "author": "The Mox and ArmanIII",
       "title": "Lizzie's Braindances",
       "nexus": {
@@ -8855,13 +8921,13 @@
         "modId": 11077
       },
       "package": {
-        "hash": "d08f892d4cc75c6521fc549575f98989ae4e93d81c2107045132b543829d778b",
-        "size": 198434188,
+        "hash": "014c883ba719a93bcb686975314599afead66573bbe703170eeb776bcdf88fda",
+        "size": 198499858,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/lizzie-s-braindances-game-version-2-5-d08f892d4cc75c65.tar.zst.001",
-            "size": 191659225,
-            "blake3": "5a50810a800e17d076284cf7b10bf75f857cbc48debd435170b7ec9c91639522"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lizzie-s-braindances-game-version-2-5-014c883ba719a93b.tar.zst.001",
+            "size": 191749744,
+            "blake3": "6d2e5456140a4d9689108c16a335264db5b5ac53e67952395f8fd867d57d63a8"
           }
         ]
       }
@@ -8873,20 +8939,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.6.1",
+      "version": "1.6.2",
       "author": "Deceptious",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 18223
       },
       "package": {
-        "hash": "40472bca4957c8c0efb34d83589b11911eed93c176c302a641ee20b099ba466c",
-        "size": 42770033,
+        "hash": "6f45de8d6b076485a64f0678bbee1d0017e37ab6bd6dde8668aa74ba8476811f",
+        "size": 42770436,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.3.0/new-lifepath-intro-fresh-start-40472bca4957c8c0.tar.zst.001",
-            "size": 36078478,
-            "blake3": "50ae3e4bb6256551028a83bb7633b5b6f81232be30a1cbfd01c6b15711c4f08a"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/new-lifepath-intro-fresh-start-6f45de8d6b076485.tar.zst.001",
+            "size": 36078492,
+            "blake3": "ab1d0dc4ab91f59c7725086f0adf538e845a2ee9cff63c781faa393fa5947969"
           }
         ]
       }
@@ -8923,7 +8989,7 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "2.1",
+      "version": "2.2",
       "author": "Dedra",
       "title": "Lucy Romanced (Immersive Edgerunner Quest) - Part 1",
       "nexus": {
@@ -8931,13 +8997,13 @@
         "modId": 33231
       },
       "package": {
-        "hash": "a4e2255d8afe161b74c8d2e8cb72f83640678d896b713fcb99cd9bb5cf593d80",
-        "size": 1687047,
+        "hash": "16c9e06e6daa364f96cc6757199a212cff958cbd9caf6d2ace1509cd8f2458bf",
+        "size": 1693136,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/lucy-romanced-immersive-edgerunner-quest-a4e2255d8afe161b.tar.zst.001",
-            "size": 1558585,
-            "blake3": "9fed2d68eca6e280d4bc7448bf220dcbfe8450e5ca9cdbf91859d5e6613b8c6d"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lucy-romanced-immersive-edgerunner-quest-16c9e06e6daa364f.tar.zst.001",
+            "size": 1559221,
+            "blake3": "2e7d3a40c5c979a49f24f51df83ed532886d83a0e99a66f76f17a229aa95b2fa"
           }
         ]
       }
@@ -8949,20 +9015,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.2",
+      "version": "1.3",
       "author": "Dedra",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 38308
       },
       "package": {
-        "hash": "79289dc8b1688a97392b969a8c86d4990fb6a743610fe7a94352f5361925cd51",
-        "size": 120691598,
+        "hash": "0b5c854939464472f0b716e33d7210d406c32e43a4ce0acbdeb272cdbde2a895",
+        "size": 120691802,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/lucy-romanced-immersive-edgerunner-quest-part-2-79289dc8b1688a97.tar.zst.001",
-            "size": 118349099,
-            "blake3": "7c521db5fd2451bb66c4611daf2e84724e1b5ece60007e847994572dc9acaf0e"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lucy-romanced-immersive-edgerunner-quest-part-2-0b5c854939464472.tar.zst.001",
+            "size": 118336330,
+            "blake3": "f8314a9485bdc8de371e7a834a6c847b65b8027abb7f56d45a7b290980ca2f3c"
           }
         ]
       }
@@ -8974,20 +9040,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.2",
+      "version": "1.3",
       "author": "Dedra",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 38310
       },
       "package": {
-        "hash": "20fee5cd45f0c383859e8ad850c07b3793d298ad36203c618cb778842275a558",
-        "size": 2203246,
+        "hash": "4fce49aae43d0ead4101cad23a8a3eda4a307255e132def2be2a77f750b3985a",
+        "size": 2205327,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/lucy-romanced-immersive-edgerunner-quest-part-3-20fee5cd45f0c383.tar.zst.001",
-            "size": 2031585,
-            "blake3": "42634135ce67cb8f2bf3f2e5fb95d6493dab29d9da3a7890df5e4385863b1915"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lucy-romanced-immersive-edgerunner-quest-part-3-4fce49aae43d0ead.tar.zst.001",
+            "size": 2033472,
+            "blake3": "9c33e3b96cf48276c6cbb541395ce3e1cbee8f337f1019962d6308069c1a2cad"
           }
         ]
       }
@@ -8999,20 +9065,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.4.2",
+      "version": "1.4.3",
       "author": "GetTenSO",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 34062
       },
       "package": {
-        "hash": "ecc3311c1747d7a4e78656724d6b9976c3cadb283c16accdcb8dbf31a38ac308",
-        "size": 105183652,
+        "hash": "85d51762af74bc30a9d1db36879ff77052e949091204bfbc7b181e14f01853d4",
+        "size": 105182078,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/oni-arasaka-s-demon-lore-friendly-questline-companion-and-romance-ecc3311c1747d7a4.tar.zst.001",
-            "size": 103260556,
-            "blake3": "4cc95ee7c47b5409663a66fb25e4e04409ddd6e6dce04f91f421263ef6d2dda4"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/oni-arasaka-s-demon-lore-friendly-questline-companion-and-romance-85d51762af74bc30.tar.zst.001",
+            "size": 103260869,
+            "blake3": "f28333beec3eb293a38ef84b4d78b704319f31cb9c29bfcc76b5f3e01ec5fc59"
           }
         ]
       }
@@ -9029,20 +9095,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.0.6",
+      "version": "1.0.7",
       "author": "dnbnhlp",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 34908
       },
       "package": {
-        "hash": "eb457a2ea18278d35a9c0b2ba719c3800cd2af59a126920f37cf4e7db21f16c6",
-        "size": 2788301,
+        "hash": "f8895faa9df568ac5f31cbdaa1f2acdf86f1aa4211abfb2da85818a243564bb1",
+        "size": 3021858,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/crowd-variety-restored-eb457a2ea18278d3.tar.zst.001",
-            "size": 135107,
-            "blake3": "fec232a825d7154fa3ef625df08eb643eafd06d87f633bfc25c149b72afc5c1a"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/crowd-variety-restored-f8895faa9df568ac.tar.zst.001",
+            "size": 162515,
+            "blake3": "3a2d730416e76485db325a0b820daed1b699816db1e92163845cb5e6c8cba852"
           }
         ]
       }
@@ -9086,13 +9152,13 @@
         "modId": 32862
       },
       "package": {
-        "hash": "521ffeb91e4aa20cd2903cab9ad2f51da96be4c87fde5a466f8c212c2d562f14",
-        "size": 58570,
+        "hash": "99be43ea7d19ccd20b098a16d7087614fd0710201ac4e952ec08a52da3786ada",
+        "size": 58562,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/spawned-npc-post-combat-fix-521ffeb91e4aa20c.tar.zst.001",
-            "size": 12888,
-            "blake3": "525affb9e8d85cc14b4cd0d8e43503bdbd78bd4c8c3ac9e8aabb8cd20a1b310f"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/spawned-npc-post-combat-fix-99be43ea7d19ccd2.tar.zst.001",
+            "size": 12885,
+            "blake3": "e6de87d54f53c06a1b10fd7b068380b097ca1c12f1b19d620a896b485f1a1685"
           }
         ]
       }
@@ -9162,13 +9228,13 @@
         "modId": 21532
       },
       "package": {
-        "hash": "b50e9cc7f99da84c1b990ec4d278b373a10e187940200178c5ca90276f97f347",
-        "size": 853657,
+        "hash": "b79597ecabc660e576eb4638a43e9f458a51b09debc9d3bbc5b66e881da3d1b8",
+        "size": 853269,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/reinforcements-system-b50e9cc7f99da84c.tar.zst.001",
-            "size": 147000,
-            "blake3": "be0c6d7be53d3b24f6dc36c4e11125a752034353b6397efa0348389b62195192"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/reinforcements-system-b79597ecabc660e5.tar.zst.001",
+            "size": 146995,
+            "blake3": "5f25aba36b0666fb61657a1f7f5ecd52dd5721c0bd7e6a4eebad54f36102a414"
           }
         ]
       }
@@ -9212,13 +9278,13 @@
         "modId": 27625
       },
       "package": {
-        "hash": "9ac75be26c105e3b258b3d80a1452f9b0a8d1c38ed86a48dc309ae3bd5f819c8",
-        "size": 3996784,
+        "hash": "31d51d1db58113adc6b4413f0646b308344377aea5d4c27c581b672f71674b4b",
+        "size": 3994503,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/night-city-allies-immersive-companion-system-9ac75be26c105e3b.tar.zst.001",
-            "size": 2792347,
-            "blake3": "5793bbc5dfff98120cf6b5956b7d833f8e2160b3a167f46b1a74e4b3b3d18a79"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/night-city-allies-immersive-companion-system-31d51d1db58113ad.tar.zst.001",
+            "size": 2792283,
+            "blake3": "36e624c1d7a64713b8932b13f1e4d823e1363e073b1d011037c46714961efbc0"
           }
         ]
       }
@@ -9255,20 +9321,20 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.1.3",
+      "version": "1.1.4",
       "author": "Eris404",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 38686
       },
       "package": {
-        "hash": "38cab3feb58a339d161fd40ffc991ab000dae9e1b6399660e130ddfcb5b8b28a",
-        "size": 12232316,
+        "hash": "7d52ecb4c6cbeb86e9625faf9c19a0ea3672fd83801191f358d5f8816cf5162d",
+        "size": 12236020,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/crowd-gangers-38cab3feb58a339d.tar.zst.001",
-            "size": 2850671,
-            "blake3": "1799fbe4e36516abc58c0a08106d801a89b292371510600c3a3f63151a108774"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/crowd-gangers-7d52ecb4c6cbeb86.tar.zst.001",
+            "size": 2851037,
+            "blake3": "7beb728a47b49472c7ce59f4b9217290e64c298ae58fa1a3475bda32dd2faf7a"
           }
         ]
       }
@@ -9313,13 +9379,13 @@
         "modId": 38600
       },
       "package": {
-        "hash": "eb43127c172373f5964f450a0fcfee30884a88613dccf7aa8199c67f897150cb",
-        "size": 44051705,
+        "hash": "279a1b1e2670d93b9002ac59bf5a5440f59559133f95d4e39d13c38256627c23",
+        "size": 44051465,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/maxtac-merc-maxtacmerc-eb43127c172373f5.tar.zst.001",
-            "size": 35724403,
-            "blake3": "f7d913fa3eec2cb43d7f456fb34469e88aaf5db87241e706704fc9fb8ee6f02a"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/maxtac-merc-maxtacmerc-279a1b1e2670d93b.tar.zst.001",
+            "size": 35724405,
+            "blake3": "c3eef7f01f277deae6ad102bfe9013f353ce0628fbc269d95d44f6fcd7450ebc"
           }
         ]
       }
@@ -9419,13 +9485,13 @@
         "modId": 23157
       },
       "package": {
-        "hash": "fb5a56cbd015c2bda3f84587cc57720522f2302f9cdc41f89f16ac7a1e0153c6",
-        "size": 265265,
+        "hash": "98752cb3259c31e2071e47e4c5a3cafc093aabc23b80575eb0519bdbeccb13ab",
+        "size": 265257,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.0/auto-drive-enhanced-fb5a56cbd015c2bd.tar.zst.001",
-            "size": 96090,
-            "blake3": "3d3f88322191e8b0e958bba0e15ac722a54b69d7134d464d0c93e4bb8cf961aa"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/auto-drive-enhanced-98752cb3259c31e2.tar.zst.001",
+            "size": 96084,
+            "blake3": "100273bacf222092ed69483b1f98518224098910a0de30ef8978f0db984e517e"
           }
         ]
       }
@@ -9470,13 +9536,13 @@
         "modId": 11765
       },
       "package": {
-        "hash": "ebc471b207a3ccc5fd6d25e20ca4a50e7711366adefab49b7edf1dcaad207cbe",
-        "size": 584253,
+        "hash": "d53abe505889debb13ed348b376e547374dae1928368d31ab580101223ff189d",
+        "size": 584233,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/enhanced-vehicle-system-ebc471b207a3ccc5.tar.zst.001",
-            "size": 90084,
-            "blake3": "76b2411eb5f3f0db70455cfd44e50621d799ca6e24b8f03003e639350cb06d10"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/enhanced-vehicle-system-d53abe505889debb.tar.zst.001",
+            "size": 90079,
+            "blake3": "99863b7bc2f90c78ff10525b082b018e03cc0a2d1cf74ffa5e4048ae9844a524"
           }
         ]
       }
@@ -9493,20 +9559,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "3.07",
+      "version": "3.10",
       "author": "cradilyex",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 25552
       },
       "package": {
-        "hash": "7e8917eca26eaf191bec1bf55b61cc53e2071aa9477a7d7d798c4b0fffa73396",
-        "size": 3219820,
+        "hash": "4fde40f67bf9d84c47c33719af38cc925eb0fab6228f3318b9565df8725640f7",
+        "size": 3196903,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/night-city-traffic-overhaul-7e8917eca26eaf19.tar.zst.001",
-            "size": 2232904,
-            "blake3": "3de8987c8e9695f71a7f05007f7df5becd37aa3cad701adca64dc6b35caf67ec"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/night-city-traffic-overhaul-4fde40f67bf9d84c.tar.zst.001",
+            "size": 2232936,
+            "blake3": "a0f461f71f8b5b3234a0cfa8a987785f04ea4cf003ec310d5fe1d328e1282fe1"
           }
         ]
       }
@@ -9569,7 +9635,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.3.1",
+      "version": "1.5",
       "author": "keenfruit",
       "title": "NPCs and V use Turn Signals - (Traffic Immersion Patch)",
       "nexus": {
@@ -9577,13 +9643,13 @@
         "modId": 38948
       },
       "package": {
-        "hash": "14cf10277e7af97e9f88b4a66dadcb7926c1dbe5c771e20b7375ae1d67d768b0",
-        "size": 555344,
+        "hash": "eb8d6a98ab6af5776727c53cc0d68b444167070f3e8dcf3b68384551a31491aa",
+        "size": 559597,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/npcs-use-turn-signals-traffic-immersion-patch-npc-turn-signals-14cf10277e7af97e.tar.zst.001",
-            "size": 232437,
-            "blake3": "e70699c2c1c4ec4beeef923022a5c5a24e3cd81fc8fbe4ac53b5b3a442066767"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/npcs-use-turn-signals-traffic-immersion-patch-npc-turn-signals-eb8d6a98ab6af577.tar.zst.001",
+            "size": 232326,
+            "blake3": "cfe59e12a0b34a780d36528b91f7d5031b1d77e46952299e69688fd75d93a6e3"
           }
         ]
       }
@@ -9650,7 +9716,7 @@
       "enabled": true,
       "optional": true,
       "coop": false,
-      "version": "1.0.6",
+      "version": "2.0.1",
       "author": "radekstepan22",
       "title": "FUYUTSUKI EDGERUNNER",
       "nexus": {
@@ -9658,13 +9724,13 @@
         "modId": 40335
       },
       "package": {
-        "hash": "2184cabbf7faacf418e19caee59367693e11b0be55c071b3cf5ebb7be8f225fe",
-        "size": 20318816,
+        "hash": "96a91d3d0fd43c9a3db6d8fad36d589fecffbff6a536cd19fb4a03b914d3c918",
+        "size": 14694195,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/fuyutsuki-edgerunner-v1-0-6-2184cabbf7faacf4.tar.zst.001",
-            "size": 17681551,
-            "blake3": "d8d407dae3a17462983642049fb165d548bcde33ed46f740bd6abf90a4259218"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/fuyutsuki-edgerunner-v1-0-6-96a91d3d0fd43c9a.tar.zst.001",
+            "size": 14039545,
+            "blake3": "cb7235bb4a85a3aad239f654b4684079061851d6bfc2831d4aac977bfba4fbe2"
           }
         ]
       }
@@ -10370,13 +10436,13 @@
       "coop": true,
       "version": "0.2.3",
       "package": {
-        "hash": "136ea0016a967e470661b2ed3aeeab29c773b933ef465ff188d68913953a0f62",
-        "size": 1584270,
+        "hash": "890c879d751e63b90baccab513867e675a5fa19976227fdc70ab49eedc1c8d6c",
+        "size": 1582010,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/lyno-ru-perks-and-frameworks-136ea0016a967e47.tar.zst.001",
-            "size": 375672,
-            "blake3": "e53da84856123efe994f5d3f11a2522a4c051baca6f365d3dec165c0a5bcaea9"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lyno-ru-perks-and-frameworks-890c879d751e63b9.tar.zst.001",
+            "size": 375703,
+            "blake3": "416b57ea9f2038aeaccfcf0aee2b2b3ade3bd975b79e8100dfa487b5b1fcc840"
           }
         ]
       }
@@ -10390,13 +10456,13 @@
       "coop": true,
       "version": "2026.10.6",
       "package": {
-        "hash": "d31efcd27b907e2aa976ee41dc5036d34e7047b4231aba12d46702b3969b36ed",
-        "size": 68201,
+        "hash": "935ce436c81a3c21df2ef1b3f5502a476b296ae79ffaa1f89bccd2e6d9657677",
+        "size": 67997,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.0.5/lyno-ru-monowire-perk-tree-2-0-d31efcd27b907e2a.tar.zst.001",
-            "size": 15214,
-            "blake3": "b8546a6463626439309545234338bed481b8d637f8b2efcb68fa00e290f7f8ad"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lyno-ru-monowire-perk-tree-2-0-935ce436c81a3c21.tar.zst.001",
+            "size": 15278,
+            "blake3": "5d3160a46290afc3c6aedc5c4a562489be77ab44769cdff94e648ee51d73e882"
           }
         ]
       }
@@ -10410,13 +10476,13 @@
       "coop": false,
       "version": "0.2.6",
       "package": {
-        "hash": "a5bd0cb3251899f3cca80eab7ec122dc65d4aefdbac3627a45d34e3d7edd7b82",
-        "size": 1343104,
+        "hash": "6806f83445bc4dd2f7385271a144ee80a62a7a73ee33c969ded7369e2d9a31a8",
+        "size": 1342060,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.3/lyno-ru-digitalvixen-core-a5bd0cb3251899f3.tar.zst.001",
-            "size": 227414,
-            "blake3": "57df3767423c8529e04e36ee73b3c79a537f6958788af07ff5fcea0b0c5e30fb"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lyno-ru-digitalvixen-core-6806f83445bc4dd2.tar.zst.001",
+            "size": 227330,
+            "blake3": "3d9c8a03987b0a831e23bbc01a770e522953d8dc73e0bdafb453575ec140d774"
           }
         ]
       }
@@ -10579,20 +10645,20 @@
       "enabled": true,
       "optional": true,
       "coop": true,
-      "version": "1.15.1",
+      "version": "1.16",
       "author": "anygoodname",
       "nexus": {
         "game": "cyberpunk2077",
         "modId": 27162
       },
       "package": {
-        "hash": "b9568d56cad373ca2aaf69cce7783b3e6ad021844ab3e23d60bcc48fbcc622bb",
-        "size": 153303,
+        "hash": "dcc60f8fecca35f7d7065fc62736d1e7a936ce48b82f3ec4d24c9e8b357acdf8",
+        "size": 155007,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.1/immersion-patch-minor-activities-quest-fixes-b9568d56cad373ca.tar.zst.001",
-            "size": 92837,
-            "blake3": "c7626dc8f991c270cef0a0fe16c08c4e203f5b7b15bd32081cef0d27bb06aeef"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/immersion-patch-minor-activities-quest-fixes-dcc60f8fecca35f7.tar.zst.001",
+            "size": 93411,
+            "blake3": "15b939fd30e8ce865a38dac5b00fd9d359d7679f9d809fcdadefe3c85a43739e"
           }
         ]
       }
@@ -10759,33 +10825,13 @@
       "coop": false,
       "version": "2026.10.6",
       "package": {
-        "hash": "d6c6cb5754a2e98c0fb5a3c658d668d9e4d6d706bfc30ea3c1e19099537ed7c4",
-        "size": 89165,
+        "hash": "eb8e325414dd59f85e769ef07b8e84bc1303c106ec1442bed60d28c89025a851",
+        "size": 31813,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.2/acm-d6c6cb5754a2e98c.tar.zst.001",
-            "size": 20902,
-            "blake3": "aeff0ba1631f120e74089d0a3ec23891d94b8c6eefbaabe44d8c20451491d26a"
-          }
-        ]
-      }
-    },
-    {
-      "kind": "mod",
-      "id": "lyno-combat-tactics",
-      "name": "LYNO Combat Tactics",
-      "enabled": false,
-      "optional": true,
-      "coop": true,
-      "version": "0.3.1",
-      "package": {
-        "hash": "c943651dd24333d179736328b384d3c97d63d12f5227d8082794b437b0771c40",
-        "size": 70828,
-        "parts": [
-          {
-            "url": "https://github.com/ItsLyno/LYNO-HARDWIRED/releases/download/build-1.4.2/lyno-combat-tactics-c943651dd24333d1.tar.zst.001",
-            "size": 19312,
-            "blake3": "1d30b7be810323970bbb5af41b0ab5ee5e42d3c70a9073a72eebc70053524cc9"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/acm-eb8e325414dd59f8.tar.zst.001",
+            "size": 11483,
+            "blake3": "48c3255d2ed2078aac80f250f5db49cba955dda318cc5eb72c570199eafa33de"
           }
         ]
       }
@@ -10798,13 +10844,13 @@
       "optional": true,
       "coop": true,
       "package": {
-        "hash": "85f35979a8bfd06d323b6b13d832a214f5ad632c41f37b933d30652ed89dc6a1",
-        "size": 1103166,
+        "hash": "ecbb9cfd2c0424b38931a4447981cb0519431c3b2db1a209a6ba44353de6d20f",
+        "size": 439916,
         "parts": [
           {
-            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/lyno-settings-85f35979a8bfd06d.tar.zst.001",
-            "size": 350714,
-            "blake3": "f2d11b9398fe0d3ddb132184cd3624be9d6267908e7a20c135ac29e161f039e0"
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lyno-settings-ecbb9cfd2c0424b3.tar.zst.001",
+            "size": 68152,
+            "blake3": "eedf8804f2c9f104fa083ad2077b87eb368878ab6c3ce0c8a87f9349f662b4c5"
           }
         ]
       }
@@ -10896,45 +10942,147 @@
           }
         ]
       }
+    },
+    {
+      "kind": "mod",
+      "id": "lyno-living-world",
+      "name": "LYNO Living World",
+      "enabled": false,
+      "optional": true,
+      "coop": false,
+      "version": "0.2",
+      "package": {
+        "hash": "27a7ef1bdac2a51c717ef466fb49b38dce4b1c7163887450fd623584dfb553af",
+        "size": 159576,
+        "parts": [
+          {
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lyno-living-world-27a7ef1bdac2a51c.tar.zst.001",
+            "size": 34692,
+            "blake3": "606a2b0f967b74a64ddeae95e19cde33c31ba758860b40db02c75f3eb4553b1b"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "mod",
+      "id": "lyno-wanted",
+      "name": "LYNO Wanted",
+      "enabled": false,
+      "optional": true,
+      "coop": false,
+      "version": "0.8",
+      "package": {
+        "hash": "49d726ff4ac8158630368c4e3497fa3a2a8ed09a8d29082b1134201a75279a23",
+        "size": 419871,
+        "parts": [
+          {
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lyno-wanted-49d726ff4ac81586.tar.zst.001",
+            "size": 86864,
+            "blake3": "93bec7946fd3927772500c8a3e63f1871b8922ebb1dc18d6bc21b459301e7bad"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "mod",
+      "id": "lyno-compatibility-2-51",
+      "name": "LYNO - Compatibility 2.51",
+      "enabled": true,
+      "optional": true,
+      "coop": false,
+      "description": "Temporarily replaces LoadBegone.dll, RemoveGreenWave.dll (TLBO), and NovaCity.dll with zero-crash API-only RED4ext v1 stubs until updated for Cyberpunk 2077 2.51 (3.0.88.65183). Disable or remove when authors update those mods.",
+      "version": "0.1",
+      "author": "LYNO",
+      "title": "LYNO - Compatibility 2.51 (temporary stubs)",
+      "package": {
+        "hash": "bb03a49d4fefaf4041ffaa7620cd480517b3396bac1b8d48c2b122c51ae42640",
+        "size": 2391054,
+        "parts": [
+          {
+            "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/lyno-compatibility-2-51-bb03a49d4fefaf40.tar.zst.001",
+            "size": 913680,
+            "blake3": "de774abda6acc555537284fdff8fde9c967e51feee048019e08bfdf6af7b71d2"
+          }
+        ]
+      }
     }
   ],
   "setup": {
     "pages": [
       {
-        "title": "Графика",
-        "description": "Основа того насколько будет красив мир Киберпанка",
+        "title": "Графика и производительность",
+        "description": "Настрой погоду, цветокоррекцию, детализацию и нагрузку на видеокарту.",
         "items": [
           {
             "kind": "question",
             "id": "q-6y3qa8",
-            "title": "Погодные условия",
+            "title": "Погода и осадки",
             "pick": "one",
             "choices": [
               {
-                "id": "c-t2km8x",
-                "title": "Объёмные облака и дождь",
-                "description": "Volumetric облака, реалистичный дождь, полный фарш",
-                "image": "ed980f63fc1ade7d.jpg",
+                "id": "c-weather-nova",
+                "title": "Nova City 2 + дождь и мокрые улицы",
+                "description": "Переработанное освещение и погода Nova City 2, физичный дождь Torrent и динамическое намокание поверхностей.",
+                "image": "d71c74d0720b5ff6.jpg",
                 "mods": [
-                  "atmos-2077-atmos2077-1-5-1",
-                  "rainsoaked-dynamic-rain-and-water-wetness-rainsoaked",
-                  "torrent-lightning-with-physically-accurate-rain-torrent"
-                ]
-              },
-              {
-                "id": "c-4hzooi",
-                "title": "Дождь и мокрые улицы",
-                "description": "Тот же набор но без Volumetric облаков",
-                "image": "eb03d2e6f2882adf.jpg",
-                "mods": [
+                  "nova-city-2-custom-weather-and-lighting-exposure-overhaul-nova-city",
                   "rainsoaked-dynamic-rain-and-water-wetness-rainsoaked",
                   "torrent-lightning-with-physically-accurate-rain-torrent"
                 ],
                 "default": true
               },
               {
+                "id": "c-4hzooi",
+                "title": "Только дождь и мокрые улицы",
+                "description": "Родное освещение города с физичным дождём, молниями и намоканием поверхностей.",
+                "image": "eb03d2e6f2882adf.jpg",
+                "mods": [
+                  "rainsoaked-dynamic-rain-and-water-wetness-rainsoaked",
+                  "torrent-lightning-with-physically-accurate-rain-torrent"
+                ]
+              },
+              {
+                "id": "c-t2km8x",
+                "title": "Объёмные облака (Atmos 2077) + мокрые улицы",
+                "description": "Объёмные облака, переработанный дождь и намокание улиц без конфликтующего Torrent. Выше нагрузка на GPU.",
+                "image": "ed980f63fc1ade7d.jpg",
+                "mods": [
+                  "atmos-2077-atmos2077-1-5-1",
+                  "rainsoaked-dynamic-rain-and-water-wetness-rainsoaked"
+                ]
+              },
+              {
                 "id": "c-lnop86",
-                "title": "Vanilla",
+                "title": "Ваниль",
+                "description": "Оригинальная погода и осадки без дополнительной нагрузки.",
+                "image": "c8c338aced033219.jpg",
+                "mods": []
+              }
+            ]
+          },
+          {
+            "kind": "question",
+            "id": "q-lut",
+            "title": "Цветокоррекция (LUT)",
+            "pick": "one",
+            "choices": [
+              {
+                "id": "c-lut-switcher",
+                "title": "LUT Switcher 3 + паки палитр",
+                "description": "Переключение цветовых палитр (Edge, GITS, Misc) прямо в игре. Практически не влияет на FPS.",
+                "image": "81ce0e61ab0fa331.jpg",
+                "mods": [
+                  "lut-switcher-3-realtime-scanner-weather-menu",
+                  "lut-pack-edge-lut",
+                  "lut-pack-gits",
+                  "lut-pack-misc"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-lut-vanilla",
+                "title": "Оригинальные цвета",
+                "description": "Штатная цветокоррекция Cyberpunk 2077.",
                 "image": "c8c338aced033219.jpg",
                 "mods": []
               }
@@ -10943,33 +11091,58 @@
           {
             "kind": "question",
             "id": "q-09wgnr",
-            "title": "Дополнительные эффекты",
-            "pick": "one",
+            "title": "Окружение, эффекты и RT/PT",
+            "pick": "many",
             "choices": [
               {
-                "id": "c-lch72k",
-                "title": "All in One",
-                "description": "Под мега-пк и кто планирует играть с RT/PT",
-                "image": "a05a5f23e2378afd.jpg",
+                "id": "c-env-water-grid",
+                "title": "Вода Canon, стёкла и электросеть The Grid",
+                "description": "Улучшенная вода, прозрачные окна, динамические часы уличного света и блэкауты.",
+                "image": "4a1c451fec6fba55.jpg",
                 "mods": [
-                  "impact-fx-cinematicimpactfx-settings-0-8-4",
-                  "preem-fixes-pt-shadow-bug-fix-and-hd-textures",
-                  "ultra-plus-physically-accurate-path-tracing"
-                ]
+                  "preem-water-2-0-canon-pure-tropical-paradise-preem-water-2-0-canon",
+                  "clear-windows",
+                  "the-grid-custom-street-light-hours-weather-effects-blackouts"
+                ],
+                "default": true
               },
               {
-                "id": "c-ldjef5",
-                "title": "Vanilla",
-                "image": "c8c338aced033219.jpg",
-                "mods": []
+                "id": "c-env-lod",
+                "title": "Повышенная дальность прорисовки (LOD)",
+                "description": "Объекты дольше сохраняют детализацию на дистанции. На слабых ПК лучше выключить.",
+                "image": "c84dbd5e76ae6815.jpg",
+                "mods": [
+                  "increased-level-of-details-distance-draw-distance"
+                ],
+                "default": true
               },
               {
                 "id": "c-w7r1vn",
-                "title": "Только эффекты",
-                "description": "Без модов под RT/PT",
+                "title": "Кинематографичные искры и дым (Impact FX)",
+                "description": "Усиленные эффекты попаданий, искр и дыма в перестрелках (+130 МБ).",
                 "image": "db4a01fd4553b04c.jpg",
                 "mods": [
                   "impact-fx-cinematicimpactfx-settings-0-8-4"
+                ]
+              },
+              {
+                "id": "c-lch72k",
+                "title": "Пакет под RT / Path Tracing (Ultra Plus)",
+                "description": "Перенастройка рендера, фиксы теней и физически точный Path Tracing для мощных RTX-видеокарт.",
+                "image": "a05a5f23e2378afd.jpg",
+                "mods": [
+                  "ultra-plus-physically-accurate-path-tracing",
+                  "preem-fixes-pt-shadow-bug-fix-and-hd-textures"
+                ]
+              },
+              {
+                "id": "c-perf-vram",
+                "title": "Оптимизация VRAM и FSR 3.1.5",
+                "description": "Снижает расход видеопамяти (актуально для карт 6–8 ГБ) и добавляет обновлённый апскейлер FSR 3.1.5.",
+                "image": "a751444e56555d2b.jpg",
+                "mods": [
+                  "vram-fix",
+                  "lyno-native-fsr-3-1-5-test"
                 ],
                 "default": true
               }
@@ -10978,8 +11151,8 @@
         ]
       },
       {
-        "title": "Сложность и темп боя",
-        "description": "Выбери баланс здоровья и летальности перестрелок. Оба варианта используют прогрессивную сложность с 1 по 60 уровень.",
+        "title": "Бой, жестокость и камера",
+        "description": "Выбери темп перестрелок, уровень натуралистичности боя и перспективу камеры.",
         "items": [
           {
             "kind": "question",
@@ -11007,78 +11180,234 @@
                 ]
               }
             ]
-          }
-        ]
-      },
-      {
-        "title": "Нужны ли переводы на RU ПОЧТИ всех модов?",
-        "items": [
+          },
           {
             "kind": "question",
-            "id": "q-9wpjva",
-            "title": "Переведенный текст",
-            "pick": "one",
+            "id": "q-gore",
+            "title": "Жестокость, кровь и добивания",
+            "pick": "many",
             "choices": [
               {
-                "id": "c-rgyfbp",
-                "title": "Да",
-                "image": "3b39af13249d573c.jpg",
+                "id": "c-gore-blood",
+                "title": "Кровь и лужи (GoreRunner + Sanguine)",
+                "description": "Усиленные брызги, растекающиеся лужи крови и реалистичные следы боя (~778 МБ).",
+                "image": "3a323df1f4e6c279.jpg",
                 "mods": [
-                  "lyno-ru-restricted-hardware",
-                  "lyno-ru-digitalvixen-core",
-                  "lyno-ru-monowire-perk-tree-2-0",
-                  "lyno-ru-perks-and-frameworks",
-                  "neuralware-chipware-expansion-1-2-2-ru-zip-neuralware-chipware-expansion-ru",
-                  "computer-anywhere-ru",
-                  "enhanced-vehicle-system-russian-translation-17-9",
-                  "new-lifepath-intro-fresh-start-ru",
-                  "new-game-plus-ru",
-                  "random-netrunners-ru",
-                  "quickhack-fixes-ru",
-                  "dark-future-ru",
-                  "synthdose-1-3-9-ru",
-                  "native-settings-ui-side-menu-add-on-ru",
-                  "actually-smart-weapons-ru",
-                  "eviction-notice-ru",
-                  "black-chrome-ru",
-                  "extra-hands-ru",
-                  "tyger-cache-new-iconic-weapons-ru",
-                  "mox-cache-ru"
+                  "gorerunner-blood-and-carnage-overhaul-gorerunner-performance",
+                  "sanguine-a-blood-pool-simulation"
                 ],
                 "default": true
               },
               {
-                "id": "c-pea8j2",
-                "title": "Нет",
-                "image": "c3ecf6a2f971cbf1.jpg",
-                "mods": []
+                "id": "c-gore-dismember",
+                "title": "Живое расчленение и ранения (RELENTLESS)",
+                "description": "Тяжёлые ранения, отстрел конечностей в бою и дополнительная озвучка реакций врагов (~326 МБ).",
+                "image": "408cac980c0060b0.jpg",
+                "mods": [
+                  "relentless-live-dismemberment-relentlesslivedismember",
+                  "relentless-addon-expansion"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-gore-executions",
+                "title": "Добивания от 3-го лица",
+                "description": "Кинематографичные анимации добиваний с переходом камеры в 3-е лицо (~52 МБ).",
+                "image": "911351ec0c223c31.jpg",
+                "mods": [
+                  "custom-third-person-executions-custom-third-person-executions"
+                ],
+                "default": true
               }
             ]
           },
           {
             "kind": "question",
-            "id": "q-bk4qu7",
-            "title": "Озвучка (скоро)",
-            "pick": "many",
+            "id": "q-camera",
+            "title": "Камера и вид от 3-го лица",
+            "pick": "one",
             "choices": [
               {
-                "id": "c-374uhx",
-                "title": "Текущие моды",
+                "id": "c-cam-fpp",
+                "title": "Только 1-е лицо (TFPC 2.0)",
+                "description": "Реалистичное 1-е лицо с видимым телом (True First Person Camera 2.0) без тяжёлого пакета 3-го лица.",
+                "image": "558185d9020f2e82.jpg",
                 "mods": [],
                 "default": true
               },
               {
-                "id": "c-zur34l",
-                "title": "RU озвучка Phantom Liberty ",
-                "mods": []
+                "id": "c-cam-tpp",
+                "title": "1-е + 3-е лицо (Immersive Third Person)",
+                "description": "Добавляет переключение на вид от 3-го лица и патч совместимости с TFPC 2.0 (+1.2 ГБ).",
+                "image": "e699ff5b831b8cab.jpg",
+                "mods": [
+                  "immersive-third-person-best-of-both-worlds-v2",
+                  "immersive-third-person-true-first-person-camera-compatibility-fix-itp-tfpc-compatibility-fix"
+                ]
               }
             ]
           }
         ]
       },
       {
-        "title": "Транспорт",
+        "title": "Выживание и интерфейс",
+        "description": "Настрой повседневные механики и элементы HUD. Базовая система потребностей Dark Future входит в ядро сборки.",
         "items": [
+          {
+            "kind": "question",
+            "id": "q-survival-extras",
+            "title": "Повседневный реализм и расходы",
+            "pick": "many",
+            "choices": [
+              {
+                "id": "c-surv-psychosis",
+                "title": "Настоящий киберпсихоз (True Cyberpsychosis)",
+                "description": "Потеря человечности, диегетические симптомы и риск срыва от перегруза хромом.",
+                "image": "1272c01a6df9ac4c.jpg",
+                "mods": [
+                  "true-cyberpsychosis-2-5-true-cyberpsychosis-1-7-4-patch-2-5"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-surv-rent",
+                "title": "Аренда жилья (Eviction Notice)",
+                "description": "Регулярная оплата квартир в Найт-Сити и последствия за просрочку.",
+                "image": "de303102f0dd369f.jpg",
+                "mods": [
+                  "eviction-notice-story-driven-rent-system"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-surv-fuel",
+                "title": "Топливо, пробег и защита от угона",
+                "description": "У машин появляются расход топлива, учёт пробега и противоугонные системы.",
+                "image": "cdc59ab5ddf1c28e.jpg",
+                "mods": [
+                  "immersive-odometer-and-fuel-system",
+                  "anti-theft-measures"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-surv-trauma",
+                "title": "Страховка и смены Trauma Team",
+                "description": "Страховая эвакуация Trauma Team при смертельной опасности и спасательные смены на AV.",
+                "image": "1a1080cd039b7bc2.jpg",
+                "mods": [
+                  "trauma-team-international-premium-coverage",
+                  "join-trauma-team-av-rescue-shifts-traumateam-1-3-1"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-surv-helmet",
+                "title": "Вид из шлема от 1-го лица",
+                "description": "Визор шлемов в 1-м лице и совместимые модовые мотошлемы.",
+                "image": "9d32331962eaadfa.jpg",
+                "mods": [
+                  "immersive-helmet-view-core",
+                  "xrx-helmet-archive-xl-xrx-helmet-archive-xl",
+                  "neko-cyber-helmet-dre-nekohelmet",
+                  "ruftread-motorbike-helmet-dre-ruftread-helmet",
+                  "immersive-helmet-view-immersive-hv-xrx-helmet-compatibility",
+                  "immersive-helmet-view-immersive-hv-ruftread-helmet-compatibility",
+                  "immersive-helmet-view-immersive-hv-street-racer-compatibility"
+                ],
+                "default": true
+              }
+            ]
+          },
+          {
+            "kind": "question",
+            "id": "q-hud",
+            "title": "Интерфейс и навигация",
+            "pick": "many",
+            "choices": [
+              {
+                "id": "c-hud-limited",
+                "title": "Минималистичный HUD (Limited HUD)",
+                "description": "Скрывает лишние элементы интерфейса вне боя и при спокойной прогулке.",
+                "image": "6c655ec624b5a8ea.jpg",
+                "mods": [
+                  "limited-hud"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-hud-nav",
+                "title": "Навигация на дороге (In-World Navigation)",
+                "description": "Показывает стрелки маршрута прямо на асфальте в игровом мире.",
+                "image": "9e1555f447b06e19.jpg",
+                "mods": [
+                  "in-world-navigation"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-hud-loot",
+                "title": "Заметные метки добычи (Better Loot Markers)",
+                "description": "Делает иконки лута чётче и понятнее.",
+                "image": "be4344434c574b28.jpg",
+                "mods": [
+                  "better-loot-markers"
+                ],
+                "default": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Мир, транспорт и истории",
+        "description": "Настрой городской трафик, модовые машины для гаража, вступление и крупные сюжетные моды.",
+        "items": [
+          {
+            "kind": "question",
+            "id": "q-world-activity",
+            "title": "Город, трафик и активности",
+            "pick": "many",
+            "choices": [
+              {
+                "id": "c-world-traffic",
+                "title": "Живой трафик, светофоры и автопарк",
+                "description": "Переработка трафика, работа светофоров, поворотники NPC и расширенный городской автопарк.",
+                "image": "505829aa30a94d10.jpg",
+                "mods": [
+                  "night-city-traffic-overhaul",
+                  "traffic-lights-behavior-overhaul-tlbo-tlbo-aio-except-for-one-lane-per-turn",
+                  "npcs-use-turn-signals-traffic-immersion-patch-npc-turn-signals",
+                  "night-city-fleet-expansion"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-world-nci",
+                "title": "Взаимодействия в районах (NCI)",
+                "description": "Новые точки отдыха, бары и взаимодействия во всех 5 районах Найт-Сити.",
+                "image": "3a59f17a6504485e.jpg",
+                "mods": [
+                  "nci-addon-watson-nci-watson",
+                  "nci-addon-westbrook-nci-westbrook",
+                  "nci-addon-heywood-nci-heywood",
+                  "nci-addon-city-center-nci-city-center",
+                  "nci-addon-badlands-and-pacifica-nci-badlands-and-pacifica"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-world-gigs",
+                "title": "Повторяемые контракты фиксеров",
+                "description": "Позволяет перепроходить контракты и зарабатывать между сюжетными заданиями.",
+                "image": "0ca2513a3ef68df8.jpg",
+                "mods": [
+                  "much-better-contracts-repeatable-gigs-much-better-contracts"
+                ],
+                "default": true
+              }
+            ]
+          },
           {
             "kind": "question",
             "id": "q-9sx603",
@@ -11087,7 +11416,7 @@
             "choices": [
               {
                 "id": "c-8iwueo",
-                "title": "Quadra Luxe R-9",
+                "title": "Quadra Luxe R-9 660",
                 "image": "07aba4e85a0a77a2.jpg",
                 "mods": [
                   "quadra-luxe-r-9-660-redux-quadra-luxe-r9-660"
@@ -11100,35 +11429,183 @@
                 "image": "7f897da26a05f561.jpg",
                 "mods": [
                   "quadra-turbo-z"
-                ]
+                ],
+                "default": true
               },
               {
                 "id": "c-4uhktd",
-                "title": "Fuyutsuki Ederunner",
+                "title": "Fuyutsuki Edgerunner",
                 "image": "d5f5b33713a53467.jpg",
                 "mods": [
                   "fuyutsuki-edgerunner-v1-0-6"
-                ]
+                ],
+                "default": true
+              }
+            ]
+          },
+          {
+            "kind": "question",
+            "id": "q-intro",
+            "title": "Вступление для новой игры",
+            "pick": "one",
+            "choices": [
+              {
+                "id": "c-intro-fresh",
+                "title": "Fresh Start (обновлённое вступление)",
+                "description": "Изменённое и расширенное вступление для предыстории Ви. Влияет только при старте новой игры.",
+                "image": "2325e3beb0a068a8.jpg",
+                "mods": [
+                  "new-lifepath-intro-fresh-start"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-intro-vanilla",
+                "title": "Оригинальное вступление",
+                "description": "Классическое начало игры для выбранной предыстории.",
+                "image": "c8c338aced033219.jpg",
+                "mods": []
+              }
+            ]
+          },
+          {
+            "kind": "question",
+            "id": "q-stories",
+            "title": "Дополнительные истории и квесты",
+            "pick": "many",
+            "choices": [
+              {
+                "id": "c-story-lizzie",
+                "title": "Брейндансы Lizzie’s",
+                "description": "Каталог брейндансов и сцены в Lizzie’s Bar с интеграцией NIF и Dark Future (~189 МБ).",
+                "image": "bbf1802165ef0eb0.jpg",
+                "mods": [
+                  "lizzie-s-braindances-game-version-2-5",
+                  "lizzie-s-braindances-nif",
+                  "lizzie-s-braindances-df"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-story-lucy",
+                "title": "История Люси (Edgerunners)",
+                "description": "Квестовая ветка из 3 частей и появление Люси в Найт-Сити (~279 МБ).",
+                "image": "cc646d564d2bccf1.jpg",
+                "mods": [
+                  "edgerunners-lucy-npc-spawns-in-night-city-plus-amm-and-photomode-axl",
+                  "lucy-romanced-immersive-edgerunner-quest",
+                  "lucy-romanced-immersive-edgerunner-quest-part-2",
+                  "lucy-romanced-immersive-edgerunner-quest-part-3"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-story-oni",
+                "title": "ONI — Демон Арасаки",
+                "description": "Лорная квестовая линия с новым спутником и романтической веткой (~100 МБ).",
+                "image": "cb02c4378cb33fdd.jpg",
+                "mods": [
+                  "oni-arasaka-s-demon-lore-friendly-questline-companion-and-romance"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-story-romances",
+                "title": "Расширенные неканоничные романы",
+                "description": "Дополнительные романтические опции и сцены с персонажами игры.",
+                "image": "ad1e7d4910f73723.jpg",
+                "mods": [
+                  "non-canon-romances-enhanced"
+                ],
+                "default": true
               }
             ]
           }
         ]
       },
       {
-        "title": "Ваш главный герой",
-        "description": "Определяет наличие в игре одежды и измененной внешности под Валери или Винсента",
+        "title": "Персонаж, гардероб и фоторежим",
+        "description": "Выбери базу тела и внешности для Ви, дополнительную одежду, переделки NPC и инструменты съёмки.",
         "items": [
           {
             "kind": "question",
             "id": "q-13nqo9",
-            "title": "Новый вопрос",
+            "title": "Тело и внешность главного героя",
             "pick": "one",
             "choices": [
               {
                 "id": "c-g6e6o6",
-                "title": "Valerie",
-                "description": "Моды на тело, внешность, прически, одежду для женской Ви",
+                "title": "Valerie — EBB + причёски (авторский вариант)",
+                "description": "Тело EBB с рефитами ванильной одежды, HD-кожа VTK/EVE, расширенный редактор EKT и коллекции причёсок (~690 МБ).",
                 "image": "8eaa0ec3dd3647ef.jpg",
+                "mods": [
+                  "vtk-vanilla-hd-body-for-femv-head",
+                  "vtk-vanilla-hd-body-for-femv-body",
+                  "enhanced-big-breasts-ebb-body-mod",
+                  "vanilla-clothes-refits-for-ebb",
+                  "pl-vanilla-clothes-refits-for-ebb",
+                  "xs-sporty-sexy-map-athletic-fit-femv-muscle-body-vtk-ebb-angel",
+                  "v-physics-lab",
+                  "infrab-s-nipple-shapes",
+                  "eve-skin-texture-vtk-fem-bodies",
+                  "ekt-custom-character-creator-femv-only",
+                  "elyra-hair-ccxl-atomiic-elyra-hair-ccxl",
+                  "glorifica-hairccxl",
+                  "hair-collection",
+                  "cora-ccxl-hair-cora-hair",
+                  "rotten-angel-lipstick-collection-axl-saint-vicious-cosmetics",
+                  "easy-access-collection-ccxl-hair-bob-pak-vol-1",
+                  "easy-access-collection-ccxl-hair-bob-pak-vol-3",
+                  "easy-access-collection-ccxl-hair-bob-pak-vol-6",
+                  "venus-planet-hair-collection-v-02",
+                  "multicolor-hairstyles-collection",
+                  "hackclaw-maixiaowen",
+                  "veegee-hackclaw-hair"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-char-valerie-vtk",
+                "title": "Valerie — VTK HD (стандартные пропорции)",
+                "description": "Высокодетализированное женское тело VTK HD, кожа EVE, редактор EKT и причёски без EBB (~400 МБ).",
+                "image": "8912ec4a7c3cdc83.jpg",
+                "mods": [
+                  "vtk-vanilla-hd-body-for-femv-head",
+                  "vtk-vanilla-hd-body-for-femv-body",
+                  "eve-skin-texture-vtk-fem-bodies",
+                  "ekt-custom-character-creator-femv-only",
+                  "elyra-hair-ccxl-atomiic-elyra-hair-ccxl",
+                  "glorifica-hairccxl",
+                  "hair-collection",
+                  "cora-ccxl-hair-cora-hair",
+                  "rotten-angel-lipstick-collection-axl-saint-vicious-cosmetics",
+                  "easy-access-collection-ccxl-hair-bob-pak-vol-1",
+                  "easy-access-collection-ccxl-hair-bob-pak-vol-3",
+                  "easy-access-collection-ccxl-hair-bob-pak-vol-6",
+                  "venus-planet-hair-collection-v-02",
+                  "multicolor-hairstyles-collection"
+                ]
+              },
+              {
+                "id": "c-zodxfo",
+                "title": "Универсальный / Vincent (ванильное тело)",
+                "description": "Чистая база для мужского Ви или стандартной женской Ви без тяжёлых модов на тело и причёски.",
+                "image": "725f57248bf25b54.jpg",
+                "mods": []
+              }
+            ]
+          },
+          {
+            "kind": "question",
+            "id": "q-wardrobe-npcs",
+            "title": "Гардероб, NPC и фоторежим",
+            "pick": "many",
+            "choices": [
+              {
+                "id": "c-wardrobe-femv",
+                "title": "Модовый гардероб и ателье для FemV",
+                "description": "15 наборов модовой одежды и 9 магазинов Virtual Atelier в компьютере Ви (~868 МБ).",
+                "image": "3b151240462fdfd5.jpg",
                 "mods": [
                   "netrunner-suit-pt10",
                   "fishnet-tights-v2-archive-xl",
@@ -11145,30 +11622,92 @@
                   "the-heloise-bikini-axl-clothing-main-file-the-heloise-bikini",
                   "boudoir-pt32",
                   "cyber-hackclaw-outfit",
-                  "enhanced-big-breasts-ebb-body-mod",
-                  "vtk-vanilla-hd-body-for-femv-head",
-                  "vtk-vanilla-hd-body-for-femv-body",
-                  "elyra-hair-ccxl-atomiic-elyra-hair-ccxl",
-                  "hackclaw-maixiaowen",
-                  "veegee-hackclaw-hair",
-                  "ekt-custom-character-creator-femv-only",
-                  "xs-sporty-sexy-map-athletic-fit-femv-muscle-body-vtk-ebb-angel",
-                  "glorifica-hairccxl",
-                  "eve-skin-texture-vtk-fem-bodies",
-                  "hair-collection",
-                  "cora-ccxl-hair-cora-hair",
-                  "rotten-angel-lipstick-collection-axl-saint-vicious-cosmetics",
-                  "easy-access-collection-ccxl-hair-bob-pak-vol-1",
-                  "easy-access-collection-ccxl-hair-bob-pak-vol-6",
-                  "easy-access-collection-ccxl-hair-bob-pak-vol-3",
-                  "infrab-s-nipple-shapes"
+                  "sanchez-virtual-boutique-virtual-atelier",
+                  "hyst-atelier-store-virtual-atelier",
+                  "veegee-shop-3",
+                  "atomiic-shop",
+                  "dead-s-aorta-virtual-atelier-store",
+                  "rev-s-threads-atelier",
+                  "nc-fashion-virtual-atelier",
+                  "veegee-shop-4",
+                  "meluminary-x-veilgardens-virtual-atelier-femv"
                 ],
                 "default": true
               },
               {
-                "id": "c-zodxfo",
-                "title": "Vincent (Скоро)",
-                "description": "Моды на тело, внешность, прически, одежду для мужского Ви",
+                "id": "c-npc-overhauls",
+                "title": "Изменённая внешность Джуди и Панам",
+                "description": "Обновлённые модели тела, кожи и макияжа для Джуди и Панам (~45 МБ).",
+                "image": "b9887572166fd44d.jpg",
+                "mods": [
+                  "pure-judy-total-overhaul-custom-body-skin-textures-hair-and-makeup-mn0w-s-purejudy-aio-noabs",
+                  "panam-alternate-body"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-photomode",
+                "title": "Фоторежим, позы и студийный свет",
+                "description": "Расширенное управление камерой, 5 коллекций поз и портретное освещение (~62 МБ).",
+                "image": "0171bcd121edb714.jpg",
+                "mods": [
+                  "photomode-tweaks",
+                  "photomode-camera-reset-fix",
+                  "spitfire-pose-pack",
+                  "the-reserve-pose-collection",
+                  "mossglyph-main-character-pose-pack",
+                  "pantheon-pose-collection",
+                  "cute-and-sexy-pose-pack-for-femv",
+                  "lf-portrait-light-studio-pt-rt-and-raster"
+                ],
+                "default": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Локализация",
+        "description": "Выбери язык текстовых переводов модов сборки.",
+        "items": [
+          {
+            "kind": "question",
+            "id": "q-9wpjva",
+            "title": "Русский перевод модов",
+            "pick": "one",
+            "choices": [
+              {
+                "id": "c-rgyfbp",
+                "title": "Да, установить RU переводы",
+                "description": "Русская локализация ключевых геймплейных модов, перков, имплантов и интерфейсов.",
+                "image": "3b39af13249d573c.jpg",
+                "mods": [
+                  "lyno-ru-restricted-hardware",
+                  "lyno-ru-digitalvixen-core",
+                  "lyno-ru-monowire-perk-tree-2-0",
+                  "lyno-ru-perks-and-frameworks",
+                  "neuralware-chipware-expansion-1-2-2-ru-zip-neuralware-chipware-expansion-ru",
+                  "computer-anywhere-ru",
+                  "enhanced-vehicle-system-russian-translation-17-9",
+                  "new-lifepath-intro-fresh-start-ru",
+                  "new-game-plus-ru",
+                  "random-netrunners-ru",
+                  "quickhack-fixes-ru",
+                  "dark-future-ru",
+                  "actually-smart-weapons-ru",
+                  "eviction-notice-ru",
+                  "black-chrome-ru",
+                  "extra-hands-ru",
+                  "tyger-cache-new-iconic-weapons-ru",
+                  "mox-cache-ru"
+                ],
+                "default": true
+              },
+              {
+                "id": "c-pea8j2",
+                "title": "Нет (оригинал EN)",
+                "description": "Оставить оригинальный английский текст модов.",
+                "image": "c3ecf6a2f971cbf1.jpg",
                 "mods": []
               }
             ]
@@ -11178,15 +11717,87 @@
     ],
     "presets": [
       {
-        "name": "Для слабого ПК (GTX 1660S+)",
-        "description": "Без графических модификаций, только LUTы",
-        "image": "ab051c2a1950297e.jpg",
+        "name": "Авторский LYNO (Хардкор · RTX 3060+)",
+        "description": "Как задумал автор: хардкорный бой, вся жестокость, выживание, Nova City 2 + дождь, 1-е лицо и весь контент.",
+        "image": "3362c6287c7dd3d7.jpg",
         "answers": {
           "q-09wgnr": [
-            "c-w7r1vn"
+            "c-env-water-grid",
+            "c-env-lod",
+            "c-perf-vram"
           ],
           "q-13nqo9": [
             "c-g6e6o6"
+          ],
+          "q-6y3qa8": [
+            "c-weather-nova"
+          ],
+          "q-9sx603": [
+            "c-8iwueo",
+            "c-buh810",
+            "c-4uhktd"
+          ],
+          "q-9wpjva": [
+            "c-rgyfbp"
+          ],
+          "q-camera": [
+            "c-cam-fpp"
+          ],
+          "q-combat-preset": [
+            "c-combat-hardcore"
+          ],
+          "q-gore": [
+            "c-gore-blood",
+            "c-gore-dismember",
+            "c-gore-executions"
+          ],
+          "q-hud": [
+            "c-hud-limited",
+            "c-hud-nav",
+            "c-hud-loot"
+          ],
+          "q-intro": [
+            "c-intro-fresh"
+          ],
+          "q-lut": [
+            "c-lut-switcher"
+          ],
+          "q-stories": [
+            "c-story-lizzie",
+            "c-story-lucy",
+            "c-story-oni",
+            "c-story-romances"
+          ],
+          "q-survival-extras": [
+            "c-surv-psychosis",
+            "c-surv-rent",
+            "c-surv-fuel",
+            "c-surv-trauma",
+            "c-surv-helmet"
+          ],
+          "q-wardrobe-npcs": [
+            "c-wardrobe-femv",
+            "c-npc-overhauls",
+            "c-photomode"
+          ],
+          "q-world-activity": [
+            "c-world-traffic",
+            "c-world-nci",
+            "c-world-gigs"
+          ]
+        }
+      },
+      {
+        "name": "Баланс / Классическая RPG",
+        "description": "Стандартный RPG-бой без аренды и топлива, дождь + LUT, умеренная жестокость и чистая VTK-внешность.",
+        "image": "d246de66b2f64cd0.jpg",
+        "answers": {
+          "q-09wgnr": [
+            "c-env-water-grid",
+            "c-perf-vram"
+          ],
+          "q-13nqo9": [
+            "c-char-valerie-vtk"
           ],
           "q-6y3qa8": [
             "c-4hzooi"
@@ -11199,27 +11810,114 @@
           "q-9wpjva": [
             "c-rgyfbp"
           ],
-          "q-bk4qu7": [
-            "c-374uhx"
+          "q-camera": [
+            "c-cam-fpp"
           ],
           "q-combat-preset": [
-            "c-combat-hardcore"
+            "c-combat-standard"
+          ],
+          "q-gore": [
+            "c-gore-blood"
+          ],
+          "q-hud": [
+            "c-hud-limited",
+            "c-hud-nav",
+            "c-hud-loot"
+          ],
+          "q-intro": [
+            "c-intro-fresh"
+          ],
+          "q-lut": [
+            "c-lut-switcher"
+          ],
+          "q-stories": [
+            "c-story-lizzie",
+            "c-story-lucy",
+            "c-story-oni",
+            "c-story-romances"
+          ],
+          "q-survival-extras": [
+            "c-surv-psychosis",
+            "c-surv-trauma"
+          ],
+          "q-wardrobe-npcs": [
+            "c-photomode"
+          ],
+          "q-world-activity": [
+            "c-world-traffic",
+            "c-world-nci",
+            "c-world-gigs"
           ]
         }
       },
       {
-        "name": "Всё сразу (RTX 3060+)",
-        "description": "Как задумал автор",
-        "image": "3362c6287c7dd3d7.jpg",
+        "name": "Производительность (Для слабых ПК)",
+        "description": "Максимум FPS и меньше веса: ванильная погода, LUTы, VRAM-Fix + FSR 3.1.5, без GoreRunner (1.1 ГБ), дальнего LOD и лишнего гардероба.",
+        "image": "ab051c2a1950297e.jpg",
         "answers": {
           "q-09wgnr": [
+            "c-perf-vram"
+          ],
+          "q-13nqo9": [
+            "c-zodxfo"
+          ],
+          "q-6y3qa8": [
+            "c-lnop86"
+          ],
+          "q-9sx603": [
+            "c-8iwueo"
+          ],
+          "q-9wpjva": [
+            "c-rgyfbp"
+          ],
+          "q-camera": [
+            "c-cam-fpp"
+          ],
+          "q-combat-preset": [
+            "c-combat-hardcore"
+          ],
+          "q-gore": [],
+          "q-hud": [
+            "c-hud-limited",
+            "c-hud-nav",
+            "c-hud-loot"
+          ],
+          "q-intro": [
+            "c-intro-fresh"
+          ],
+          "q-lut": [
+            "c-lut-switcher"
+          ],
+          "q-stories": [
+            "c-story-oni"
+          ],
+          "q-survival-extras": [
+            "c-surv-psychosis",
+            "c-surv-trauma"
+          ],
+          "q-wardrobe-npcs": [],
+          "q-world-activity": [
+            "c-world-nci",
+            "c-world-gigs"
+          ]
+        }
+      },
+      {
+        "name": "Максимум графики (RT / Path Tracing)",
+        "description": "Для топовых видеокарт RTX: Nova City 2 + дождь, Ultra Plus + Preem Fixes, Impact FX, дальний LOD и весь контент.",
+        "image": "a05a5f23e2378afd.jpg",
+        "answers": {
+          "q-09wgnr": [
+            "c-env-water-grid",
+            "c-env-lod",
+            "c-w7r1vn",
             "c-lch72k"
           ],
           "q-13nqo9": [
             "c-g6e6o6"
           ],
           "q-6y3qa8": [
-            "c-t2km8x"
+            "c-weather-nova"
           ],
           "q-9sx603": [
             "c-8iwueo",
@@ -11229,23 +11927,62 @@
           "q-9wpjva": [
             "c-rgyfbp"
           ],
-          "q-bk4qu7": [
-            "c-374uhx"
+          "q-camera": [
+            "c-cam-fpp"
           ],
           "q-combat-preset": [
             "c-combat-hardcore"
+          ],
+          "q-gore": [
+            "c-gore-blood",
+            "c-gore-dismember",
+            "c-gore-executions"
+          ],
+          "q-hud": [
+            "c-hud-limited",
+            "c-hud-nav",
+            "c-hud-loot"
+          ],
+          "q-intro": [
+            "c-intro-fresh"
+          ],
+          "q-lut": [
+            "c-lut-switcher"
+          ],
+          "q-stories": [
+            "c-story-lizzie",
+            "c-story-lucy",
+            "c-story-oni",
+            "c-story-romances"
+          ],
+          "q-survival-extras": [
+            "c-surv-psychosis",
+            "c-surv-rent",
+            "c-surv-fuel",
+            "c-surv-trauma",
+            "c-surv-helmet"
+          ],
+          "q-wardrobe-npcs": [
+            "c-wardrobe-femv",
+            "c-npc-overhauls",
+            "c-photomode"
+          ],
+          "q-world-activity": [
+            "c-world-traffic",
+            "c-world-nci",
+            "c-world-gigs"
           ]
         }
       }
     ],
     "images": {
-      "hash": "bdf7413a02ec675ff14e3c84928b8b72c77702633b0ca20e8604dd974d80b089",
-      "size": 2332292,
+      "hash": "bc9988597e5c3cbfd45295f910dff8fa2f893458ec45c1216cfa61e2dd07eca8",
+      "size": 7359445,
       "parts": [
         {
-          "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.4/setup-images-bdf7413a02ec675f.tar.zst.001",
-          "size": 2326836,
-          "blake3": "a9d59a488e50348226f3e3fe87bf1d05f8c0cf4c5fd2e1a73d4c4498e0973267"
+          "url": "https://github.com/ItsLyno/Tessera/releases/download/build-1.4.5/setup-images-bc9988597e5c3cbf.tar.zst.001",
+          "size": 7310161,
+          "blake3": "edf6d5ea306e54e24ff791de34a6c6d11aa704e700d7f0c2451a8a08b8e3b00c"
         }
       ]
     }
